@@ -373,6 +373,15 @@ void emitAtomicBinOp(llvm::IRBuilder<> &builder, llvm::Value **regs,
 		     llvm::AtomicRMWInst::BinOp op, const ebpf_inst &inst,
 		     bool is64, bool is_fetch)
 {
+	// Kernel ordering (Documentation/atomic_t.txt): RMW operations with
+	// no return value are unordered, while RMW operations that return the
+	// old value (the *_fetch family and xchg) are fully ordered. BPF
+	// lowers FETCH/XCHG to those fully ordered primitives, so emit
+	// sequentially-consistent ordering for is_fetch and leave the
+	// no-return operations monotonic to match the unordered kernel calls.
+	const auto ordering = is_fetch ?
+				     llvm::AtomicOrdering::SequentiallyConsistent :
+				     llvm::AtomicOrdering::Monotonic;
 	auto oldValue = builder.CreateAtomicRMW(
 		op,
 		builder.CreateGEP(builder.getInt8Ty(),
@@ -380,12 +389,12 @@ void emitAtomicBinOp(llvm::IRBuilder<> &builder, llvm::Value **regs,
 						     regs[inst.dst]),
 				  { builder.getInt64(inst.offset) }),
 		is64 ? builder.CreateLoad(builder.getInt64Ty(),
-					  regs[inst.src]) :
+					 regs[inst.src]) :
 		       builder.CreateTrunc(
 			       builder.CreateLoad(builder.getInt64Ty(),
 						  regs[inst.src]),
 			       builder.getInt32Ty()),
-		llvm::MaybeAlign(is64 ? 8 : 4), llvm::AtomicOrdering::Monotonic);
+		llvm::MaybeAlign(is64 ? 8 : 4), ordering);
 	if (is_fetch) {
 		if (is64) {
 			builder.CreateStore(oldValue, regs[inst.src]);

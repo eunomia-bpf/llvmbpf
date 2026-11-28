@@ -1,7 +1,12 @@
+#include <atomic>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <thread>
+#include <vector>
 #include "llvmbpf.hpp"
+#include "ebpf_inst.h"
 #include "bpf_progs.h"
 
 extern "C" uint64_t add_func(uint64_t a, uint64_t b, uint64_t, uint64_t,
@@ -45,4 +50,107 @@ TEST_CASE("Test atomic add with fetch 32-bit")
 
 	REQUIRE(vm.exec(&mem, sizeof(mem), ret) == 0);
 	REQUIRE(ret == 0);  // should return old value (0) before add
+}
+
+// r0 = expected; r2 = desired; CMPXCHG{W,DW} [r1+0], r2; exit.
+// r1 carries the mem pointer passed to the JITed entry function.
+static std::vector<ebpf_inst>
+build_cmpxchg_prog(bool wide, uint32_t expected, uint32_t desired)
+{
+	uint8_t atomic_op = wide ? EBPF_ATOMIC_OPCODE_64 :
+				   EBPF_ATOMIC_OPCODE_32;
+	return {
+		{ EBPF_OP_MOV64_IMM, 0, 0, 0, (int32_t)expected },
+		{ EBPF_OP_MOV64_IMM, 2, 0, 0, (int32_t)desired },
+		{ atomic_op, 1, 2, 0, EBPF_ATOMIC_OP_CMPXCHG },
+		{ 0x95, 0, 0, 0, 0 },
+	};
+}
+
+TEST_CASE("Test CMPXCHG 64-bit returns the atomic old value in r0")
+{
+	bpftime::llvmbpf_vm vm;
+	auto prog = build_cmpxchg_prog(true, 0, 1);
+	REQUIRE(vm.load_code(prog.data(), prog.size() * sizeof(ebpf_inst)) ==
+		0);
+	uint64_t cell = 0;
+	uint64_t ret = 0;
+
+	REQUIRE(vm.exec(&cell, sizeof(cell), ret) == 0);
+	REQUIRE(ret == 0); // old value observed before the exchange
+	REQUIRE(cell == 1); // exchange happened
+
+	REQUIRE(vm.exec(&cell, sizeof(cell), ret) == 0);
+	REQUIRE(ret == 1); // failing exchange still reports the old value
+	REQUIRE(cell == 1);
+}
+
+TEST_CASE("Test CMPXCHG 32-bit zero-extends the old value into r0")
+{
+	bpftime::llvmbpf_vm vm;
+	auto prog = build_cmpxchg_prog(false, 0, 1);
+	REQUIRE(vm.load_code(prog.data(), prog.size() * sizeof(ebpf_inst)) ==
+		0);
+	uint32_t cell = 0;
+	uint64_t ret = UINT64_MAX;
+
+	REQUIRE(vm.exec(&cell, sizeof(cell), ret) == 0);
+	REQUIRE(ret == 0); // 32-bit old value zero-extended to 64 bits
+	REQUIRE(cell == 1);
+
+	ret = UINT64_MAX;
+	REQUIRE(vm.exec(&cell, sizeof(cell), ret) == 0);
+	REQUIRE(ret == 1);
+	REQUIRE(cell == 1);
+}
+
+// Two roles toggle one shared cell: role A runs CMPXCHG(0 -> 1), role B
+// runs CMPXCHG(1 -> 0). Genuine exchanges strictly alternate, so for a
+// correct implementation the success counts derived from the r0 old values
+// differ by at most one. A non-atomic pre-read of the old value lets
+// concurrent writers slip between the pre-read and the atomic operation,
+// which breaks the bound.
+TEST_CASE("Test concurrent CMPXCHG reports true atomic old values")
+{
+	bpftime::llvmbpf_vm vm_a;
+	bpftime::llvmbpf_vm vm_b;
+	auto prog_a = build_cmpxchg_prog(true, 0, 1);
+	auto prog_b = build_cmpxchg_prog(true, 1, 0);
+	REQUIRE(vm_a.load_code(prog_a.data(),
+			       prog_a.size() * sizeof(ebpf_inst)) == 0);
+	REQUIRE(vm_b.load_code(prog_b.data(),
+			       prog_b.size() * sizeof(ebpf_inst)) == 0);
+	auto fn_a = vm_a.compile();
+	auto fn_b = vm_b.compile();
+	REQUIRE(fn_a.has_value());
+	REQUIRE(fn_b.has_value());
+
+	alignas(64) std::atomic<uint64_t> cell{ 0 };
+	std::atomic<uint64_t> success_a{ 0 };
+	std::atomic<uint64_t> success_b{ 0 };
+	constexpr int threads_per_role = 4;
+	constexpr int iters_per_thread = 500'000;
+
+	auto worker = [&](bpftime::precompiled_ebpf_function fn,
+			  uint64_t expected,
+			  std::atomic<uint64_t> *success) {
+		for (int i = 0; i < iters_per_thread; ++i) {
+			uint64_t old = fn((void *)&cell, sizeof(uint64_t));
+			if (old == expected)
+				success->fetch_add(1,
+						   std::memory_order_relaxed);
+		}
+	};
+
+	std::vector<std::thread> pool;
+	for (int i = 0; i < threads_per_role; ++i) {
+		pool.emplace_back(worker, *fn_a, 0, &success_a);
+		pool.emplace_back(worker, *fn_b, 1, &success_b);
+	}
+	for (auto &t : pool)
+		t.join();
+
+	uint64_t a = success_a.load();
+	uint64_t b = success_b.load();
+	REQUIRE(std::llabs((long long)a - (long long)b) <= 1);
 }

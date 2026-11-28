@@ -1734,11 +1734,16 @@ this conversion.
 					builder.CreateLoad(builder.getPtrTy(),
 							   regs[inst.dst]),
 					{ builder.getInt64(inst.offset) });
-				auto beforeVal = builder.CreateLoad(
-					is64 ? builder.getInt64Ty() :
-					       builder.getInt32Ty(),
-					vPtr);
-				builder.CreateAtomicCmpXchg(
+				// The kernel (kernel/bpf/core.c) implements
+				// BPF_CMPXCHG through atomic{,64}_cmpxchg(),
+				// which is a full barrier and returns the
+				// value atomically observed before the
+				// exchange. Take the old value from the
+				// cmpxchg result itself instead of a separate
+				// non-atomic load, otherwise a concurrent
+				// writer between the two loads makes R0 report
+				// a stale snapshot.
+				auto *cmpXchg = builder.CreateAtomicCmpXchg(
 					vPtr,
 					builder.CreateLoad(
 						is64 ? builder.getInt64Ty() :
@@ -1749,12 +1754,18 @@ this conversion.
 						       builder.getInt32Ty(),
 						regs[inst.src]),
 					MaybeAlign(is64 ? 8 : 4),
-					AtomicOrdering::Monotonic,
-					AtomicOrdering::Monotonic);
-				builder.CreateStore(
-					builder.CreateZExt(beforeVal,
-							   builder.getInt64Ty()),
-					regs[0]);
+					AtomicOrdering::SequentiallyConsistent,
+					AtomicOrdering::SequentiallyConsistent);
+				auto *oldValue =
+					builder.CreateExtractValue(cmpXchg, 0);
+				if (!is64) {
+					// 32-bit results are zero-extended into
+					// the 64-bit register slot, matching the
+					// BPF instruction-set specification.
+					oldValue = builder.CreateZExt(
+						oldValue, builder.getInt64Ty());
+				}
+				builder.CreateStore(oldValue, regs[0]);
 				break;
 			}
 			default: {

@@ -550,3 +550,87 @@ TEST_CASE("Programs longer than 65536 instructions compile and run")
 	REQUIRE(vm.exec(&mem, sizeof(mem), ret) == 0);
 	REQUIRE(ret == n_adds);
 }
+
+#ifdef __linux__
+#include <cstring>
+#include <sys/mman.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <ucontext.h>
+#include <unistd.h>
+#include "ebpf_inst.h"
+
+static bpftime::precompiled_ebpf_function small_stack_program;
+static uint64_t small_stack_value = 0x123456789abcdef0ULL;
+static uint64_t small_stack_result;
+
+static void run_small_stack_program()
+{
+	small_stack_result = small_stack_program(&small_stack_value,
+					       sizeof(small_stack_value));
+}
+
+TEST_CASE("Call-free helper program fits a guarded page", "[stack]")
+{
+	bpftime::llvmbpf_vm vm;
+	const ebpf_inst code[] = {
+		{0xbf, 6, 1, 0, 0}, {0xbf, 1, 10, 0, 0},
+		{0x07, 1, 0, 0, -8}, {0xbf, 2, 6, 0, 0},
+		{0xb7, 3, 0, 0, 8}, {0x85, 0, 0, 0, 1001},
+		{0x79, 0, 10, -8, 0}, {0x95, 0, 0, 0, 0}
+	};
+	REQUIRE(vm.register_external_function(
+		1001, "copy", reinterpret_cast<void *>(std::memcpy)) == 0);
+	REQUIRE(vm.load_code(code, sizeof(code)) == 0);
+	auto compiled = vm.compile();
+	REQUIRE(compiled);
+	small_stack_program = *compiled;
+	REQUIRE(small_stack_program(&small_stack_value,
+				   sizeof(small_stack_value)) == small_stack_value);
+	const pid_t pid = fork();
+	REQUIRE(pid >= 0);
+	if (pid == 0) {
+		const rlimit cores{0, 0};
+		setrlimit(RLIMIT_CORE, &cores);
+		const size_t page = sysconf(_SC_PAGESIZE);
+		const size_t guard = 65536;
+		void *area = mmap(nullptr, guard + 2 * page, PROT_NONE,
+				 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+		if (area == MAP_FAILED ||
+		    mprotect(static_cast<char *>(area) + guard, page,
+			     PROT_READ | PROT_WRITE))
+			_exit(1);
+		ucontext_t caller{}, small{};
+		if (getcontext(&small))
+			_exit(2);
+		small.uc_stack.ss_sp = static_cast<char *>(area) + guard;
+		small.uc_stack.ss_size = page;
+		small.uc_link = &caller;
+		makecontext(&small, run_small_stack_program, 0);
+		if (swapcontext(&caller, &small))
+			_exit(3);
+		_exit(small_stack_result == small_stack_value ? 0 : 4);
+	}
+	int status = 0;
+	REQUIRE(waitpid(pid, &status, 0) == pid);
+	REQUIRE(WIFEXITED(status));
+	REQUIRE(WEXITSTATUS(status) == 0);
+}
+
+TEST_CASE("Nested local calls preserve each BPF stack frame", "[stack]")
+{
+	bpftime::llvmbpf_vm vm;
+	const ebpf_inst code[] = {
+		{0x62, 10, 0, -8, 41}, {0x85, 0, 1, 0, 3},
+		{0x61, 1, 10, -8, 0}, {0x0f, 0, 1, 0, 0},
+		{0x95, 0, 0, 0, 0}, {0x62, 10, 0, -8, 42},
+		{0x85, 0, 1, 0, 2}, {0x61, 0, 10, -8, 0},
+		{0x95, 0, 0, 0, 0}, {0x62, 10, 0, -8, 43},
+		{0x61, 0, 10, -8, 0}, {0x95, 0, 0, 0, 0}
+	};
+	REQUIRE(vm.load_code(code, sizeof(code)) == 0);
+	uint64_t result = 0;
+	REQUIRE(vm.exec(nullptr, 0, result) == 0);
+	REQUIRE(result == 83);
+}
+#endif

@@ -355,6 +355,13 @@ Expected<ThreadSafeModule> llvm_bpf_jit_context::generateModule(
 						    Type::getInt64Ty(*context),
 					  {}, false);
 	}
+	// Only programs with local calls need storage for nested BPF frames.
+	const size_t stack_frames = is_gpu || std::any_of(
+		insts.begin(), insts.end(), [](const ebpf_inst &inst) {
+			return (inst.opcode == EBPF_OP_CALL ||
+				inst.opcode == (EBPF_OP_CALL | 0x8)) &&
+			       inst.src == 1;
+		}) ? MAX_LOCAL_FUNC_DEPTH : 1;
 	// The main function
 	Function *bpf_func = Function::Create(
 		func_ty, Function::ExternalLinkage, func_name, jitModule.get());
@@ -393,7 +400,7 @@ Expected<ThreadSafeModule> llvm_bpf_jit_context::generateModule(
 		} else if (is_gpu) {
 			auto stackArrayTy = llvm::ArrayType::get(
 				builder.getInt64Ty(),
-				STACK_SIZE * MAX_LOCAL_FUNC_DEPTH + 10);
+				STACK_SIZE * stack_frames + 10);
 			stackBegin = builder.CreateAlloca(stackArrayTy,
 							   nullptr,
 							   "stackBegin");
@@ -401,7 +408,7 @@ Expected<ThreadSafeModule> llvm_bpf_jit_context::generateModule(
 			stackBegin = builder.CreateAlloca(
 				builder.getInt64Ty(),
 				builder.getInt32(STACK_SIZE *
-							 MAX_LOCAL_FUNC_DEPTH +
+							 stack_frames +
 						 10),
 				"stackBegin");
 		}
@@ -415,7 +422,7 @@ Expected<ThreadSafeModule> llvm_bpf_jit_context::generateModule(
 					  builder.getInt64Ty(), stackBegin,
 					  { builder.getInt32(
 						  STACK_SIZE *
-						  MAX_LOCAL_FUNC_DEPTH) },
+						  stack_frames) },
 					  "stackEnd");
 		// Write stack pointer into r10
 		builder.CreateStore(stackEnd, regs[10]);

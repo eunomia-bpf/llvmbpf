@@ -18,10 +18,16 @@ if(NOT DEFINED SPDLOG_ACTIVE_LEVEL)
     endif()
 endif()
 
+include(GNUInstallDirs)
+set(LLVMBPF_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+
 function(bpftime_setup_target target)
     set_property(TARGET ${target} PROPERTY CXX_STANDARD 20)
     target_include_directories(${target}
-        PUBLIC src "include")
+        PUBLIC
+            $<BUILD_INTERFACE:${LLVMBPF_SOURCE_DIR}/src>
+            $<BUILD_INTERFACE:${LLVMBPF_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/llvmbpf>)
     set_target_properties(${target} PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 endfunction()
@@ -113,6 +119,16 @@ else()
 
     llvm_map_components_to_libnames(LLVM_LIBS ${LLVM_COMPONENTS})
 endif()
+# Install the static library, its public headers and a CMake package when
+# llvmbpf is built on its own (not as a subproject such as bpftime).
+# See "Install the library" in README.md.
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    set(LLVMBPF_INSTALL_DEFAULT ON)
+else()
+    set(LLVMBPF_INSTALL_DEFAULT OFF)
+endif()
+option(LLVMBPF_INSTALL "Generate install rules for llvmbpf_vm" ${LLVMBPF_INSTALL_DEFAULT})
+
 include(FetchContent)
 
 if(NOT DEFINED SPDLOG_INCLUDE)
@@ -125,6 +141,12 @@ if(NOT DEFINED SPDLOG_INCLUDE)
         GIT_REPOSITORY https://github.com/gabime/spdlog.git
         GIT_TAG v1.15.2 # Specify the version you want to use
     )
+
+    # The installed static llvmbpf_vm references this spdlog build, so it is
+    # installed next to it.
+    if(LLVMBPF_INSTALL)
+        set(SPDLOG_INSTALL ON)
+    endif()
 
     # Make the spdlog target available
     FetchContent_MakeAvailable(spdlog)
@@ -173,23 +195,29 @@ if(BPFTIME_ENABLE_LLVM_PRELOAD)
     target_compile_definitions(llvmbpf_vm PRIVATE BPFTIME_ENABLE_LLVM_PRELOAD=1)
 endif()
 
-# Install the static library and its public headers when llvmbpf is built on
-# its own (not as a subproject such as bpftime). Consumers also link LLVM and
-# spdlog; see "Install the library" in README.md.
-if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
-    set(LLVMBPF_INSTALL_DEFAULT ON)
-else()
-    set(LLVMBPF_INSTALL_DEFAULT OFF)
-endif()
-option(LLVMBPF_INSTALL "Generate install rules for llvmbpf_vm" ${LLVMBPF_INSTALL_DEFAULT})
 if(LLVMBPF_INSTALL)
-    include(GNUInstallDirs)
-    install(TARGETS llvmbpf_vm
+    include(CMakePackageConfigHelpers)
+    install(TARGETS llvmbpf_vm EXPORT llvmbpfTargets
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
     # llvmbpf.hpp includes <ebpf_inst.h>, so both go into one directory.
     install(FILES include/llvmbpf.hpp src/ebpf_inst.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/llvmbpf)
+
+    set(LLVMBPF_CMAKE_DIR ${CMAKE_INSTALL_LIBDIR}/cmake/llvmbpf)
+    install(EXPORT llvmbpfTargets
+        NAMESPACE llvmbpf::
+        DESTINATION ${LLVMBPF_CMAKE_DIR})
+    configure_package_config_file(cmake/llvmbpfConfig.cmake.in
+        ${CMAKE_CURRENT_BINARY_DIR}/llvmbpfConfig.cmake
+        INSTALL_DESTINATION ${LLVMBPF_CMAKE_DIR})
+    write_basic_package_version_file(
+        ${CMAKE_CURRENT_BINARY_DIR}/llvmbpfConfigVersion.cmake
+        COMPATIBILITY SameMinorVersion)
+    install(FILES
+        ${CMAKE_CURRENT_BINARY_DIR}/llvmbpfConfig.cmake
+        ${CMAKE_CURRENT_BINARY_DIR}/llvmbpfConfigVersion.cmake
+        DESTINATION ${LLVMBPF_CMAKE_DIR})
 endif()
 
 # SPIR-V support requires LLVM 18+ (native backend in LLVM 20+)

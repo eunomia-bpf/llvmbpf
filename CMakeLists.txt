@@ -173,6 +173,25 @@ if(BPFTIME_ENABLE_LLVM_PRELOAD)
     target_compile_definitions(llvmbpf_vm PRIVATE BPFTIME_ENABLE_LLVM_PRELOAD=1)
 endif()
 
+# Install the static library and its public headers when llvmbpf is built on
+# its own (not as a subproject such as bpftime). Consumers also link LLVM and
+# spdlog; see "Install the library" in README.md.
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    set(LLVMBPF_INSTALL_DEFAULT ON)
+else()
+    set(LLVMBPF_INSTALL_DEFAULT OFF)
+endif()
+option(LLVMBPF_INSTALL "Generate install rules for llvmbpf_vm" ${LLVMBPF_INSTALL_DEFAULT})
+if(LLVMBPF_INSTALL)
+    include(GNUInstallDirs)
+    install(TARGETS llvmbpf_vm
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+    # llvmbpf.hpp includes <ebpf_inst.h>, so both go into one directory.
+    install(FILES include/llvmbpf.hpp src/ebpf_inst.h
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/llvmbpf)
+endif()
+
 # SPIR-V support requires LLVM 18+ (native backend in LLVM 20+)
 if(LLVMBPF_ENABLE_SPIRV)
     if(${LLVM_VERSION_MAJOR} LESS 18)

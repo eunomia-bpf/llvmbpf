@@ -67,3 +67,10 @@ jobs:
       run: |
           cmake -B build -DCMAKE_BUILD_TYPE=Release -G Ninja &&\
           cmake --build build --target all -j
+
+    - name: install and build an example with find_package(llvmbpf)
+      run: |
+          cmake --install build --prefix "$PWD/llvmbpf-prefix" &&\
+          cmake -S example/find-package -B build-find-package -G Ninja -DCMAKE_PREFIX_PATH="$PWD/llvmbpf-prefix" &&\
+          cmake --build build-find-package &&\
+          ./build-find-package/basic

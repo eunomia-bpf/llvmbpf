@@ -61,8 +61,10 @@ With `-DBPFTIME_ENABLE_UNIT_TESTING=ON`, run
 
 ### Install the library
 
-A standalone build installs `libllvmbpf_vm.a` and the public headers
-(`llvmbpf.hpp`, `ebpf_inst.h`) under `include/llvmbpf`:
+A standalone build installs `libllvmbpf_vm.a`, the public headers
+(`llvmbpf.hpp`, `ebpf_inst.h`) under `include/llvmbpf`, a CMake package under
+`lib/cmake/llvmbpf`, and the spdlog build that `libllvmbpf_vm.a` was compiled
+against:
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
@@ -70,8 +72,18 @@ cmake --build build --target llvmbpf_vm -j
 cmake --install build
 ```
 
-The archive does not contain LLVM or spdlog, so a program that links it also
-links the same LLVM and spdlog, for example:
+A CMake project then uses it with:
+
+```cmake
+project(app LANGUAGES C CXX) # LLVM's CMake package needs C enabled
+find_package(llvmbpf CONFIG REQUIRED)
+target_link_libraries(app PRIVATE llvmbpf::llvmbpf_vm)
+```
+
+The package finds the LLVM that llvmbpf was built with (pass `-DLLVM_DIR=...`
+to pick another installation of the same version) and links LLVM and spdlog
+for you. [example/find-package](example/find-package/CMakeLists.txt) builds
+`example/basic.cpp` this way. Without CMake, link LLVM and spdlog yourself:
 
 ```sh
 c++ -std=c++20 app.cpp -I/usr/local/include/llvmbpf -L/usr/local/lib -lllvmbpf_vm \

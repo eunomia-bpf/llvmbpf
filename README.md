@@ -59,6 +59,28 @@ With `-DBPFTIME_ENABLE_UNIT_TESTING=ON`, run
 `ctest --test-dir build --output-on-failure` after building. On Linux this also tests JIT/AOT from a
 `dlopen`-loaded library with private LLVM symbols.
 
+### Install the library
+
+A standalone build installs `libllvmbpf_vm.a` and the public headers
+(`llvmbpf.hpp`, `ebpf_inst.h`) under `include/llvmbpf`:
+
+```sh
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
+cmake --build build --target llvmbpf_vm -j
+cmake --install build
+```
+
+The archive does not contain LLVM or spdlog, so a program that links it also
+links the same LLVM and spdlog, for example:
+
+```sh
+c++ -std=c++20 app.cpp -I/usr/local/include/llvmbpf -L/usr/local/lib -lllvmbpf_vm \
+    $(llvm-config-15 --ldflags --libs core orcjit mcjit native --system-libs) -lspdlog
+```
+
+Set `-DLLVMBPF_INSTALL=OFF` to skip the install rules; they are off by default
+when llvmbpf is built as part of another project, such as bpftime.
+
 ## Usage
 
 ### Use llvmbpf as a library

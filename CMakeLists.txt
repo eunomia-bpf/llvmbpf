@@ -41,6 +41,7 @@ bpftime_add_library(llvmbpf_vm
     src/compiler.cpp
     src/compiler_utils.cpp
     src/vm.cpp
+    src/c_api.cpp
 )
 
 set_target_properties(llvmbpf_vm PROPERTIES ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/../")
@@ -188,7 +189,7 @@ if(LLVMBPF_INSTALL)
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
     # llvmbpf.hpp includes <ebpf_inst.h>, so both go into one directory.
-    install(FILES include/llvmbpf.hpp src/ebpf_inst.h
+    install(FILES include/llvmbpf.hpp include/llvmbpf_c.h src/ebpf_inst.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/llvmbpf)
 endif()
 

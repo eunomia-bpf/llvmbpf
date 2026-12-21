@@ -7,7 +7,7 @@
 #define _LLVM_BPF_JIT_HELPER
 
 #include "llvm_jit_context.hpp"
-#include "ebpf_inst.h"
+#include "bytecode.hpp"
 #include <functional>
 #include <llvm/IR/Constants.h>
 #include <llvm/Support/Alignment.h>
@@ -26,16 +26,6 @@
 namespace bpftime
 {
 
-static inline bool is_jmp(const ebpf_inst &insn)
-{
-	return (insn.opcode & 0x07) == EBPF_CLS_JMP ||
-	       (insn.opcode & 0x07) == EBPF_CLS_JMP32;
-}
-
-static inline bool is_imm_jmp(const ebpf_inst &inst)
-{
-	return inst.opcode == EBPF_OP_JA_IMM;
-}
 static inline std::string ext_func_sym(uint32_t idx)
 {
 	char buf[32];
@@ -78,11 +68,7 @@ emitJmpLoadSrcAndDstAndZero(const ebpf_inst &inst, llvm::Value **regs,
 
 llvm::Expected<llvm::BasicBlock *>
 loadJmpDstBlock(uint32_t pc, const ebpf_inst &inst,
-		const std::map<uint32_t, llvm::BasicBlock *> &instBlocks,
-		bool useOffset);
-llvm::Expected<llvm::BasicBlock *>
-loadCallDstBlock(uint32_t pc, const ebpf_inst &inst,
-		 const std::map<uint32_t, llvm::BasicBlock *> &instBlocks);
+		const std::map<uint32_t, llvm::BasicBlock *> &instBlocks);
 llvm::Expected<llvm::BasicBlock *>
 loadJmpNextBlock(uint32_t pc, const ebpf_inst &inst,
 		 const std::map<uint32_t, llvm::BasicBlock *> &instBlocks);

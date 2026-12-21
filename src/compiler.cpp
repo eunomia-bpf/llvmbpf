@@ -319,11 +319,9 @@ Expected<ThreadSafeModule> llvm_bpf_jit_context::generateModule(
 			blockBegin[i] = true;
 			SPDLOG_TRACE("mark {} block begin", i);
 		}
-		if (is_jmp(curr)) {
-			const int64_t target =
-				(int64_t)i + 1 +
-				(int64_t)(is_imm_jmp(curr) ? curr.imm :
-							     curr.offset);
+		if (is_jmp(curr) && curr.opcode != EBPF_OP_EXIT &&
+		    (!is_call(curr) || curr.src == 1)) {
+			const int64_t target = branch_target(i, curr);
 			if (target >= 0 && target < (int64_t)blockBegin.size()) {
 				SPDLOG_TRACE("mark {} block begin", target);
 				blockBegin[target] = true;
@@ -483,8 +481,8 @@ Expected<ThreadSafeModule> llvm_bpf_jit_context::generateModule(
 
 				// Indicating that these block is the next
 				// instruction of a local func call
-				if (i > 1 &&
-				    insts[i - 1].opcode == EBPF_OP_CALL &&
+				if (i > 0 &&
+				    is_call(insts[i - 1]) &&
 				    insts[i - 1].src == 0x01) {
 					auto blockAddr =
 						llvm::BlockAddress::get(
@@ -1385,21 +1383,9 @@ this conversion.
 			break;
 		}
 			// JMP
-		case EBPF_OP_JA: {
-			if (auto dst =
-				    loadJmpDstBlock(pc, inst, instBlocks, true);
-			    dst) {
-				builder.CreateBr(dst.get());
-
-			} else {
-				return dst.takeError();
-			}
-			break;
-		}
-		// JMP imm
+		case EBPF_OP_JA:
 		case EBPF_OP_JA_IMM: {
-			if (auto dst = loadJmpDstBlock(pc, inst, instBlocks,
-						       false);
+			if (auto dst = loadJmpDstBlock(pc, inst, instBlocks);
 			    dst) {
 				builder.CreateBr(dst.get());
 
@@ -1472,10 +1458,15 @@ this conversion.
 							   callItemCnt),
 					builder.getInt64(5));
 				builder.CreateStore(nextPos, callItemCnt);
-				assert(localFuncRetBlks.contains(pc + 1));
+				auto ret = localFuncRetBlks.find(pc + 1);
+				if (ret == localFuncRetBlks.end())
+					return llvm::make_error<llvm::StringError>(
+						"Missing local call return at pc " +
+							std::to_string(pc),
+						llvm::inconvertibleErrorCode());
 				// Store returning address
 				builder.CreateStore(
-					localFuncRetBlks[pc + 1],
+					ret->second,
 					builder.CreateGEP(
 						builder.getPtrTy(), callStack,
 						{ builder.CreateSub(
@@ -1505,7 +1496,7 @@ this conversion.
 							regs[10]),
 						builder.getInt64(STACK_SIZE)),
 					regs[10]);
-				if (auto dstBlk = loadCallDstBlock(pc, inst,
+				if (auto dstBlk = loadJmpDstBlock(pc, inst,
 								   instBlocks);
 				    dstBlk) {
 					builder.CreateBr(dstBlk.get());
@@ -1543,8 +1534,8 @@ this conversion.
 
 #define HANDLE_ERR(ret)                                                        \
 	{                                                                      \
-		if (!ret)                                                      \
-			return ret.takeError();                                \
+		if (auto result = (ret); !result)                              \
+			return result.takeError();                             \
 	}
 
 		case EBPF_OP_JEQ32_IMM:

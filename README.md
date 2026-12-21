@@ -23,6 +23,7 @@ For a comprehensive userspace eBPF runtime that includes support for maps, helpe
 - [Userspace eBPF VM with LLVM JIT/AOT Compiler](#userspace-ebpf-vm-with-llvm-jitaot-compiler)
   - [build project](#build-project)
   - [Usage](#usage)
+    - [Compile eBPF from Rust](#compile-ebpf-from-rust)
     - [Use llvmbpf as a library](#use-llvmbpf-as-a-library)
     - [Export LLVM IR through the library](#export-llvm-ir-through-the-library)
     - [Use llvmbpf as a AOT compiler](#use-llvmbpf-as-a-aot-compiler)
@@ -62,7 +63,7 @@ With `-DBPFTIME_ENABLE_UNIT_TESTING=ON`, run
 ### Install the library
 
 A standalone build installs `libllvmbpf_vm.a` and the public headers
-(`llvmbpf.hpp`, `ebpf_inst.h`) under `include/llvmbpf`:
+(`llvmbpf.hpp`, `llvmbpf_c.h`, `ebpf_inst.h`) under `include/llvmbpf`:
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
@@ -82,6 +83,43 @@ Set `-DLLVMBPF_INSTALL=OFF` to skip the install rules; they are off by default
 when llvmbpf is built as part of another project, such as bpftime.
 
 ## Usage
+
+### Compile eBPF from Rust
+
+The repository root is a Rust crate with no registry dependencies. Add
+`llvmbpf = { path = "../llvmbpf" }` to your dependencies, adjusting the path
+to the checkout. For an AOT producer such as bpftime's syscall-server, copy
+the returned bytes into shared memory. The bytes outlive the VM.
+
+```rust
+use llvmbpf::{Error, LlvmBpfVm};
+
+fn compile(code: &[u8]) -> Result<Vec<u8>, Error> {
+    let mut vm = LlvmBpfVm::new()?;
+    vm.load_code(code)?;
+    vm.compile_aot()
+}
+```
+
+The standalone Linux build uses the native project in offline mode. Install
+the C++20 development environment, CMake 3.24+, LLVM 15+ development files,
+pkg-config and the spdlog development package first. To reuse a parent build,
+set `LLVMBPF_LIB_DIR` to the directory containing `libllvmbpf_vm.a` and
+`LLVM_DIR` to the matching LLVM package directory. For a bundled static
+`libspdlog.a` outside `build/_deps/spdlog-build` under the archive directory,
+set `SPDLOG_LIB_DIR` to its directory.
+
+`load_code` accepts 1 to 1,000,000 eight-byte instructions starting at a
+four-byte aligned address. Register helpers and LDDW callbacks before
+compilation. The loader needs the referenced helpers and runtime map-value
+resolver. Map handles embedded during compilation must remain meaningful in
+the consuming process. See the [round-trip examples](tests/vm.rs).
+
+The [C interface](include/llvmbpf_c.h) checks instruction structure and
+returns negative status codes with diagnostics. It does not verify program
+safety. Rust requires `unsafe` for `load_aot_object` and `exec`. Only link
+intact, trusted native objects for this host and only execute programs
+verified for their memory, stack, helpers and relocations.
 
 ### Use llvmbpf as a library
 

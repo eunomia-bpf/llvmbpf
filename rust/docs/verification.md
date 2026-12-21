@@ -5,9 +5,57 @@ It regenerates both cores in a fresh directory, compares every generated
 source and checks the Rust function names against the extracted definitions.
 It builds Lean and audits each handwritten theorem and extracted function.
 The allowed axioms are `propext`, `Classical.choice` and `Quot.sound`.
-Lean 4.36.0 checks 66 handwritten theorems. Extraction covers 16/16 compiler
-functions and 7/7 runtime functions. Function coverage measures extraction. It does not imply that each function
-has a complete specification.
+Lean 4.36.0 checks the generated definitions and the handwritten proofs.
+Extraction covers 69/69 compiler and 24/24 runtime functions. The counts
+include the same validator source in both cores. Coverage measures translation
+and freshness. It does not imply a complete specification for each function.
+
+## Direct native images
+
+The direct path has no dependence on `print_ir`, `llc` or `ld.lld`. Both
+emitters use register slots above a zeroed 512-byte stack. Local calls create
+a new frame and leave the caller's slots intact except for the return value.
+x86-64 guards division by zero and signed division by minus one. AArch64 uses
+the architectural division result and MSUB for remainders. Atomic updates
+use locked CMPXCHG on x86-64 and LDAXR/STLXR with DMB ISH on AArch64.
+
+[NativeValidatorProofs.lean](../verification/VerifiedBpf/NativeValidatorProofs.lean)
+proves a scan from offset zero to the exact end of the slice. Each successful
+step advances by a positive decoded length without passing the end.
+For each direct target returned by the branch decoder, a second scan from
+zero reaches that target exactly, within the payload. The rescans trade
+worst-case quadratic validation time for constant storage. The two
+`verify_native_no_priv` theorems exclude the named exception opcodes at
+decoded unit heads. Fixed internal skips and the indirect call in table
+lookups are checked by matching the entire dispatch sequence. The proof
+uses the restricted decoder's lengths and branch classification. A separate
+proof that the CPU decodes every allowed encoding identically is outstanding.
+
+`compiled_checked` proves that a successful compiler result comes from a
+successful program decode and that the extracted runtime verifier accepts
+the exact slice after the 32-byte header. This is a postcondition on success.
+The compiler performs the check before returning. It does not establish
+that emission succeeds for every valid input. The runtime repeats validation
+on the private mapping before granting execute permission.
+
+[NativeX86.lean](../verification/VerifiedBpf/NativeX86.lean) and
+[NativeArm64.lean](../verification/VerifiedBpf/NativeArm64.lean) establish
+the exact arithmetic bytes for ADD64 and the resulting BPF register update
+for arbitrary inputs. They use integer result rules from
+[x86lean](https://github.com/jyh/x86lean/tree/a27d5c2c185610c1b7aba965b9c9bb9c23b08512/X86)
+and [LNSym](https://github.com/leanprover/LNSym/blob/9dbef107d4ffc5d1e9b0816c5b3f70d97c4de57e/Arm/Insts/Common.lean).
+The audit verifies SHA-256 digests and verbatim source excerpts. Operand
+loads, register writeback and PC advance in these lemmas use BPF operations.
+
+The native composition theorem `zero_llvm_end_to_end_refines` is conditional
+on `BlockSimulation`. It lifts single-block simulation to arbitrary safe
+trace lengths and combines raw decoding, payload acceptance, W^X and
+publication. Instantiating that premise for the complete CPU instruction
+streams remains open. The direct path still trusts native lowering, frame
+setup, packaging, the processor correspondence of the decoder and the
+unsafe ABI shell in addition to the CPU, Linux kernel, libc and build tools
+(Lean kernel, Charon, Aeneas, Rust compiler). The memory and host contracts
+below continue to apply. Do not use the loader as a sandbox.
 
 ## Raw bytes and lowering
 
@@ -123,9 +171,9 @@ SSA, execution, frame and W^X results.
 
 `tests/verify_e2e.sh` checks 211 distinct IR modules with LLVM 18
 `opt -passes=verify`. Each of the 211 return values from the Lean executable
-matches both x86-64 and AArch64 under QEMU (422 comparisons). The suite
+matches x86-64 and AArch64 under QEMU on both paths (422 comparisons per backend). The suite
 also exercises malformed programs, layout and lifecycle failures, and a
-real link with retained relocations. It compares return values, not complete
+real link with retained relocations. The strict loader on both targets rejects malformed direct images in the C test harness. It compares return values, not complete
 memory traces. These tests exercise serialization and code generation
 outside the proof.
 
@@ -139,7 +187,7 @@ outside the proof.
   frames, stable tables, valid helper pointers and the specified helper
   effects. Calls suspend the caller until return. Atomics are sequential
   updates in a single execution. Concurrent interference is outside the proof.
-* The interpreter handles the generated SSA subset with named temporaries.
+* On the optional LLVM path the interpreter handles the generated SSA subset with named temporaries.
   LLVM typing, pointer provenance, the text serializer and function scaffolding,
   `llc`, `ld.lld`, image packaging and the correspondence of native code to the
   program are trusted. Packaging rejects unresolved symbols and relocations.

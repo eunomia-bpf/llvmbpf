@@ -672,3 +672,12 @@ mod tests {
         assert!(!valid_prog(&b[8..16]) && !registers(1, 10, false, true));
     }
 }
+
+mod aarch64;
+mod native;
+mod x86_64;
+pub use native::{compile_native_aarch64, compile_native_x86_64};
+
+// Use the very same instruction grammar at emission and at publication.
+#[path = "../../../runtime/core/src/validator.rs"]
+mod validator;

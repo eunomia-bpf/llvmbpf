@@ -3,6 +3,7 @@ members = ["compiler", "compiler/core", "runtime", "runtime/core", "plugin"]
 resolver = "2"
 
 [profile.release]
+lto = true
 panic = "abort"
 
 [profile.dev]

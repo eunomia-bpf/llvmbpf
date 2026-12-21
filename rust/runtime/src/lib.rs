@@ -61,6 +61,15 @@ impl Image {
     }
 
     pub fn load(bytes: &[u8], max: usize) -> Option<Self> {
+        Self::map(bytes, max, true)
+    }
+
+    /// Compatibility path for authenticated LLVM output, including embedded data.
+    pub fn load_trusted_aot(bytes: &[u8], max: usize) -> Option<Self> {
+        Self::map(bytes, max, false)
+    }
+
+    fn map(bytes: &[u8], max: usize, strict: bool) -> Option<Self> {
         #[cfg(target_arch = "aarch64")]
         let arch = 2;
         #[cfg(target_arch = "x86_64")]
@@ -79,6 +88,10 @@ impl Image {
             };
             image.advance(Event::Map)?;
             ptr::copy_nonoverlapping(bytes.as_ptr().add(32), base, layout.size);
+            let code = slice::from_raw_parts(base, layout.size);
+            if strict && !llvmbpf_runtime_core::verify_native(arch, code, layout.entry) {
+                return None;
+            }
             if mprotect(base, layout.mapped, 5) != 0 {
                 return None;
             }
@@ -109,10 +122,26 @@ pub unsafe extern "C" fn llvmbpf_rt_load(
     max: usize,
     out: *mut Image,
 ) -> i32 {
+    load(input, len, max, out, true)
+}
+
+/// # Safety
+/// Same storage rules as llvmbpf_rt_load. Authenticate the LLVM image first.
+#[no_mangle]
+pub unsafe extern "C" fn llvmbpf_rt_load_trusted_aot(
+    input: *const u8,
+    len: usize,
+    max: usize,
+    out: *mut Image,
+) -> i32 {
+    load(input, len, max, out, false)
+}
+
+unsafe fn load(input: *const u8, len: usize, max: usize, out: *mut Image, strict: bool) -> i32 {
     if input.is_null() || len > isize::MAX as usize || out.is_null() {
         return -1;
     }
-    match Image::load(slice::from_raw_parts(input, len), max) {
+    match Image::map(slice::from_raw_parts(input, len), max, strict) {
         Some(image) => {
             out.write(image);
             0

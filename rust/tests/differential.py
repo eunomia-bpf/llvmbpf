@@ -20,10 +20,14 @@ lib.llvmbpf_emit_llvm_ir.argtypes = [c.c_char_p, c.c_size_t, c.POINTER(Buffer)]
 lib.llvmbpf_compile_aot.argtypes = [c.c_char_p, c.c_size_t, c.c_uint16, c.POINTER(Buffer)]
 
 
-def emit(code, arch=0):
+lib.llvmbpf_compile_native.argtypes = lib.llvmbpf_compile_aot.argtypes
+
+
+def emit(code, arch=0, backend="native"):
     buf = Buffer()
     if arch:
-        status = lib.llvmbpf_compile_aot(code, len(code), arch, c.byref(buf))
+        compile_image = getattr(lib, "llvmbpf_compile_" + backend)
+        status = compile_image(code, len(code), arch, c.byref(buf))
     else:
         status = lib.llvmbpf_emit_llvm_ir(code, len(code), c.byref(buf))
     if status:
@@ -111,12 +115,33 @@ llvm-readelf -r out >"$(dirname "$0")/relocations"
 link.chmod(0o755)
 path = os.environ["PATH"]
 os.environ["PATH"] = f"{tmp}:{path}"
-assert emit(call + end + mov(0, 42) + end, 1) is None
+assert emit(call + end + mov(0, 42) + end, 1, "aot") is None
 assert "R_X86_64_" in (tmp / "relocations").read_text()
 os.environ["PATH"] = path
 
 programs = set(code + end for code in corpus())
-assert len(programs) >= 100
+assert len(programs) * 2 >= 400
+targets = [(1, [tmp / "x86"]), (2, ["qemu-aarch64", "-L", "/usr/aarch64-linux-gnu", tmp / "arm"])]
+# All headers are valid for the executing architecture. The reject runner
+# never calls the payload, even if a malformed image passes validation.
+invalid = {
+    1: ["0f05", "cd80", "0f34", "cc", "0f0b", "f4", "fa", "fb", "0f32", "0f30",
+        "e901000000", "e9fcffffff", "48b8", "ffd0", "ffe0", "ff20"],
+    2: ["010000d4", "020000d4", "030000d4", "000020d4", "000040d4", "00421bd5",
+        "02000014", "20013fd6", "20011fd6", "c0035f"],
+}
+for arch, cmd in targets:
+    ret = bytes.fromhex("c3" if arch == 1 else "c0035fd6")
+    for hex_code in invalid[arch]:
+        payload = bytes.fromhex(hex_code) + ret
+        header = struct.pack("<4sHH6I", b"VBPF", 1, arch, 0, len(payload), 0, 0, 0, 0)
+        sp.run(cmd + ["reject"], input=header + payload, check=True)
+    image = bytearray(emit(ins(0x85, imm=1) + end, arch))
+    # Damage the helper dispatch while keeping the indirect call intact.
+    pattern = bytes.fromhex("488b7d08" if arch == 1 else "a00740f9")
+    image[image.index(pattern, 32)] ^= 1
+    sp.run(cmd + ["reject"], input=image, check=True)
+print("Rejected malformed native images on both targets")
 for code in sorted(programs):
     ir = emit(code)
     assert ir, code.hex()
@@ -124,10 +149,12 @@ for code in sorted(programs):
     lean = sp.check_output(["verification/.lake/build/bin/bpf-check", code.hex(),
                             seed.to_bytes(8, "little").hex(), "0", "4096", "8",
                             *(["0"] * 7), "1048576"])
-    for arch, cmd in [(1, [tmp / "x86"]), (2, ["qemu-aarch64", "-L", "/usr/aarch64-linux-gnu", tmp / "arm"])]:
-        image = emit(code, arch)
-        assert image, (arch, code.hex())
-        native = sp.check_output(cmd, input=image)
-        assert native == lean, (arch, code.hex(), native, lean)
-print(f"{len(programs)} verified IR modules, {len(programs)} matching returns per target, "
+    for arch, cmd in targets:
+        for backend in ["native", "aot"]:
+            image = emit(code, arch, backend)
+            assert image, (arch, backend, code.hex())
+            args = [] if backend == "native" else ["llvm"]
+            result = sp.check_output(cmd + args, input=image)
+            assert result == lean, (arch, backend, code.hex(), result, lean)
+print(f"{len(programs)} verified IR modules, {len(programs) * 2} matching returns per backend, "
       f"{len(bad)} rejected programs, residual relocations rejected")

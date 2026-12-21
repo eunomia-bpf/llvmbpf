@@ -122,3 +122,6 @@ mod tests {
         assert!(transition(Phase::Writable, Event::Sync).is_none());
     }
 }
+
+mod validator;
+pub use validator::verify_native;

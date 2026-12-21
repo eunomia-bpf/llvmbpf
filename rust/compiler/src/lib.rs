@@ -166,6 +166,15 @@ pub fn emit_llvm_ir(bytes: &[u8]) -> Option<String> {
     decode_program(bytes).map(print_ir)
 }
 
+/// Direct native compilation with no external tools.
+pub fn compile_native(bytes: &[u8], arch: u16) -> Option<Vec<u8>> {
+    match arch {
+        1 => llvmbpf_compiler_core::compile_native_x86_64(bytes),
+        2 => llvmbpf_compiler_core::compile_native_aarch64(bytes),
+        _ => None,
+    }
+}
+
 pub fn compile_aot(bytes: &[u8], arch: u16) -> io::Result<Vec<u8>> {
     let triple = match arch {
         1 => "-mtriple=x86_64-linux-gnu",
@@ -252,12 +261,14 @@ pub struct Buffer {
     pub len: usize,
 }
 
-unsafe fn export(p: *const u8, len: usize, arch: u16, out: *mut Buffer) -> i32 {
+unsafe fn export(p: *const u8, len: usize, arch: u16, native: bool, out: *mut Buffer) -> i32 {
     if p.is_null() || out.is_null() || len > 8_000_000 {
         return -1;
     }
     let b = slice::from_raw_parts(p, len);
-    let result = if arch == 0 {
+    let result = if native {
+        compile_native(b, arch)
+    } else if arch == 0 {
         emit_llvm_ir(b).map(String::into_bytes)
     } else {
         compile_aot(b, arch).ok()
@@ -275,6 +286,18 @@ unsafe fn export(p: *const u8, len: usize, arch: u16, out: *mut Buffer) -> i32 {
 /// # Safety
 /// Input spans len bytes and out points to fresh buffer storage.
 #[no_mangle]
+pub unsafe extern "C" fn llvmbpf_compile_native(
+    p: *const u8,
+    len: usize,
+    arch: u16,
+    out: *mut Buffer,
+) -> i32 {
+    export(p, len, arch, true, out)
+}
+
+/// # Safety
+/// Input spans len bytes and out points to fresh buffer storage.
+#[no_mangle]
 pub unsafe extern "C" fn llvmbpf_compile_aot(
     p: *const u8,
     len: usize,
@@ -284,13 +307,13 @@ pub unsafe extern "C" fn llvmbpf_compile_aot(
     if arch == 0 {
         return -1;
     }
-    export(p, len, arch, out)
+    export(p, len, arch, false, out)
 }
 /// # Safety
 /// Input spans len bytes and out points to fresh buffer storage.
 #[no_mangle]
 pub unsafe extern "C" fn llvmbpf_emit_llvm_ir(p: *const u8, len: usize, out: *mut Buffer) -> i32 {
-    export(p, len, 0, out)
+    export(p, len, 0, false, out)
 }
 /// # Safety
 /// Pass an unmodified successful output exactly once.

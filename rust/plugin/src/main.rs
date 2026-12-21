@@ -15,13 +15,18 @@ fn main() {
     let arg = env::args().nth(1).unwrap_or_default();
     let mut input = Vec::new();
     io::stdin().read_to_end(&mut input).unwrap();
+    let llvm = env::var_os("VBPF_LLVM").is_some();
     let image = if cfg!(target_arch = "aarch64") {
         input
     } else {
         let bytes = hex(std::str::from_utf8(&input).unwrap());
         let qemu = env::var_os("VBPF_AARCH64_PLUGIN");
-        let image =
-            llvmbpf_compiler::compile_aot(&bytes, if qemu.is_some() { 2 } else { 1 }).unwrap();
+        let arch = if qemu.is_some() { 2 } else { 1 };
+        let image = if llvm {
+            llvmbpf_compiler::compile_aot(&bytes, arch).unwrap()
+        } else {
+            llvmbpf_compiler::compile_native(&bytes, arch).unwrap()
+        };
         if let Some(plugin) = qemu {
             let mut child = Command::new("qemu-aarch64")
                 .args(["-L", "/usr/aarch64-linux-gnu"])
@@ -35,7 +40,12 @@ fn main() {
         }
         image
     };
-    let code = Image::load(&image, 1 << 26).unwrap();
+    let load = if llvm {
+        Image::load_trusted_aot
+    } else {
+        Image::load
+    };
+    let code = load(&image, 1 << 26).unwrap();
     let mut memory = hex(&arg);
     let mut helpers = [None; 6];
     unsafe extern "C" fn noop(_: u64, _: u64, _: u64, _: u64, _: u64) -> u64 {

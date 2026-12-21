@@ -26,6 +26,13 @@ case "$1" in
     x86_64) ;;
     *) exit 1 ;;
 esac
-"$root/build/bin/bpf_conformance_runner" --cpu_version v4 \
-    --test_file_directory "$suite/tests" --plugin_path "$out/release/$p" | tee "$root/$1.log"
-grep -Fx 'Passed 312 out of 312 tests.' "$root/$1.log"
+run() {
+    local log="$root/$1-$2.log"
+    "$root/build/bin/bpf_conformance_runner" --cpu_version v4 \
+        --test_file_directory "$suite/tests" --plugin_path "$out/release/$p" | tee "$log"
+    grep -Fx 'Passed 312 out of 312 tests.' "$log"
+}
+unset VBPF_LLVM
+run "$1" native
+export VBPF_LLVM=1
+run "$1" llvm

@@ -25,16 +25,6 @@ set_option maxRecDepth 2048
 
 namespace llvmbpf_compiler_core
 
-/-- [llvmbpf_compiler_core::Insn]
-    Source: 'compiler/core/src/lib.rs', lines 6:0-12:1
-    Visibility: public -/
-structure Insn where
-  op : Std.U8
-  dst : Std.U8
-  src : Std.U8
-  off : Std.I16
-  imm : Std.I32
-
 /-- [llvmbpf_compiler_core::Arg]
     Source: 'compiler/core/src/lib.rs', lines 122:0-125:1
     Visibility: public -/
@@ -62,6 +52,18 @@ inductive Alu where
 | Sx : Std.U8 → Alu
 | Arsh : Alu
 
+/-- [llvmbpf_compiler_core::Rmw]
+    Source: 'compiler/core/src/lib.rs', lines 154:0-161:1
+    Visibility: public -/
+@[discriminant isize]
+inductive Rmw where
+| Add : Rmw
+| Or : Rmw
+| And : Rmw
+| Xor : Rmw
+| Xchg : Rmw
+| Cmp : Rmw
+
 /-- [llvmbpf_compiler_core::Pred]
     Source: 'compiler/core/src/lib.rs', lines 141:0-153:1
     Visibility: public -/
@@ -78,18 +80,6 @@ inductive Pred where
 | Slt : Pred
 | Sle : Pred
 | Set : Pred
-
-/-- [llvmbpf_compiler_core::Rmw]
-    Source: 'compiler/core/src/lib.rs', lines 154:0-161:1
-    Visibility: public -/
-@[discriminant isize]
-inductive Rmw where
-| Add : Rmw
-| Or : Rmw
-| And : Rmw
-| Xor : Rmw
-| Xchg : Rmw
-| Cmp : Rmw
 
 /-- [llvmbpf_compiler_core::Bpf]
     Source: 'compiler/core/src/lib.rs', lines 162:0-175:1
@@ -108,6 +98,16 @@ inductive Bpf where
 | Helper : Std.U32 → Bpf
 | Local : Std.Usize → Bpf
 | Exit : Bpf
+
+/-- [llvmbpf_compiler_core::Insn]
+    Source: 'compiler/core/src/lib.rs', lines 6:0-12:1
+    Visibility: public -/
+structure Insn where
+  op : Std.U8
+  dst : Std.U8
+  src : Std.U8
+  off : Std.I16
+  imm : Std.I32
 
 /-- [llvmbpf_compiler_core::V]
     Source: 'compiler/core/src/lib.rs', lines 271:0-292:1

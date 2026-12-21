@@ -15,7 +15,7 @@ on:
   push:
     branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [main, feat/verified-rust-aot-compiler-runtime]
   schedule:
     - cron: '17 12 * * 6'
 

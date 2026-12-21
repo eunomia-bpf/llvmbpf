@@ -27,7 +27,7 @@ int main(void)
     assert(!llvmbpf_emit_llvm_ir(program, sizeof(program), &b));
     assert(b.len > 0);
     llvmbpf_compiler_free(b);
-    assert(!llvmbpf_compile_aot(program, sizeof(program), 1, &b));
+    assert(!llvmbpf_compile_native(program, sizeof(program), 1, &b));
     assert(b.data[16] == 2 && b.data[20] == 1);
     assert(llvmbpf_rt_load(b.data, b.len - 1, b.len, &image) != 0);
     assert(!llvmbpf_rt_load(b.data, b.len, b.len, &image));

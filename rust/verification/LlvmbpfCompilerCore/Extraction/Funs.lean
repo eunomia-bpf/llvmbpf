@@ -29,6 +29,2939 @@ noncomputable section
 
 namespace llvmbpf_compiler_core
 
+/-- [llvmbpf_compiler_core::validator::little]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 3:0-5:1 -/
+def validator.little
+  (code : Slice Std.U8) (pos : Std.Usize) : RustM Std.U32 := do
+  let i ← Slice.index_usize code pos
+  let i1 ← pos + 1#usize
+  let i2 ← Slice.index_usize code i1
+  let i3 ← pos + 2#usize
+  let i4 ← Slice.index_usize code i3
+  let i5 ← pos + 3#usize
+  let i6 ← Slice.index_usize code i5
+  core.num.U32.from_le_bytes (Array.make 4#usize [ i, i2, i4, i6 ])
+
+/-- [llvmbpf_compiler_core::validator::matches_at]: loop body 0:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 9:4-11:5 -/
+@[rust_loop_body]
+def validator.matches_at_loop.body
+  (code : Slice Std.U8) (pos : Std.Usize) (pattern : Slice Std.U8)
+  (i : Std.Usize) :
+  RustM (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i1 ← core.slice.Slice.len pattern
+  if i < i1
+  then
+    let i2 ← pos + i
+    let i3 ← core.slice.Slice.len code
+    if i2 < i3
+    then
+      let i4 ← Slice.index_usize code i2
+      let i5 ← Slice.index_usize pattern i
+      if i4 = i5
+      then let i6 ← i + 1#usize
+           ok (cont i6)
+      else ok (done i)
+    else ok (done i)
+  else ok (done i)
+
+/-- [llvmbpf_compiler_core::validator::matches_at]: loop 0:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 9:4-11:5 -/
+@[rust_loop]
+def validator.matches_at_loop
+  (code : Slice Std.U8) (pos : Std.Usize) (pattern : Slice Std.U8)
+  (i : Std.Usize) :
+  RustM Std.Usize
+  := do
+  loop
+    (fun i1 => validator.matches_at_loop.body code pos pattern i1)
+    i
+
+/-- [llvmbpf_compiler_core::validator::matches_at]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 7:0-13:1 -/
+def validator.matches_at
+  (code : Slice Std.U8) (pos : Std.Usize) (pattern : Slice Std.U8) :
+  RustM Bool
+  := do
+  let i ← validator.matches_at_loop code pos pattern 0#usize
+  let i1 ← core.slice.Slice.len pattern
+  ok (i = i1)
+
+/-- [llvmbpf_compiler_core::validator::x86_guard]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 15:0-21:1 -/
+def validator.x86_guard
+  (code : Slice Std.U8) (pos : Std.Usize) (cond : Std.U8) : RustM Bool := do
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 10#usize [
+        cond, 8#u8, 49#u8, 192#u8, 72#u8, 141#u8, 101#u8, 96#u8, 93#u8, 195#u8
+        ])
+  validator.matches_at code pos s
+
+/-- [llvmbpf_compiler_core::validator::x86_lookup]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 23:0-69:1 -/
+def validator.x86_lookup
+  (code : Slice Std.U8) (pos : Std.Usize) : RustM Std.Usize := do
+  let i ← core.slice.Slice.len code
+  let i1 ← i - pos
+  if i1 < 56#usize
+  then ok 0#usize
+  else
+    let i2 ← pos + 24#usize
+    let i3 ← Slice.index_usize code i2
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 7#usize [
+          72#u8, 139#u8, 69#u8, 88#u8, 72#u8, 133#u8, 192#u8
+          ])
+    let b ← validator.matches_at code pos s
+    if b
+    then
+      let i4 ← pos + 7#usize
+      let b1 ← validator.x86_guard code i4 117#u8
+      if b1
+      then
+        let i5 ← pos + 17#usize
+        let i6 ← Slice.index_usize code i5
+        if i6 != 185#u8
+        then ok 0#usize
+        else
+          let i7 ← pos + 22#usize
+          let i8 ← if i3 = 8#u8
+                     then ok 8#u8
+                     else ok 12#u8
+          let s1 ←
+            core.array.Array.as_slice (Array.make 3#usize [ 57#u8, 72#u8, i8 ])
+          let b2 ← validator.matches_at code i7 s1
+          if b2
+          then
+            let i9 ← pos + 25#usize
+            let b3 ← validator.x86_guard code i9 119#u8
+            if b3
+            then
+              let i10 ← pos + 35#usize
+              let i11 ← if i3 = 8#u8
+                          then ok 0#u8
+                          else ok 16#u8
+              let s2 ←
+                core.array.Array.as_slice
+                  (Array.make 7#usize [
+                    72#u8, 139#u8, 64#u8, i11, 72#u8, 133#u8, 192#u8
+                    ])
+              let b4 ← validator.matches_at code i10 s2
+              if b4
+              then
+                let i12 ← pos + 42#usize
+                let b5 ← validator.x86_guard code i12 117#u8
+                if b5
+                then
+                  let i13 ← pos + 52#usize
+                  let s3 ←
+                    core.array.Array.as_slice
+                      (Array.make 4#usize [ 72#u8, 139#u8, 4#u8, 200#u8 ])
+                  let b6 ← validator.matches_at code i13 s3
+                  if b6
+                  then
+                    if i3 = 8#u8
+                    then
+                      let i14 ← pos + 56#usize
+                      let s4 ←
+                        core.array.Array.as_slice
+                          (Array.make 3#usize [ 72#u8, 133#u8, 192#u8 ])
+                      let b7 ← validator.matches_at code i14 s4
+                      if b7
+                      then
+                        let i15 ← pos + 59#usize
+                        let b8 ← validator.x86_guard code i15 117#u8
+                        if b8
+                        then
+                          let i16 ← pos + 69#usize
+                          let s5 ←
+                            core.array.Array.as_slice
+                              (Array.make 22#usize [
+                                72#u8, 139#u8, 125#u8, 8#u8, 72#u8, 139#u8,
+                                117#u8, 16#u8, 72#u8, 139#u8, 85#u8, 24#u8,
+                                72#u8, 139#u8, 77#u8, 32#u8, 76#u8, 139#u8,
+                                69#u8, 40#u8, 255#u8, 208#u8
+                                ])
+                          let b9 ← validator.matches_at code i16 s5
+                          if b9
+                          then ok 91#usize
+                          else ok 0#usize
+                        else ok 0#usize
+                      else ok 0#usize
+                    else ok 56#usize
+                  else ok 0#usize
+                else ok 0#usize
+              else ok 0#usize
+            else ok 0#usize
+          else ok 0#usize
+      else ok 0#usize
+    else ok 0#usize
+
+/-- [llvmbpf_compiler_core::validator::x86_alu]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 71:0-94:1 -/
+def validator.x86_alu
+  (code : Slice Std.U8) (pos : Std.Usize) : RustM Std.Usize := do
+  let op ← Slice.index_usize code pos
+  if op = 153#u8
+  then ok 1#usize
+  else
+    let i ← core.slice.Slice.len code
+    let i1 ← i - pos
+    if i1 < 2#usize
+    then ok 0#usize
+    else
+      let i2 ← pos + 1#usize
+      let mode ← Slice.index_usize code i2
+      match op with
+      | 1#uscalar =>
+        match mode with
+        | 200#uscalar => ok 2#usize
+        | 206#uscalar => ok 2#usize
+        | _ =>
+          match mode with
+          | 200#uscalar =>
+            match op with
+            | 41#uscalar => ok 2#usize
+            | 57#uscalar => ok 2#usize
+            | _ =>
+              match op with
+              | 49#uscalar =>
+                match mode with
+                | 192#uscalar => ok 2#usize
+                | 210#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 133#uscalar =>
+                match mode with
+                | 200#uscalar => ok 2#usize
+                | 201#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 137#uscalar =>
+                match mode with
+                | 192#uscalar => ok 2#usize
+                | 200#uscalar => ok 2#usize
+                | 206#uscalar => ok 2#usize
+                | 208#uscalar => ok 2#usize
+                | 198#uscalar => ok 2#usize
+                | 10#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 139#uscalar =>
+                match mode with
+                | 2#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 211#uscalar =>
+                match mode with
+                | 224#uscalar => ok 2#usize
+                | 232#uscalar => ok 2#usize
+                | 248#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 247#uscalar =>
+                match mode with
+                | 216#uscalar => ok 2#usize
+                | 241#uscalar => ok 2#usize
+                | 249#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 15#uscalar =>
+                match mode with
+                | 200#uscalar => ok 2#usize
+                | 175#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | 190#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | 191#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | _ => ok 0#usize
+              | 131#uscalar =>
+                match mode with
+                | 249#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 255#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | _ => ok 0#usize
+              | _ => ok 0#usize
+          | _ =>
+            match op with
+            | 49#uscalar =>
+              match mode with
+              | 192#uscalar => ok 2#usize
+              | 210#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 133#uscalar =>
+              match mode with
+              | 200#uscalar => ok 2#usize
+              | 201#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 137#uscalar =>
+              match mode with
+              | 192#uscalar => ok 2#usize
+              | 200#uscalar => ok 2#usize
+              | 206#uscalar => ok 2#usize
+              | 208#uscalar => ok 2#usize
+              | 198#uscalar => ok 2#usize
+              | 10#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 139#uscalar =>
+              match mode with
+              | 2#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 211#uscalar =>
+              match mode with
+              | 224#uscalar => ok 2#usize
+              | 232#uscalar => ok 2#usize
+              | 248#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 247#uscalar =>
+              match mode with
+              | 216#uscalar => ok 2#usize
+              | 241#uscalar => ok 2#usize
+              | 249#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 15#uscalar =>
+              match mode with
+              | 200#uscalar => ok 2#usize
+              | 175#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | 190#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | 191#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | _ => ok 0#usize
+            | 131#uscalar =>
+              match mode with
+              | 249#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 255#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | _ => ok 0#usize
+            | _ => ok 0#usize
+      | 9#uscalar =>
+        match mode with
+        | 200#uscalar => ok 2#usize
+        | 206#uscalar => ok 2#usize
+        | _ =>
+          match mode with
+          | 200#uscalar =>
+            match op with
+            | 41#uscalar => ok 2#usize
+            | 57#uscalar => ok 2#usize
+            | _ =>
+              match op with
+              | 49#uscalar =>
+                match mode with
+                | 192#uscalar => ok 2#usize
+                | 210#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 133#uscalar =>
+                match mode with
+                | 200#uscalar => ok 2#usize
+                | 201#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 137#uscalar =>
+                match mode with
+                | 192#uscalar => ok 2#usize
+                | 200#uscalar => ok 2#usize
+                | 206#uscalar => ok 2#usize
+                | 208#uscalar => ok 2#usize
+                | 198#uscalar => ok 2#usize
+                | 10#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 139#uscalar =>
+                match mode with
+                | 2#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 211#uscalar =>
+                match mode with
+                | 224#uscalar => ok 2#usize
+                | 232#uscalar => ok 2#usize
+                | 248#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 247#uscalar =>
+                match mode with
+                | 216#uscalar => ok 2#usize
+                | 241#uscalar => ok 2#usize
+                | 249#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 15#uscalar =>
+                match mode with
+                | 200#uscalar => ok 2#usize
+                | 175#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | 190#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | 191#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | _ => ok 0#usize
+              | 131#uscalar =>
+                match mode with
+                | 249#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 255#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | _ => ok 0#usize
+              | _ => ok 0#usize
+          | _ =>
+            match op with
+            | 49#uscalar =>
+              match mode with
+              | 192#uscalar => ok 2#usize
+              | 210#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 133#uscalar =>
+              match mode with
+              | 200#uscalar => ok 2#usize
+              | 201#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 137#uscalar =>
+              match mode with
+              | 192#uscalar => ok 2#usize
+              | 200#uscalar => ok 2#usize
+              | 206#uscalar => ok 2#usize
+              | 208#uscalar => ok 2#usize
+              | 198#uscalar => ok 2#usize
+              | 10#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 139#uscalar =>
+              match mode with
+              | 2#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 211#uscalar =>
+              match mode with
+              | 224#uscalar => ok 2#usize
+              | 232#uscalar => ok 2#usize
+              | 248#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 247#uscalar =>
+              match mode with
+              | 216#uscalar => ok 2#usize
+              | 241#uscalar => ok 2#usize
+              | 249#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 15#uscalar =>
+              match mode with
+              | 200#uscalar => ok 2#usize
+              | 175#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | 190#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | 191#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | _ => ok 0#usize
+            | 131#uscalar =>
+              match mode with
+              | 249#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 255#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | _ => ok 0#usize
+            | _ => ok 0#usize
+      | 33#uscalar =>
+        match mode with
+        | 200#uscalar => ok 2#usize
+        | 206#uscalar => ok 2#usize
+        | _ =>
+          match mode with
+          | 200#uscalar =>
+            match op with
+            | 41#uscalar => ok 2#usize
+            | 57#uscalar => ok 2#usize
+            | _ =>
+              match op with
+              | 49#uscalar =>
+                match mode with
+                | 192#uscalar => ok 2#usize
+                | 210#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 133#uscalar =>
+                match mode with
+                | 200#uscalar => ok 2#usize
+                | 201#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 137#uscalar =>
+                match mode with
+                | 192#uscalar => ok 2#usize
+                | 200#uscalar => ok 2#usize
+                | 206#uscalar => ok 2#usize
+                | 208#uscalar => ok 2#usize
+                | 198#uscalar => ok 2#usize
+                | 10#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 139#uscalar =>
+                match mode with
+                | 2#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 211#uscalar =>
+                match mode with
+                | 224#uscalar => ok 2#usize
+                | 232#uscalar => ok 2#usize
+                | 248#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 247#uscalar =>
+                match mode with
+                | 216#uscalar => ok 2#usize
+                | 241#uscalar => ok 2#usize
+                | 249#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 15#uscalar =>
+                match mode with
+                | 200#uscalar => ok 2#usize
+                | 175#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | 190#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | 191#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | _ => ok 0#usize
+              | 131#uscalar =>
+                match mode with
+                | 249#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 255#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | _ => ok 0#usize
+              | _ => ok 0#usize
+          | _ =>
+            match op with
+            | 49#uscalar =>
+              match mode with
+              | 192#uscalar => ok 2#usize
+              | 210#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 133#uscalar =>
+              match mode with
+              | 200#uscalar => ok 2#usize
+              | 201#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 137#uscalar =>
+              match mode with
+              | 192#uscalar => ok 2#usize
+              | 200#uscalar => ok 2#usize
+              | 206#uscalar => ok 2#usize
+              | 208#uscalar => ok 2#usize
+              | 198#uscalar => ok 2#usize
+              | 10#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 139#uscalar =>
+              match mode with
+              | 2#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 211#uscalar =>
+              match mode with
+              | 224#uscalar => ok 2#usize
+              | 232#uscalar => ok 2#usize
+              | 248#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 247#uscalar =>
+              match mode with
+              | 216#uscalar => ok 2#usize
+              | 241#uscalar => ok 2#usize
+              | 249#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 15#uscalar =>
+              match mode with
+              | 200#uscalar => ok 2#usize
+              | 175#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | 190#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | 191#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | _ => ok 0#usize
+            | 131#uscalar =>
+              match mode with
+              | 249#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 255#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | _ => ok 0#usize
+            | _ => ok 0#usize
+      | 49#uscalar =>
+        match mode with
+        | 200#uscalar => ok 2#usize
+        | 206#uscalar => ok 2#usize
+        | _ =>
+          match mode with
+          | 200#uscalar =>
+            match op with
+            | 41#uscalar => ok 2#usize
+            | 57#uscalar => ok 2#usize
+            | _ =>
+              match op with
+              | 49#uscalar =>
+                match mode with
+                | 192#uscalar => ok 2#usize
+                | 210#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 133#uscalar =>
+                match mode with
+                | 200#uscalar => ok 2#usize
+                | 201#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 137#uscalar =>
+                match mode with
+                | 192#uscalar => ok 2#usize
+                | 200#uscalar => ok 2#usize
+                | 206#uscalar => ok 2#usize
+                | 208#uscalar => ok 2#usize
+                | 198#uscalar => ok 2#usize
+                | 10#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 139#uscalar =>
+                match mode with
+                | 2#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 211#uscalar =>
+                match mode with
+                | 224#uscalar => ok 2#usize
+                | 232#uscalar => ok 2#usize
+                | 248#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 247#uscalar =>
+                match mode with
+                | 216#uscalar => ok 2#usize
+                | 241#uscalar => ok 2#usize
+                | 249#uscalar => ok 2#usize
+                | _ => ok 0#usize
+              | 15#uscalar =>
+                match mode with
+                | 200#uscalar => ok 2#usize
+                | 175#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | 190#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | 191#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | _ => ok 0#usize
+              | 131#uscalar =>
+                match mode with
+                | 249#uscalar =>
+                  let i3 ← pos + 2#usize
+                  let s ←
+                    core.array.Array.as_slice (Array.make 1#usize [ 255#u8 ])
+                  let b ← validator.matches_at code i3 s
+                  if b
+                  then ok 3#usize
+                  else ok 0#usize
+                | _ => ok 0#usize
+              | _ => ok 0#usize
+          | _ =>
+            match op with
+            | 49#uscalar =>
+              match mode with
+              | 192#uscalar => ok 2#usize
+              | 210#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 133#uscalar =>
+              match mode with
+              | 200#uscalar => ok 2#usize
+              | 201#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 137#uscalar =>
+              match mode with
+              | 192#uscalar => ok 2#usize
+              | 200#uscalar => ok 2#usize
+              | 206#uscalar => ok 2#usize
+              | 208#uscalar => ok 2#usize
+              | 198#uscalar => ok 2#usize
+              | 10#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 139#uscalar =>
+              match mode with
+              | 2#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 211#uscalar =>
+              match mode with
+              | 224#uscalar => ok 2#usize
+              | 232#uscalar => ok 2#usize
+              | 248#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 247#uscalar =>
+              match mode with
+              | 216#uscalar => ok 2#usize
+              | 241#uscalar => ok 2#usize
+              | 249#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 15#uscalar =>
+              match mode with
+              | 200#uscalar => ok 2#usize
+              | 175#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | 190#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | 191#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | _ => ok 0#usize
+            | 131#uscalar =>
+              match mode with
+              | 249#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 255#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | _ => ok 0#usize
+            | _ => ok 0#usize
+      | _ =>
+        match mode with
+        | 200#uscalar =>
+          match op with
+          | 41#uscalar => ok 2#usize
+          | 57#uscalar => ok 2#usize
+          | _ =>
+            match op with
+            | 49#uscalar =>
+              match mode with
+              | 192#uscalar => ok 2#usize
+              | 210#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 133#uscalar =>
+              match mode with
+              | 200#uscalar => ok 2#usize
+              | 201#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 137#uscalar =>
+              match mode with
+              | 192#uscalar => ok 2#usize
+              | 200#uscalar => ok 2#usize
+              | 206#uscalar => ok 2#usize
+              | 208#uscalar => ok 2#usize
+              | 198#uscalar => ok 2#usize
+              | 10#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 139#uscalar =>
+              match mode with
+              | 2#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 211#uscalar =>
+              match mode with
+              | 224#uscalar => ok 2#usize
+              | 232#uscalar => ok 2#usize
+              | 248#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 247#uscalar =>
+              match mode with
+              | 216#uscalar => ok 2#usize
+              | 241#uscalar => ok 2#usize
+              | 249#uscalar => ok 2#usize
+              | _ => ok 0#usize
+            | 15#uscalar =>
+              match mode with
+              | 200#uscalar => ok 2#usize
+              | 175#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | 190#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | 191#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | _ => ok 0#usize
+            | 131#uscalar =>
+              match mode with
+              | 249#uscalar =>
+                let i3 ← pos + 2#usize
+                let s ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 255#u8 ])
+                let b ← validator.matches_at code i3 s
+                if b
+                then ok 3#usize
+                else ok 0#usize
+              | _ => ok 0#usize
+            | _ => ok 0#usize
+        | _ =>
+          match op with
+          | 49#uscalar =>
+            match mode with
+            | 192#uscalar => ok 2#usize
+            | 210#uscalar => ok 2#usize
+            | _ => ok 0#usize
+          | 133#uscalar =>
+            match mode with
+            | 200#uscalar => ok 2#usize
+            | 201#uscalar => ok 2#usize
+            | _ => ok 0#usize
+          | 137#uscalar =>
+            match mode with
+            | 192#uscalar => ok 2#usize
+            | 200#uscalar => ok 2#usize
+            | 206#uscalar => ok 2#usize
+            | 208#uscalar => ok 2#usize
+            | 198#uscalar => ok 2#usize
+            | 10#uscalar => ok 2#usize
+            | _ => ok 0#usize
+          | 139#uscalar =>
+            match mode with
+            | 2#uscalar => ok 2#usize
+            | _ => ok 0#usize
+          | 211#uscalar =>
+            match mode with
+            | 224#uscalar => ok 2#usize
+            | 232#uscalar => ok 2#usize
+            | 248#uscalar => ok 2#usize
+            | _ => ok 0#usize
+          | 247#uscalar =>
+            match mode with
+            | 216#uscalar => ok 2#usize
+            | 241#uscalar => ok 2#usize
+            | 249#uscalar => ok 2#usize
+            | _ => ok 0#usize
+          | 15#uscalar =>
+            match mode with
+            | 200#uscalar => ok 2#usize
+            | 175#uscalar =>
+              let i3 ← pos + 2#usize
+              let s ←
+                core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+              let b ← validator.matches_at code i3 s
+              if b
+              then ok 3#usize
+              else ok 0#usize
+            | 190#uscalar =>
+              let i3 ← pos + 2#usize
+              let s ←
+                core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+              let b ← validator.matches_at code i3 s
+              if b
+              then ok 3#usize
+              else ok 0#usize
+            | 191#uscalar =>
+              let i3 ← pos + 2#usize
+              let s ←
+                core.array.Array.as_slice (Array.make 1#usize [ 193#u8 ])
+              let b ← validator.matches_at code i3 s
+              if b
+              then ok 3#usize
+              else ok 0#usize
+            | _ => ok 0#usize
+          | 131#uscalar =>
+            match mode with
+            | 249#uscalar =>
+              let i3 ← pos + 2#usize
+              let s ←
+                core.array.Array.as_slice (Array.make 1#usize [ 255#u8 ])
+              let b ← validator.matches_at code i3 s
+              if b
+              then ok 3#usize
+              else ok 0#usize
+            | _ => ok 0#usize
+          | _ => ok 0#usize
+
+/-- [llvmbpf_compiler_core::validator::x86_size]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 96:0-178:1 -/
+def validator.x86_size
+  (code : Slice Std.U8) (pos : Std.Usize) : RustM Std.Usize := do
+  let op ← Slice.index_usize code pos
+  let i ← core.slice.Slice.len code
+  let left ← i - pos
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 4#usize [ 72#u8, 139#u8, 69#u8, 88#u8 ])
+  let b ← validator.matches_at code pos s
+  if b
+  then validator.x86_lookup code pos
+  else
+    match op with
+    | 85#uscalar => ok 1#usize
+    | 93#uscalar => ok 1#usize
+    | 195#uscalar => ok 1#usize
+    | 232#uscalar => ok 5#usize
+    | 233#uscalar => ok 5#usize
+    | 185#uscalar => ok 5#usize
+    | 235#uscalar => ok 2#usize
+    | 116#uscalar => ok 2#usize
+    | 117#uscalar => ok 2#usize
+    | 15#uscalar =>
+      if left >= 2#usize
+      then
+        let i1 ← pos + 1#usize
+        let i2 ← Slice.index_usize code i1
+        let b1 ←
+          if 130#u8 <= i2
+          then
+            if i2 <= 135#u8
+            then ok true
+            else
+              if 140#u8 <= i2
+              then if i2 <= 143#u8
+                   then ok true
+                   else ok false
+              else ok false
+          else
+            if 140#u8 <= i2
+            then if i2 <= 143#u8
+                 then ok true
+                 else ok false
+            else ok false
+        if b1
+        then ok 6#usize
+        else
+          let s1 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 183#u8, 192#u8 ])
+          let b2 ← validator.matches_at code i1 s1
+          if b2
+          then ok 3#usize
+          else
+            let s2 ←
+              core.array.Array.as_slice (Array.make 2#usize [ 182#u8, 2#u8 ])
+            let b3 ← validator.matches_at code i1 s2
+            if b3
+            then ok 3#usize
+            else
+              let s3 ←
+                core.array.Array.as_slice (Array.make 2#usize [ 183#u8, 2#u8 ])
+              let b4 ← validator.matches_at code i1 s3
+              if b4
+              then ok 3#usize
+              else validator.x86_alu code pos
+      else
+        let i1 ← pos + 1#usize
+        let s1 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 183#u8, 192#u8 ])
+        let b1 ← validator.matches_at code i1 s1
+        if b1
+        then ok 3#usize
+        else
+          let s2 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 182#u8, 2#u8 ])
+          let b2 ← validator.matches_at code i1 s2
+          if b2
+          then ok 3#usize
+          else
+            let s3 ←
+              core.array.Array.as_slice (Array.make 2#usize [ 183#u8, 2#u8 ])
+            let b3 ← validator.matches_at code i1 s3
+            if b3
+            then ok 3#usize
+            else validator.x86_alu code pos
+    | 136#uscalar =>
+      let i1 ← pos + 1#usize
+      let s1 ← core.array.Array.as_slice (Array.make 1#usize [ 10#u8 ])
+      let b1 ← validator.matches_at code i1 s1
+      if b1
+      then ok 2#usize
+      else validator.x86_alu code pos
+    | 246#uscalar =>
+      let i1 ← pos + 1#usize
+      let s1 ←
+        core.array.Array.as_slice (Array.make 2#usize [ 194#u8, 3#u8 ])
+      let b1 ← validator.matches_at code i1 s1
+      if b1
+      then ok 3#usize
+      else
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 194#u8, 7#u8 ])
+        let b2 ← validator.matches_at code i1 s2
+        if b2
+        then ok 3#usize
+        else validator.x86_alu code pos
+    | 102#uscalar =>
+      let i1 ← pos + 1#usize
+      let s1 ←
+        core.array.Array.as_slice (Array.make 3#usize [ 193#u8, 192#u8, 8#u8 ])
+      let b1 ← validator.matches_at code i1 s1
+      if b1
+      then ok 4#usize
+      else
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 10#u8 ])
+        let b2 ← validator.matches_at code i1 s2
+        if b2
+        then ok 3#usize
+        else validator.x86_alu code pos
+    | 240#uscalar =>
+      let i1 ← pos + 1#usize
+      let s1 ←
+        core.array.Array.as_slice (Array.make 3#usize [ 15#u8, 177#u8, 10#u8 ])
+      let b1 ← validator.matches_at code i1 s1
+      if b1
+      then ok 4#usize
+      else
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 3#usize [ 15#u8, 177#u8, 50#u8 ])
+        let b2 ← validator.matches_at code i1 s2
+        if b2
+        then ok 4#usize
+        else
+          let s3 ←
+            core.array.Array.as_slice
+              (Array.make 4#usize [ 72#u8, 15#u8, 177#u8, 10#u8 ])
+          let b3 ← validator.matches_at code i1 s3
+          if b3
+          then ok 5#usize
+          else
+            let s4 ←
+              core.array.Array.as_slice
+                (Array.make 4#usize [ 72#u8, 15#u8, 177#u8, 50#u8 ])
+            let b4 ← validator.matches_at code i1 s4
+            if b4
+            then ok 5#usize
+            else validator.x86_alu code pos
+    | 243#uscalar =>
+      let i1 ← pos + 1#usize
+      let s1 ←
+        core.array.Array.as_slice (Array.make 2#usize [ 72#u8, 171#u8 ])
+      let b1 ← validator.matches_at code i1 s1
+      if b1
+      then ok 3#usize
+      else
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 72#u8, 165#u8 ])
+        let b2 ← validator.matches_at code i1 s2
+        if b2
+        then ok 3#usize
+        else validator.x86_alu code pos
+    | 73#uscalar =>
+      let i1 ← pos + 1#usize
+      let s1 ←
+        core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 235#u8 ])
+      let b1 ← validator.matches_at code i1 s1
+      if b1
+      then ok 3#usize
+      else
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 248#u8 ])
+        let b2 ← validator.matches_at code i1 s2
+        if b2
+        then ok 3#usize
+        else
+          let s3 ←
+            core.array.Array.as_slice
+              (Array.make 3#usize [ 141#u8, 115#u8, 8#u8 ])
+          let b3 ← validator.matches_at code i1 s3
+          if b3
+          then ok 4#usize
+          else
+            let s4 ←
+              core.array.Array.as_slice
+                (Array.make 3#usize [ 139#u8, 83#u8, 88#u8 ])
+            let b4 ← validator.matches_at code i1 s4
+            if b4
+            then ok 4#usize
+            else validator.x86_alu code pos
+    | 76#uscalar =>
+      let i1 ← pos + 1#usize
+      let s1 ←
+        core.array.Array.as_slice (Array.make 3#usize [ 137#u8, 69#u8, 8#u8 ])
+      let b1 ← validator.matches_at code i1 s1
+      if b1
+      then ok 4#usize
+      else validator.x86_alu code pos
+    | 72#uscalar =>
+      if left >= 2#usize
+      then
+        let i1 ← pos + 1#usize
+        let i2 ← Slice.index_usize code i1
+        if i2 = 184#u8
+        then ok 10#usize
+        else
+          if left < 3#usize
+          then ok 0#usize
+          else
+            let i3 ← Slice.index_usize code i1
+            let i4 ← pos + 2#usize
+            let i5 ← Slice.index_usize code i4
+            match i3 with
+            | 139#uscalar =>
+              match i5 with
+              | 69#uscalar =>
+                if left >= 4#usize
+                then
+                  let i6 ← pos + 3#usize
+                  let i7 ← Slice.index_usize code i6
+                  if i7 <= 80#u8
+                  then
+                    let i8 ← Slice.index_usize code i6
+                    let i9 ← lift (i8 &&& 7#u8)
+                    if i9 = 0#u8
+                    then ok 4#usize
+                    else
+                      let len ← validator.x86_alu code i1
+                      if len = 0#usize
+                      then ok 0#usize
+                      else len + 1#usize
+                  else
+                    let len ← validator.x86_alu code i1
+                    if len = 0#usize
+                    then ok 0#usize
+                    else len + 1#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | 77#uscalar =>
+                if left >= 4#usize
+                then
+                  let i6 ← pos + 3#usize
+                  let i7 ← Slice.index_usize code i6
+                  if i7 <= 80#u8
+                  then
+                    let i8 ← Slice.index_usize code i6
+                    let i9 ← lift (i8 &&& 7#u8)
+                    if i9 = 0#u8
+                    then ok 4#usize
+                    else
+                      let len ← validator.x86_alu code i1
+                      if len = 0#usize
+                      then ok 0#usize
+                      else len + 1#usize
+                  else
+                    let len ← validator.x86_alu code i1
+                    if len = 0#usize
+                    then ok 0#usize
+                    else len + 1#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | 85#uscalar =>
+                if left >= 4#usize
+                then
+                  let i6 ← pos + 3#usize
+                  let i7 ← Slice.index_usize code i6
+                  if i7 <= 80#u8
+                  then
+                    let i8 ← Slice.index_usize code i6
+                    let i9 ← lift (i8 &&& 7#u8)
+                    if i9 = 0#u8
+                    then ok 4#usize
+                    else
+                      let len ← validator.x86_alu code i1
+                      if len = 0#usize
+                      then ok 0#usize
+                      else len + 1#usize
+                  else
+                    let len ← validator.x86_alu code i1
+                    if len = 0#usize
+                    then ok 0#usize
+                    else len + 1#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | _ =>
+                let len ← validator.x86_alu code i1
+                if len = 0#usize
+                then ok 0#usize
+                else len + 1#usize
+            | 137#uscalar =>
+              match i5 with
+              | 69#uscalar =>
+                if left >= 4#usize
+                then
+                  let i6 ← pos + 3#usize
+                  let i7 ← Slice.index_usize code i6
+                  if i7 <= 80#u8
+                  then
+                    let i8 ← Slice.index_usize code i6
+                    let i9 ← lift (i8 &&& 7#u8)
+                    if i9 = 0#u8
+                    then ok 4#usize
+                    else
+                      let len ← validator.x86_alu code i1
+                      if len = 0#usize
+                      then ok 0#usize
+                      else len + 1#usize
+                  else
+                    let len ← validator.x86_alu code i1
+                    if len = 0#usize
+                    then ok 0#usize
+                    else len + 1#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | 231#uscalar => ok 3#usize
+              | 117#uscalar =>
+                let i6 ← pos + 3#usize
+                let s1 ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 16#u8 ])
+                let b1 ← validator.matches_at code i6 s1
+                if b1
+                then ok 4#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | 109#uscalar =>
+                let i6 ← pos + 3#usize
+                let s1 ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 80#u8 ])
+                let b1 ← validator.matches_at code i6 s1
+                if b1
+                then ok 4#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | 85#uscalar =>
+                let i6 ← pos + 3#usize
+                let s1 ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 88#u8 ])
+                let b1 ← validator.matches_at code i6 s1
+                if b1
+                then ok 4#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | _ =>
+                let len ← validator.x86_alu code i1
+                if len = 0#usize
+                then ok 0#usize
+                else len + 1#usize
+            | 99#uscalar =>
+              match i5 with
+              | 193#uscalar => ok 3#usize
+              | 2#uscalar => ok 3#usize
+              | _ =>
+                let len ← validator.x86_alu code i1
+                if len = 0#usize
+                then ok 0#usize
+                else len + 1#usize
+            | 141#uscalar =>
+              match i5 with
+              | 101#uscalar =>
+                let i6 ← pos + 3#usize
+                let s1 ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 96#u8 ])
+                let b1 ← validator.matches_at code i6 s1
+                if b1
+                then ok 4#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | 125#uscalar =>
+                let i6 ← pos + 3#usize
+                let s1 ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 8#u8 ])
+                let b1 ← validator.matches_at code i6 s1
+                if b1
+                then ok 4#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | 172#uscalar =>
+                let i6 ← pos + 3#usize
+                let s1 ←
+                  core.array.Array.as_slice
+                    (Array.make 5#usize [ 36#u8, 0#u8, 2#u8, 0#u8, 0#u8 ])
+                let b1 ← validator.matches_at code i6 s1
+                if b1
+                then ok 8#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | _ =>
+                let len ← validator.x86_alu code i1
+                if len = 0#usize
+                then ok 0#usize
+                else len + 1#usize
+            | 129#uscalar =>
+              match i5 with
+              | 236#uscalar =>
+                let i6 ← pos + 3#usize
+                let s1 ←
+                  core.array.Array.as_slice
+                    (Array.make 4#usize [ 96#u8, 2#u8, 0#u8, 0#u8 ])
+                let b1 ← validator.matches_at code i6 s1
+                if b1
+                then ok 7#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | 194#uscalar => ok 7#usize
+              | _ =>
+                let len ← validator.x86_alu code i1
+                if len = 0#usize
+                then ok 0#usize
+                else len + 1#usize
+            | 199#uscalar =>
+              match i5 with
+              | 193#uscalar => ok 7#usize
+              | _ =>
+                let len ← validator.x86_alu code i1
+                if len = 0#usize
+                then ok 0#usize
+                else len + 1#usize
+            | 15#uscalar =>
+              match i5 with
+              | 190#uscalar =>
+                let i6 ← pos + 3#usize
+                let s1 ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 2#u8 ])
+                let b1 ← validator.matches_at code i6 s1
+                if b1
+                then ok 4#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | 191#uscalar =>
+                let i6 ← pos + 3#usize
+                let s1 ←
+                  core.array.Array.as_slice (Array.make 1#usize [ 2#u8 ])
+                let b1 ← validator.matches_at code i6 s1
+                if b1
+                then ok 4#usize
+                else
+                  let len ← validator.x86_alu code i1
+                  if len = 0#usize
+                  then ok 0#usize
+                  else len + 1#usize
+              | _ =>
+                let len ← validator.x86_alu code i1
+                if len = 0#usize
+                then ok 0#usize
+                else len + 1#usize
+            | _ =>
+              let len ← validator.x86_alu code i1
+              if len = 0#usize
+              then ok 0#usize
+              else len + 1#usize
+      else validator.x86_alu code pos
+    | _ => validator.x86_alu code pos
+
+/-- [llvmbpf_compiler_core::validator::arm_guard]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 180:0-186:1 -/
+def validator.arm_guard
+  (code : Slice Std.U8) (pos : Std.Usize) (condition : Std.U32) :
+  RustM Bool
+  := do
+  let i ← validator.little code pos
+  let i1 ← lift (1409286304#u32 ||| condition)
+  if i = i1
+  then
+    let i2 ← pos + 4#usize
+    let i3 ← validator.little code i2
+    if i3 = 3531603968#u32
+    then
+      let i4 ← pos + 8#usize
+      let i5 ← validator.little code i4
+      if i5 = 2433319935#u32
+      then
+        let i6 ← pos + 12#usize
+        let i7 ← validator.little code i6
+        if i7 = 2831252477#u32
+        then
+          let i8 ← pos + 16#usize
+          let i9 ← validator.little code i8
+          ok (i9 = 3596551104#u32)
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- [llvmbpf_compiler_core::validator::arm_lookup]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 188:0-224:1 -/
+def validator.arm_lookup
+  (code : Slice Std.U8) (pos : Std.Usize) : RustM Std.Usize := do
+  let i ← core.slice.Slice.len code
+  let i1 ← i - pos
+  if i1 < 96#usize
+  then ok 0#usize
+  else
+    let i2 ← pos + 36#usize
+    let i3 ← validator.little code i2
+    let i4 ← pos + 4#usize
+    let i5 ← validator.little code i4
+    if i5 != 4043309375#u32
+    then ok 0#usize
+    else
+      let i6 ← pos + 8#usize
+      let b ← validator.arm_guard code i6 1#u32
+      if b
+      then
+        let i7 ← pos + 28#usize
+        let i8 ← validator.little code i7
+        let i9 ← lift (i8 &&& 4292870175#u32)
+        if i9 != 1384120330#u32
+        then ok 0#usize
+        else
+          let i10 ← pos + 32#usize
+          let i11 ← validator.little code i10
+          let i12 ← lift (i11 &&& 4292870175#u32)
+          if i12 != 1923088394#u32
+          then ok 0#usize
+          else
+            if i3 = 3107981611#u32
+            then
+              let i13 ← pos + 40#usize
+              let i14 ← validator.little code i13
+              if i14 != 1795817855#u32
+              then ok 0#usize
+              else
+                let i15 ← pos + 44#usize
+                let b1 ← validator.arm_guard code i15 8#u32
+                if b1
+                then
+                  let i16 ← pos + 64#usize
+                  let i17 ← validator.little code i16
+                  let i18 ←
+                    if i3 = 3107981611#u32
+                    then ok 4181721385#u32
+                    else ok 4181723433#u32
+                  if i17 != i18
+                  then ok 0#usize
+                  else
+                    let i19 ← pos + 68#usize
+                    let i20 ← validator.little code i19
+                    if i20 != 4043309375#u32
+                    then ok 0#usize
+                    else
+                      let i21 ← pos + 72#usize
+                      let b2 ← validator.arm_guard code i21 1#u32
+                      if b2
+                      then
+                        let i22 ← pos + 92#usize
+                        let i23 ← validator.little code i22
+                        if i23 != 4167727401#u32
+                        then ok 0#usize
+                        else
+                          if i3 = 3107981611#u32
+                          then
+                            let i24 ← i - pos
+                            if i24 >= 144#usize
+                            then
+                              let i25 ← pos + 96#usize
+                              let i26 ← validator.little code i25
+                              if i26 = 4043309375#u32
+                              then
+                                let i27 ← pos + 100#usize
+                                let b3 ← validator.arm_guard code i27 1#u32
+                                if b3
+                                then
+                                  let i28 ← pos + 120#usize
+                                  let i29 ← validator.little code i28
+                                  if i29 = 4181723040#u32
+                                  then
+                                    let i30 ← pos + 124#usize
+                                    let i31 ← validator.little code i30
+                                    if i31 = 4181724065#u32
+                                    then
+                                      let i32 ← pos + 128#usize
+                                      let i33 ← validator.little code i32
+                                      if i33 = 4181725090#u32
+                                      then
+                                        let i34 ← pos + 132#usize
+                                        let i35 ← validator.little code i34
+                                        if i35 = 4181726115#u32
+                                        then
+                                          let i36 ← pos + 136#usize
+                                          let i37 ← validator.little code i36
+                                          if i37 = 4181727140#u32
+                                          then
+                                            let i38 ← pos + 140#usize
+                                            let i39 ←
+                                              validator.little code i38
+                                            if i39 = 3594453280#u32
+                                            then ok 144#usize
+                                            else ok 0#usize
+                                          else ok 0#usize
+                                        else ok 0#usize
+                                      else ok 0#usize
+                                    else ok 0#usize
+                                  else ok 0#usize
+                                else ok 0#usize
+                              else ok 0#usize
+                            else ok 0#usize
+                          else ok 96#usize
+                      else ok 0#usize
+                else ok 0#usize
+            else
+              let i13 ← validator.little code i2
+              if i13 != 3107982635#u32
+              then ok 0#usize
+              else
+                let i14 ← pos + 40#usize
+                let i15 ← validator.little code i14
+                if i15 != 1795817855#u32
+                then ok 0#usize
+                else
+                  let i16 ← pos + 44#usize
+                  let b1 ← validator.arm_guard code i16 8#u32
+                  if b1
+                  then
+                    let i17 ← pos + 64#usize
+                    let i18 ← validator.little code i17
+                    let i19 ←
+                      if i3 = 3107981611#u32
+                      then ok 4181721385#u32
+                      else ok 4181723433#u32
+                    if i18 != i19
+                    then ok 0#usize
+                    else
+                      let i20 ← pos + 68#usize
+                      let i21 ← validator.little code i20
+                      if i21 != 4043309375#u32
+                      then ok 0#usize
+                      else
+                        let i22 ← pos + 72#usize
+                        let b2 ← validator.arm_guard code i22 1#u32
+                        if b2
+                        then
+                          let i23 ← pos + 92#usize
+                          let i24 ← validator.little code i23
+                          if i24 != 4167727401#u32
+                          then ok 0#usize
+                          else
+                            if i3 = 3107981611#u32
+                            then
+                              let i25 ← i - pos
+                              if i25 >= 144#usize
+                              then
+                                let i26 ← pos + 96#usize
+                                let i27 ← validator.little code i26
+                                if i27 = 4043309375#u32
+                                then
+                                  let i28 ← pos + 100#usize
+                                  let b3 ← validator.arm_guard code i28 1#u32
+                                  if b3
+                                  then
+                                    let i29 ← pos + 120#usize
+                                    let i30 ← validator.little code i29
+                                    if i30 = 4181723040#u32
+                                    then
+                                      let i31 ← pos + 124#usize
+                                      let i32 ← validator.little code i31
+                                      if i32 = 4181724065#u32
+                                      then
+                                        let i33 ← pos + 128#usize
+                                        let i34 ← validator.little code i33
+                                        if i34 = 4181725090#u32
+                                        then
+                                          let i35 ← pos + 132#usize
+                                          let i36 ← validator.little code i35
+                                          if i36 = 4181726115#u32
+                                          then
+                                            let i37 ← pos + 136#usize
+                                            let i38 ←
+                                              validator.little code i37
+                                            if i38 = 4181727140#u32
+                                            then
+                                              let i39 ← pos + 140#usize
+                                              let i40 ←
+                                                validator.little code i39
+                                              if i40 = 3594453280#u32
+                                              then ok 144#usize
+                                              else ok 0#usize
+                                            else ok 0#usize
+                                          else ok 0#usize
+                                        else ok 0#usize
+                                      else ok 0#usize
+                                    else ok 0#usize
+                                  else ok 0#usize
+                                else ok 0#usize
+                              else ok 0#usize
+                            else ok 96#usize
+                        else ok 0#usize
+                  else ok 0#usize
+      else ok 0#usize
+
+/-- [llvmbpf_compiler_core::validator::arm_allowed]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 226:0-336:1 -/
+def validator.arm_allowed (insn : Std.U32) : RustM Bool := do
+  let i ← insn >>> 10#i32
+  let slot ← lift (i &&& 4095#u32)
+  if slot <= 10#u32
+  then
+    let i1 ← lift (insn &&& 4290774015#u32)
+    let b ←
+      match i1 with
+      | 4181722016#uscalar => ok true
+      | 4181722025#uscalar => ok true
+      | 4181722026#uscalar => ok true
+      | 4181722027#uscalar => ok true
+      | 4181721472#uscalar => ok true
+      | 4177527712#uscalar => ok true
+      | 4177527721#uscalar => ok true
+      | _ => ok false
+    if b
+    then ok true
+    else
+      let i2 ← lift (insn &&& 4292870175#u32)
+      let b1 ←
+        match i2 with
+        | 1384120330#uscalar => ok true
+        | 1923088394#uscalar => ok true
+        | 3531603977#uscalar => ok true
+        | 4070572041#uscalar => ok true
+        | 4072669193#uscalar => ok true
+        | 4074766345#uscalar => ok true
+        | _ => ok false
+      if b1
+      then ok true
+      else
+        let i3 ← insn >>> 26#i32
+        if i3 = 5#u32
+        then ok true
+        else
+          let i4 ← lift (insn &&& 4294967280#u32)
+          if i4 = 1409286208#u32
+          then ok true
+          else
+            let i5 ← lift (insn &&& 2147483647#u32)
+            let b2 ←
+              match i5 with
+              | 185205033#uscalar => ok true
+              | 1258946857#uscalar => ok true
+              | 453672233#uscalar => ok true
+              | 705298729#uscalar => ok true
+              | 168427817#uscalar => ok true
+              | 1242169641#uscalar => ok true
+              | 449454377#uscalar => ok true
+              | 449455401#uscalar => ok true
+              | 449456425#uscalar => ok true
+              | 1258882025#uscalar => ok true
+              | 705299433#uscalar => ok true
+              | 449449259#uscalar => ok true
+              | 449448235#uscalar => ok true
+              | 453682537#uscalar => ok true
+              | 705364969#uscalar => ok true
+              | 1779040575#uscalar => ok true
+              | 1795817791#uscalar => ok true
+              | 185205036#uscalar => ok true
+              | 168427820#uscalar => ok true
+              | 705298732#uscalar => ok true
+              | 1242169644#uscalar => ok true
+              | 705299436#uscalar => ok true
+              | 1796079935#uscalar => ok true
+              | _ => ok false
+            if b2
+            then ok true
+            else
+              match insn with
+              | 2854028268#uscalar => ok true
+              | 2847898621#uscalar => ok true
+              | 3507061759#uscalar => ok true
+              | 2433221629#uscalar => ok true
+              | 2432697321#uscalar => ok true
+              | 3531605194#uscalar => ok true
+              | 2827058495#uscalar => ok true
+              | 4043310410#uscalar => ok true
+              | 1426063297#uscalar => ok true
+              | 4181732738#uscalar => ok true
+              | 4177529761#uscalar => ok true
+              | 4177537981#uscalar => ok true
+              | 4177538978#uscalar => ok true
+              | 2433319935#uscalar => ok true
+              | 2831252477#uscalar => ok true
+              | 3596551104#uscalar => ok true
+              | 3531603968#uscalar => ok true
+              | 1409286304#uscalar => ok true
+              | 2470477130#uscalar => ok true
+              | 2470452553#uscalar => ok true
+              | 318774601#uscalar => ok true
+              | 2470460745#uscalar => ok true
+              | 318782793#uscalar => ok true
+              | 2470477129#uscalar => ok true
+              | 2334835051#uscalar => ok true
+              | 4064283007#uscalar => ok true
+              | 4064281983#uscalar => ok true
+              | 4181722030#uscalar => ok true
+              | 3573758911#uscalar => ok true
+              | 2287992169#uscalar => ok true
+              | 3361733993#uscalar => ok true
+              | 1409286273#uscalar => ok true
+              | 2282618220#uscalar => ok true
+              | 3356360044#uscalar => ok true
+              | 905969517#uscalar => ok true
+              | 905969581#uscalar => ok true
+              | 1522533673#uscalar => ok true
+              | 1392524585#uscalar => ok true
+              | 1522534697#uscalar => ok true
+              | 705233897#uscalar => ok true
+              | 3670019369#uscalar => ok true
+              | 960495977#uscalar => ok true
+              | 2034237801#uscalar => ok true
+              | 3107979625#uscalar => ok true
+              | 964690281#uscalar => ok true
+              | 2038432105#uscalar => ok true
+              | 3112173929#uscalar => ok true
+              | 4181721449#uscalar => ok true
+              | 956301674#uscalar => ok true
+              | 2030043498#uscalar => ok true
+              | 3103785322#uscalar => ok true
+              | 4177527146#uscalar => ok true
+              | 2483027971#uscalar => ok true
+              | _ => ok false
+  else
+    let i1 ← lift (insn &&& 4292870175#u32)
+    let b ←
+      match i1 with
+      | 1384120330#uscalar => ok true
+      | 1923088394#uscalar => ok true
+      | 3531603977#uscalar => ok true
+      | 4070572041#uscalar => ok true
+      | 4072669193#uscalar => ok true
+      | 4074766345#uscalar => ok true
+      | _ => ok false
+    if b
+    then ok true
+    else
+      let i2 ← insn >>> 26#i32
+      if i2 = 5#u32
+      then ok true
+      else
+        let i3 ← lift (insn &&& 4294967280#u32)
+        if i3 = 1409286208#u32
+        then ok true
+        else
+          let i4 ← lift (insn &&& 2147483647#u32)
+          let b1 ←
+            match i4 with
+            | 185205033#uscalar => ok true
+            | 1258946857#uscalar => ok true
+            | 453672233#uscalar => ok true
+            | 705298729#uscalar => ok true
+            | 168427817#uscalar => ok true
+            | 1242169641#uscalar => ok true
+            | 449454377#uscalar => ok true
+            | 449455401#uscalar => ok true
+            | 449456425#uscalar => ok true
+            | 1258882025#uscalar => ok true
+            | 705299433#uscalar => ok true
+            | 449449259#uscalar => ok true
+            | 449448235#uscalar => ok true
+            | 453682537#uscalar => ok true
+            | 705364969#uscalar => ok true
+            | 1779040575#uscalar => ok true
+            | 1795817791#uscalar => ok true
+            | 185205036#uscalar => ok true
+            | 168427820#uscalar => ok true
+            | 705298732#uscalar => ok true
+            | 1242169644#uscalar => ok true
+            | 705299436#uscalar => ok true
+            | 1796079935#uscalar => ok true
+            | _ => ok false
+          if b1
+          then ok true
+          else
+            match insn with
+            | 2854028268#uscalar => ok true
+            | 2847898621#uscalar => ok true
+            | 3507061759#uscalar => ok true
+            | 2433221629#uscalar => ok true
+            | 2432697321#uscalar => ok true
+            | 3531605194#uscalar => ok true
+            | 2827058495#uscalar => ok true
+            | 4043310410#uscalar => ok true
+            | 1426063297#uscalar => ok true
+            | 4181732738#uscalar => ok true
+            | 4177529761#uscalar => ok true
+            | 4177537981#uscalar => ok true
+            | 4177538978#uscalar => ok true
+            | 2433319935#uscalar => ok true
+            | 2831252477#uscalar => ok true
+            | 3596551104#uscalar => ok true
+            | 3531603968#uscalar => ok true
+            | 1409286304#uscalar => ok true
+            | 2470477130#uscalar => ok true
+            | 2470452553#uscalar => ok true
+            | 318774601#uscalar => ok true
+            | 2470460745#uscalar => ok true
+            | 318782793#uscalar => ok true
+            | 2470477129#uscalar => ok true
+            | 2334835051#uscalar => ok true
+            | 4064283007#uscalar => ok true
+            | 4064281983#uscalar => ok true
+            | 4181722030#uscalar => ok true
+            | 3573758911#uscalar => ok true
+            | 2287992169#uscalar => ok true
+            | 3361733993#uscalar => ok true
+            | 1409286273#uscalar => ok true
+            | 2282618220#uscalar => ok true
+            | 3356360044#uscalar => ok true
+            | 905969517#uscalar => ok true
+            | 905969581#uscalar => ok true
+            | 1522533673#uscalar => ok true
+            | 1392524585#uscalar => ok true
+            | 1522534697#uscalar => ok true
+            | 705233897#uscalar => ok true
+            | 3670019369#uscalar => ok true
+            | 960495977#uscalar => ok true
+            | 2034237801#uscalar => ok true
+            | 3107979625#uscalar => ok true
+            | 964690281#uscalar => ok true
+            | 2038432105#uscalar => ok true
+            | 3112173929#uscalar => ok true
+            | 4181721449#uscalar => ok true
+            | 956301674#uscalar => ok true
+            | 2030043498#uscalar => ok true
+            | 3103785322#uscalar => ok true
+            | 4177527146#uscalar => ok true
+            | 2483027971#uscalar => ok true
+            | _ => ok false
+
+/-- [llvmbpf_compiler_core::validator::size]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 338:0-353:1 -/
+def validator.size
+  (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) :
+  RustM Std.Usize
+  := do
+  if arch = 1#u32
+  then validator.x86_size code pos
+  else
+    let i ← core.slice.Slice.len code
+    let i1 ← i - pos
+    if i1 < 4#usize
+    then ok 0#usize
+    else
+      let insn ← validator.little code pos
+      if insn = 4181733289#u32
+      then validator.arm_lookup code pos
+      else
+        let b ← validator.arm_allowed insn
+        if b
+        then ok 4#usize
+        else ok 0#usize
+
+/-- [llvmbpf_compiler_core::validator::branch]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 357:0-377:1 -/
+def validator.branch
+  (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize)
+  («end» : Std.Usize) :
+  RustM (core.option.Option Std.I64)
+  := do
+  if arch = 1#u32
+  then
+    let i ← Slice.index_usize code pos
+    match i with
+    | 116#uscalar =>
+      let i1 ← pos + 1#usize
+      let i2 ← Slice.index_usize code i1
+      let i3 ← lift (UScalar.hcast .I8 i2)
+      let delta ← lift (IScalar.cast .I64 i3)
+      let i4 ← lift (UScalar.hcast .I64 «end»)
+      let i5 ← i4 + delta
+      ok (core.option.Option.Some i5)
+    | 117#uscalar =>
+      let i1 ← pos + 1#usize
+      let i2 ← Slice.index_usize code i1
+      let i3 ← lift (UScalar.hcast .I8 i2)
+      let delta ← lift (IScalar.cast .I64 i3)
+      let i4 ← lift (UScalar.hcast .I64 «end»)
+      let i5 ← i4 + delta
+      ok (core.option.Option.Some i5)
+    | 235#uscalar =>
+      let i1 ← pos + 1#usize
+      let i2 ← Slice.index_usize code i1
+      let i3 ← lift (UScalar.hcast .I8 i2)
+      let delta ← lift (IScalar.cast .I64 i3)
+      let i4 ← lift (UScalar.hcast .I64 «end»)
+      let i5 ← i4 + delta
+      ok (core.option.Option.Some i5)
+    | 232#uscalar =>
+      let i1 ← pos + 1#usize
+      let i2 ← validator.little code i1
+      let i3 ← lift (UScalar.hcast .I32 i2)
+      let delta ← lift (IScalar.cast .I64 i3)
+      let i4 ← lift (UScalar.hcast .I64 «end»)
+      let i5 ← i4 + delta
+      ok (core.option.Option.Some i5)
+    | 233#uscalar =>
+      let i1 ← pos + 1#usize
+      let i2 ← validator.little code i1
+      let i3 ← lift (UScalar.hcast .I32 i2)
+      let delta ← lift (IScalar.cast .I64 i3)
+      let i4 ← lift (UScalar.hcast .I64 «end»)
+      let i5 ← i4 + delta
+      ok (core.option.Option.Some i5)
+    | 15#uscalar =>
+      let i1 ← «end» - pos
+      if i1 = 6#usize
+      then
+        let i2 ← pos + 2#usize
+        let i3 ← validator.little code i2
+        let i4 ← lift (UScalar.hcast .I32 i3)
+        let delta ← lift (IScalar.cast .I64 i4)
+        let i5 ← lift (UScalar.hcast .I64 «end»)
+        let i6 ← i5 + delta
+        ok (core.option.Option.Some i6)
+      else ok core.option.Option.None
+    | _ => ok core.option.Option.None
+  else
+    let insn ← validator.little code pos
+    let i ← lift (insn &&& 2080374784#u32)
+    if i = 335544320#u32
+    then
+      let i1 ← insn <<< 6#i32
+      let i2 ← lift (UScalar.hcast .I32 i1)
+      let delta ← i2 >>> 6#i32
+      let i3 ← lift (UScalar.hcast .I64 pos)
+      let i4 ← lift (IScalar.cast .I64 delta)
+      let i5 ← 4#i64 * i4
+      let i6 ← i3 + i5
+      ok (core.option.Option.Some i6)
+    else
+      let i1 ← insn >>> 24#i32
+      if i1 = 84#u32
+      then
+        let i2 ← insn <<< 8#i32
+        let i3 ← lift (UScalar.hcast .I32 i2)
+        let delta ← i3 >>> 13#i32
+        let i4 ← lift (UScalar.hcast .I64 pos)
+        let i5 ← lift (IScalar.cast .I64 delta)
+        let i6 ← 4#i64 * i5
+        let i7 ← i4 + i6
+        ok (core.option.Option.Some i7)
+      else
+        if i1 = 53#u32
+        then
+          let i2 ← insn <<< 8#i32
+          let i3 ← lift (UScalar.hcast .I32 i2)
+          let delta ← i3 >>> 13#i32
+          let i4 ← lift (UScalar.hcast .I64 pos)
+          let i5 ← lift (IScalar.cast .I64 delta)
+          let i6 ← 4#i64 * i5
+          let i7 ← i4 + i6
+          ok (core.option.Option.Some i7)
+        else ok core.option.Option.None
+
+/-- [llvmbpf_compiler_core::validator::boundary]: loop body 0:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 384:4-392:1 -/
+@[rust_loop_body]
+def validator.boundary_loop.body
+  (arch : Std.U32) (code : Slice Std.U8) (target1 : Std.I64) (pos : Std.Usize)
+  :
+  RustM (ControlFlow Std.Usize Bool)
+  := do
+  let i ← lift (IScalar.hcast .Usize target1)
+  if pos < i
+  then
+    let len ← validator.size arch code pos
+    if len = 0#usize
+    then ok (done false)
+    else let pos1 ← pos + len
+         ok (cont pos1)
+  else let i1 ← lift (IScalar.hcast .Usize target1)
+       ok (done (pos = i1))
+
+/-- [llvmbpf_compiler_core::validator::boundary]: loop 0:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 384:4-392:1 -/
+@[rust_loop]
+def validator.boundary_loop
+  (arch : Std.U32) (code : Slice Std.U8) (target1 : Std.I64) (pos : Std.Usize)
+  :
+  RustM Bool
+  := do
+  loop
+    (fun pos1 => validator.boundary_loop.body arch code target1 pos1)
+    pos
+
+/-- [llvmbpf_compiler_core::validator::boundary]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 379:0-392:1 -/
+def validator.boundary
+  (arch : Std.U32) (code : Slice Std.U8) (target1 : Std.I64) : RustM Bool := do
+  if target1 < 0#i64
+  then ok false
+  else
+    let i ← core.slice.Slice.len code
+    let i1 ← lift (UScalar.hcast .I64 i)
+    if target1 >= i1
+    then ok false
+    else validator.boundary_loop arch code target1 0#usize
+
+/-- [llvmbpf_compiler_core::validator::terminal]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 394:0-401:1 -/
+def validator.terminal
+  (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) : RustM Bool := do
+  if arch = 1#u32
+  then
+    let i ← Slice.index_usize code pos
+    match i with
+    | 195#uscalar => ok true
+    | 233#uscalar => ok true
+    | 235#uscalar => ok true
+    | _ => ok false
+  else
+    let insn ← validator.little code pos
+    if insn = 3596551104#u32
+    then ok true
+    else let i ← insn >>> 26#i32
+         ok (i = 5#u32)
+
+/-- [llvmbpf_compiler_core::validator::user_opcode]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 405:0-419:1 -/
+def validator.user_opcode
+  (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) : RustM Bool := do
+  if arch = 2#u32
+  then
+    let i ← pos + 3#usize
+    let i1 ← Slice.index_usize code i
+    ok (i1 != 212#u8)
+  else
+    let first ← Slice.index_usize code pos
+    if first = 15#u8
+    then
+      let i ← pos + 1#usize
+      let second ← Slice.index_usize code i
+      if second != 5#u8
+      then
+        if second != 52#u8
+        then
+          if second != 11#u8
+          then if second != 48#u8
+               then ok (second != 50#u8)
+               else ok false
+          else ok false
+        else ok false
+      else ok false
+    else
+      if first != 205#u8
+      then
+        if first != 204#u8
+        then
+          if first != 244#u8
+          then if first != 250#u8
+               then ok (first != 251#u8)
+               else ok false
+          else ok false
+        else ok false
+      else ok false
+
+/-- [llvmbpf_compiler_core::validator::valid_step]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 421:0-432:1 -/
+def validator.valid_step
+  (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize)
+  («end» : Std.Usize) :
+  RustM Bool
+  := do
+  if «end» <= pos
+  then ok false
+  else
+    let i ← core.slice.Slice.len code
+    if «end» > i
+    then ok false
+    else
+      if «end» = i
+      then
+        let b ← validator.terminal arch code pos
+        if b
+        then
+          let b1 ← validator.user_opcode arch code pos
+          if b1
+          then
+            let o ← validator.branch arch code pos «end»
+            match o with
+            | core.option.Option.None => ok true
+            | core.option.Option.Some target1 =>
+              validator.boundary arch code target1
+          else ok false
+        else ok false
+      else
+        let b ← validator.user_opcode arch code pos
+        if b
+        then
+          let o ← validator.branch arch code pos «end»
+          match o with
+          | core.option.Option.None => ok true
+          | core.option.Option.Some target1 =>
+            validator.boundary arch code target1
+        else ok false
+
+/-- [llvmbpf_compiler_core::validator::scan]: loop body 0:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 444:4-448:5 -/
+@[rust_loop_body]
+def validator.scan_loop.body
+  (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) (valid1 : Bool) :
+  RustM (ControlFlow (Std.Usize × Bool) Bool)
+  := do
+  if valid1
+  then
+    let i ← core.slice.Slice.len code
+    if pos < i
+    then
+      let i1 ← validator.size arch code pos
+      let «end» ← pos + i1
+      let valid2 ← validator.valid_step arch code pos «end»
+      ok (cont («end», valid2))
+    else ok (done valid1)
+  else ok (done valid1)
+
+/-- [llvmbpf_compiler_core::validator::scan]: loop 0:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 444:4-448:5 -/
+@[rust_loop]
+def validator.scan_loop
+  (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) (valid1 : Bool) :
+  RustM Bool
+  := do
+  loop
+    (fun (pos1, valid2) => validator.scan_loop.body arch code pos1 valid2)
+    (pos, valid1)
+
+/-- [llvmbpf_compiler_core::validator::scan]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 441:0-450:1 -/
+@[reducible]
+def validator.scan (arch : Std.U32) (code : Slice Std.U8) : RustM Bool := do
+  validator.scan_loop arch code 0#usize true
+
+/-- [llvmbpf_compiler_core::validator::verify_native]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 434:0-439:1
+    Visibility: public -/
+def validator.verify_native
+  (arch : Std.U32) (code : Slice Std.U8) (entry : Std.Usize) : RustM Bool := do
+  if arch != 1#u32
+  then
+    if arch != 2#u32
+    then ok false
+    else
+      let b ← core.slice.Slice.is_empty code
+      if b
+      then ok false
+      else
+        let i ← core.slice.Slice.len code
+        let i1 ← 1#usize <<< 27#i32
+        if i >= i1
+        then ok false
+        else if entry != 0#usize
+             then ok false
+             else validator.scan arch code
+  else
+    let b ← core.slice.Slice.is_empty code
+    if b
+    then ok false
+    else
+      let i ← core.slice.Slice.len code
+      let i1 ← 1#usize <<< 27#i32
+      if i >= i1
+      then ok false
+      else if entry != 0#usize
+           then ok false
+           else validator.scan arch code
+
+/-- [llvmbpf_compiler_core::native::bytes]: loop body 0:
+    Source: 'compiler/core/src/native.rs', lines 5:4-8:5 -/
+@[rust_loop_body]
+def native.bytes_loop.body
+  (part : Slice Std.U8) (code : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i1 ← core.slice.Slice.len part
+  if i < i1
+  then
+    let i2 ← Slice.index_usize part i
+    let code1 ← alloc.vec.Vec.push code i2
+    let i3 ← i + 1#usize
+    ok (cont (code1, i3))
+  else ok (done code)
+
+/-- [llvmbpf_compiler_core::native::bytes]: loop 0:
+    Source: 'compiler/core/src/native.rs', lines 5:4-8:5 -/
+@[rust_loop]
+def native.bytes_loop
+  (code : alloc.vec.Vec Std.U8) (part : Slice Std.U8) (i : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (code1, i1) => native.bytes_loop.body part code1 i1)
+    (code, i)
+
+/-- [llvmbpf_compiler_core::native::bytes]:
+    Source: 'compiler/core/src/native.rs', lines 3:0-9:1 -/
+@[reducible]
+def native.bytes
+  (code : alloc.vec.Vec Std.U8) (part : Slice Std.U8) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  native.bytes_loop code part 0#usize
+
+/-- [llvmbpf_compiler_core::native::word]:
+    Source: 'compiler/core/src/native.rs', lines 11:0-13:1 -/
+def native.word
+  (code : alloc.vec.Vec Std.U8) (value : Std.U32) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let a ← core.num.U32.to_le_bytes value
+  let s ← core.array.Array.as_slice a
+  native.bytes code s
+
+/-- [llvmbpf_compiler_core::aarch64::read]:
+    Source: 'compiler/core/src/aarch64.rs', lines 6:0-8:1 -/
+def aarch64.read
+  (code : alloc.vec.Vec Std.U8) (reg : Std.U8) (target1 : Std.U32) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.cast .U32 reg)
+  let i1 ← i <<< 10#i32
+  let i2 ← lift (4181722016#u32 ||| i1)
+  let i3 ← lift (i2 ||| target1)
+  native.word code i3
+
+/-- [llvmbpf_compiler_core::aarch64::write]:
+    Source: 'compiler/core/src/aarch64.rs', lines 10:0-12:1 -/
+def aarch64.write
+  (code : alloc.vec.Vec Std.U8) (reg : Std.U8) (source : Std.U32) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.cast .U32 reg)
+  let i1 ← i <<< 10#i32
+  let i2 ← lift (4177527712#u32 ||| i1)
+  let i3 ← lift (i2 ||| source)
+  native.word code i3
+
+/-- [llvmbpf_compiler_core::aarch64::frame]: loop body 0:
+    Source: 'compiler/core/src/aarch64.rs', lines 28:8-32:9 -/
+@[rust_loop_body]
+def aarch64.frame_loop.body
+  (code : alloc.vec.Vec Std.U8) (reg : Std.U8) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U8) (alloc.vec.Vec Std.U8))
+  := do
+  if reg <= 9#u8
+  then
+    let i ← lift (UScalar.cast .U32 reg)
+    let i1 ← i <<< 10#i32
+    let i2 ← lift (4181721472#u32 ||| i1)
+    let code1 ← native.word code i2
+    let code2 ← aarch64.write code1 reg 0#u32
+    let reg1 ← reg + 1#u8
+    ok (cont (code2, reg1))
+  else ok (done code)
+
+/-- [llvmbpf_compiler_core::aarch64::frame]: loop 0:
+    Source: 'compiler/core/src/aarch64.rs', lines 28:8-32:9 -/
+@[rust_loop]
+def aarch64.frame_loop
+  (code : alloc.vec.Vec Std.U8) (reg : Std.U8) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (code1, reg1) => aarch64.frame_loop.body code1 reg1)
+    (code, reg)
+
+/-- [llvmbpf_compiler_core::aarch64::frame]:
+    Source: 'compiler/core/src/aarch64.rs', lines 14:0-40:1 -/
+def aarch64.frame
+  (code : alloc.vec.Vec Std.U8) («local» : Bool) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let code1 ← if «local»
+                then native.word code 2854028268#u32
+                else ok code
+  let code2 ← native.word code1 2847898621#u32
+  let code3 ← native.word code2 3507061759#u32
+  let code4 ← native.word code3 2433221629#u32
+  let code5 ← native.word code4 2432697321#u32
+  let code6 ← native.word code5 3531605194#u32
+  let code7 ← native.word code6 2827058495#u32
+  let code8 ← native.word code7 4043310410#u32
+  let code9 ← native.word code8 1426063297#u32
+  if «local»
+  then
+    let code10 ← aarch64.frame_loop code9 1#u8
+    let code11 ← native.word code10 4181732738#u32
+    let code12 ← aarch64.write code11 10#u8 29#u32
+    aarch64.write code12 11#u8 2#u32
+  else
+    let code10 ← aarch64.write code9 1#u8 0#u32
+    let code11 ← aarch64.write code10 2#u8 1#u32
+    let code12 ← aarch64.write code11 10#u8 29#u32
+    aarch64.write code12 11#u8 2#u32
+
+/-- [llvmbpf_compiler_core::aarch64::leave]:
+    Source: 'compiler/core/src/aarch64.rs', lines 42:0-46:1 -/
+def aarch64.leave
+  (code : alloc.vec.Vec Std.U8) : RustM (alloc.vec.Vec Std.U8) := do
+  let code1 ← native.word code 2433319935#u32
+  let code2 ← native.word code1 2831252477#u32
+  native.word code2 3596551104#u32
+
+/-- [llvmbpf_compiler_core::aarch64::guard]:
+    Source: 'compiler/core/src/aarch64.rs', lines 48:0-52:1 -/
+def aarch64.guard
+  (code : alloc.vec.Vec Std.U8) (condition : Std.U32) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (1409286304#u32 ||| condition)
+  let code1 ← native.word code i
+  let code2 ← native.word code1 3531603968#u32
+  aarch64.leave code2
+
+/-- [llvmbpf_compiler_core::aarch64::constant]:
+    Source: 'compiler/core/src/aarch64.rs', lines 54:0-57:1 -/
+def aarch64.constant
+  (code : alloc.vec.Vec Std.U8) (value : Std.U32) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (value &&& 65535#u32)
+  let i1 ← i <<< 5#i32
+  let i2 ← lift (1384120330#u32 ||| i1)
+  let code1 ← native.word code i2
+  let i3 ← value >>> 16#i32
+  let i4 ← i3 <<< 5#i32
+  let i5 ← lift (1923088394#u32 ||| i4)
+  native.word code1 i5
+
+/-- [llvmbpf_compiler_core::aarch64::operand]:
+    Source: 'compiler/core/src/aarch64.rs', lines 59:0-67:1 -/
+def aarch64.operand
+  (code : alloc.vec.Vec Std.U8) (arg : Arg) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  match arg with
+  | Arg.Reg reg => aarch64.read code reg 10#u32
+  | Arg.Imm n =>
+    let i ← lift (IScalar.hcast .U32 n)
+    let code1 ← aarch64.constant code i
+    native.word code1 2470477130#u32
+
+/-- [llvmbpf_compiler_core::aarch64::arithmetic]:
+    Source: 'compiler/core/src/aarch64.rs', lines 69:0-111:1 -/
+def aarch64.arithmetic
+  (code : alloc.vec.Vec Std.U8) (wide : Bool) (op : Alu) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let size ← if wide
+               then 1#u32 <<< 31#i32
+               else ok 0#u32
+  let (code1, instruction1) ←
+    match op with
+    | Alu.Add => ok (code, 185205033#u32)
+    | Alu.Sub => ok (code, 1258946857#u32)
+    | Alu.Mul => ok (code, 453672233#u32)
+    | Alu.Div signed rem =>
+      do
+      let div ← if signed
+                  then ok 449449259#u32
+                  else ok 449448235#u32
+      let i ← lift (size ||| div)
+      let code2 ← native.word code i
+      let i1 ← if rem
+                 then ok 453682537#u32
+                 else ok 705364969#u32
+      ok (code2, i1)
+    | Alu.Or => ok (code, 705298729#u32)
+    | Alu.And => ok (code, 168427817#u32)
+    | Alu.Lsh => ok (code, 449454377#u32)
+    | Alu.Rsh => ok (code, 449455401#u32)
+    | Alu.Neg => ok (code, 1258882025#u32)
+    | Alu.Xor => ok (code, 1242169641#u32)
+    | Alu.Mov => ok (code, 705299433#u32)
+    | Alu.Sx i =>
+      do
+      let i1 ←
+        match i with
+        | 8#uscalar => if wide
+                       then ok 2470452553#u32
+                       else ok 318774601#u32
+        | 16#uscalar => if wide
+                        then ok 2470460745#u32
+                        else ok 318782793#u32
+        | _ => ok 2470477129#u32
+      ok (code, i1)
+    | Alu.Arsh => ok (code, 449456425#u32)
+  let i ← lift (size ||| instruction1)
+  native.word code1 i
+
+/-- [llvmbpf_compiler_core::aarch64::address]:
+    Source: 'compiler/core/src/aarch64.rs', lines 113:0-117:1 -/
+def aarch64.address
+  (code : alloc.vec.Vec Std.U8) (base : Std.U8) (off : Std.I16) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let code1 ← aarch64.read code base 11#u32
+  let i ← lift (IScalar.hcast .U32 off)
+  let code2 ← aarch64.constant code1 i
+  native.word code2 2334835051#u32
+
+/-- [llvmbpf_compiler_core::aarch64::atomic]:
+    Source: 'compiler/core/src/aarch64.rs', lines 119:0-148:1 -/
+def aarch64.atomic
+  (code : alloc.vec.Vec Std.U8) (wide : Bool) (src : Std.U8) (op : Rmw)
+  (fetch : Bool) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let size ← if wide
+               then 1#u32 <<< 30#i32
+               else ok 0#u32
+  let sf ← if wide
+             then 1#u32 <<< 31#i32
+             else ok 0#u32
+  if wide
+  then
+    let code1 ← native.word code 4064283007#u32
+    let code2 ← aarch64.guard code1 0#u32
+    let code3 ← aarch64.read code2 src 10#u32
+    let code4 ← aarch64.read code3 0#u8 14#u32
+    let code5 ← native.word code4 3573758911#u32
+    let i ← lift (size ||| 2287992169#u32)
+    let code6 ← native.word code5 i
+    let (code7, update) ←
+      match op with
+      | Rmw.Add => ok (code6, 185205036#u32)
+      | Rmw.Or => ok (code6, 705298732#u32)
+      | Rmw.And => ok (code6, 168427820#u32)
+      | Rmw.Xor => ok (code6, 1242169644#u32)
+      | Rmw.Xchg => ok (code6, 705299436#u32)
+      | Rmw.Cmp =>
+        do
+        let i1 ← lift (sf ||| 1796079935#u32)
+        let code8 ← native.word code6 i1
+        let code9 ← native.word code8 1409286273#u32
+        ok (code9, 705299436#u32)
+    let i1 ← lift (sf ||| update)
+    let code8 ← native.word code7 i1
+    let i2 ← lift (size ||| 2282618220#u32)
+    let code9 ← native.word code8 i2
+    let cmp ←
+      match op with
+      | Rmw.Add => ok false
+      | Rmw.Or => ok false
+      | Rmw.And => ok false
+      | Rmw.Xor => ok false
+      | Rmw.Xchg => ok false
+      | Rmw.Cmp => ok true
+    if cmp
+    then
+      let code10 ← native.word code9 905969517#u32
+      let code11 ← native.word code10 3573758911#u32
+      if fetch
+      then
+        if cmp
+        then aarch64.write code11 0#u8 9#u32
+        else aarch64.write code11 src 9#u32
+      else ok code11
+    else
+      let code10 ← native.word code9 905969581#u32
+      let code11 ← native.word code10 3573758911#u32
+      if fetch
+      then
+        if cmp
+        then aarch64.write code11 0#u8 9#u32
+        else aarch64.write code11 src 9#u32
+      else ok code11
+  else
+    let code1 ← native.word code 4064281983#u32
+    let code2 ← aarch64.guard code1 0#u32
+    let code3 ← aarch64.read code2 src 10#u32
+    let code4 ← aarch64.read code3 0#u8 14#u32
+    let code5 ← native.word code4 3573758911#u32
+    let i ← lift (size ||| 2287992169#u32)
+    let code6 ← native.word code5 i
+    let (code7, update) ←
+      match op with
+      | Rmw.Add => ok (code6, 185205036#u32)
+      | Rmw.Or => ok (code6, 705298732#u32)
+      | Rmw.And => ok (code6, 168427820#u32)
+      | Rmw.Xor => ok (code6, 1242169644#u32)
+      | Rmw.Xchg => ok (code6, 705299436#u32)
+      | Rmw.Cmp =>
+        do
+        let i1 ← lift (sf ||| 1796079935#u32)
+        let code8 ← native.word code6 i1
+        let code9 ← native.word code8 1409286273#u32
+        ok (code9, 705299436#u32)
+    let i1 ← lift (sf ||| update)
+    let code8 ← native.word code7 i1
+    let i2 ← lift (size ||| 2282618220#u32)
+    let code9 ← native.word code8 i2
+    let cmp ←
+      match op with
+      | Rmw.Add => ok false
+      | Rmw.Or => ok false
+      | Rmw.And => ok false
+      | Rmw.Xor => ok false
+      | Rmw.Xchg => ok false
+      | Rmw.Cmp => ok true
+    if cmp
+    then
+      let code10 ← native.word code9 905969517#u32
+      let code11 ← native.word code10 3573758911#u32
+      if fetch
+      then
+        if cmp
+        then aarch64.write code11 0#u8 9#u32
+        else aarch64.write code11 src 9#u32
+      else ok code11
+    else
+      let code10 ← native.word code9 905969581#u32
+      let code11 ← native.word code10 3573758911#u32
+      if fetch
+      then
+        if cmp
+        then aarch64.write code11 0#u8 9#u32
+        else aarch64.write code11 src 9#u32
+      else ok code11
+
+/-- [llvmbpf_compiler_core::aarch64::condition]:
+    Source: 'compiler/core/src/aarch64.rs', lines 150:0-163:1 -/
+def aarch64.condition (pred : Pred) : RustM Std.U32 := do
+  match pred with
+  | Pred.Eq => ok 0#u32
+  | Pred.Ne => ok 1#u32
+  | Pred.Ugt => ok 8#u32
+  | Pred.Uge => ok 2#u32
+  | Pred.Ult => ok 3#u32
+  | Pred.Ule => ok 9#u32
+  | Pred.Sgt => ok 12#u32
+  | Pred.Sge => ok 10#u32
+  | Pred.Slt => ok 11#u32
+  | Pred.Sle => ok 13#u32
+  | Pred.Set => ok 1#u32
+
+/-- [llvmbpf_compiler_core::aarch64::jump]:
+    Source: 'compiler/core/src/aarch64.rs', lines 165:0-168:1 -/
+def aarch64.jump
+  (code : alloc.vec.Vec Std.U8) (dest : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.hcast .I64 dest)
+  let i1 ← alloc.vec.Vec.len code
+  let i2 ← lift (UScalar.hcast .I64 i1)
+  let i3 ← i - i2
+  let delta ← i3 / 4#i64
+  let i4 ← lift (IScalar.hcast .U32 delta)
+  let i5 ← lift (i4 &&& 67108863#u32)
+  let i6 ← lift (335544320#u32 ||| i5)
+  native.word code i6
+
+/-- [llvmbpf_compiler_core::aarch64::lookup]:
+    Source: 'compiler/core/src/aarch64.rs', lines 170:0-192:1 -/
+def aarch64.lookup
+  (code : alloc.vec.Vec Std.U8) (id : Std.U32) (helper : Bool) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let code1 ← aarch64.read code 11#u8 9#u32
+  let code2 ← native.word code1 4043309375#u32
+  let code3 ← aarch64.guard code2 1#u32
+  let code4 ← aarch64.constant code3 id
+  if helper
+  then
+    let code5 ← native.word code4 3107981611#u32
+    let code6 ← native.word code5 1795817855#u32
+    let code7 ← aarch64.guard code6 8#u32
+    if helper
+    then
+      let code8 ← native.word code7 4181721385#u32
+      let code9 ← native.word code8 4043309375#u32
+      let code10 ← aarch64.guard code9 1#u32
+      let code11 ← native.word code10 4167727401#u32
+      if helper
+      then
+        let code12 ← native.word code11 4043309375#u32
+        let code13 ← aarch64.guard code12 1#u32
+        let code14 ← aarch64.read code13 1#u8 0#u32
+        let code15 ← aarch64.read code14 2#u8 1#u32
+        let code16 ← aarch64.read code15 3#u8 2#u32
+        let code17 ← aarch64.read code16 4#u8 3#u32
+        let code18 ← aarch64.read code17 5#u8 4#u32
+        native.word code18 3594453280#u32
+      else ok code11
+    else
+      let code8 ← native.word code7 4181723433#u32
+      let code9 ← native.word code8 4043309375#u32
+      let code10 ← aarch64.guard code9 1#u32
+      let code11 ← native.word code10 4167727401#u32
+      if helper
+      then
+        let code12 ← native.word code11 4043309375#u32
+        let code13 ← aarch64.guard code12 1#u32
+        let code14 ← aarch64.read code13 1#u8 0#u32
+        let code15 ← aarch64.read code14 2#u8 1#u32
+        let code16 ← aarch64.read code15 3#u8 2#u32
+        let code17 ← aarch64.read code16 4#u8 3#u32
+        let code18 ← aarch64.read code17 5#u8 4#u32
+        native.word code18 3594453280#u32
+      else ok code11
+  else
+    let code5 ← native.word code4 3107982635#u32
+    let code6 ← native.word code5 1795817855#u32
+    let code7 ← aarch64.guard code6 8#u32
+    if helper
+    then
+      let code8 ← native.word code7 4181721385#u32
+      let code9 ← native.word code8 4043309375#u32
+      let code10 ← aarch64.guard code9 1#u32
+      let code11 ← native.word code10 4167727401#u32
+      if helper
+      then
+        let code12 ← native.word code11 4043309375#u32
+        let code13 ← aarch64.guard code12 1#u32
+        let code14 ← aarch64.read code13 1#u8 0#u32
+        let code15 ← aarch64.read code14 2#u8 1#u32
+        let code16 ← aarch64.read code15 3#u8 2#u32
+        let code17 ← aarch64.read code16 4#u8 3#u32
+        let code18 ← aarch64.read code17 5#u8 4#u32
+        native.word code18 3594453280#u32
+      else ok code11
+    else
+      let code8 ← native.word code7 4181723433#u32
+      let code9 ← native.word code8 4043309375#u32
+      let code10 ← aarch64.guard code9 1#u32
+      let code11 ← native.word code10 4167727401#u32
+      if helper
+      then
+        let code12 ← native.word code11 4043309375#u32
+        let code13 ← aarch64.guard code12 1#u32
+        let code14 ← aarch64.read code13 1#u8 0#u32
+        let code15 ← aarch64.read code14 2#u8 1#u32
+        let code16 ← aarch64.read code15 3#u8 2#u32
+        let code17 ← aarch64.read code16 4#u8 3#u32
+        let code18 ← aarch64.read code17 5#u8 4#u32
+        native.word code18 3594453280#u32
+      else ok code11
+
+/-- [llvmbpf_compiler_core::aarch64::emit]: loop body 0:
+    Source: 'compiler/core/src/aarch64.rs', lines 263:12-268:13 -/
+@[rust_loop_body]
+def aarch64.emit_loop.body
+  (value : Std.I64) (code : alloc.vec.Vec Std.U8) (half : Std.U32) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if half < 4#u32
+  then
+    let i ← lift (IScalar.hcast .U64 value)
+    let i1 ← 16#u32 * half
+    let i2 ← i >>> i1
+    let i3 ← lift (UScalar.cast .U32 i2)
+    let part ← lift (i3 &&& 65535#u32)
+    let opcode ←
+      if half = 0#u32
+      then ok 3531603977#u32
+      else ok 4068474889#u32
+    let i4 ← half <<< 21#i32
+    let i5 ← lift (opcode ||| i4)
+    let i6 ← part <<< 5#i32
+    let i7 ← lift (i5 ||| i6)
+    let code1 ← native.word code i7
+    let half1 ← half + 1#u32
+    ok (cont (code1, half1))
+  else ok (done code)
+
+/-- [llvmbpf_compiler_core::aarch64::emit]: loop 0:
+    Source: 'compiler/core/src/aarch64.rs', lines 263:12-268:13 -/
+@[rust_loop]
+def aarch64.emit_loop
+  (code : alloc.vec.Vec Std.U8) (value : Std.I64) (half : Std.U32) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (code1, half1) => aarch64.emit_loop.body value code1 half1)
+    (code, half)
+
+/-- [llvmbpf_compiler_core::aarch64::emit]:
+    Source: 'compiler/core/src/aarch64.rs', lines 194:0-291:1 -/
+def aarch64.emit
+  (code : alloc.vec.Vec Std.U8) (op : Bpf) (dest : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  match op with
+  | Bpf.Arithmetic wide alu dst arg =>
+    let code1 ← aarch64.read code dst 9#u32
+    let code2 ← aarch64.operand code1 arg
+    let code3 ← aarch64.arithmetic code2 wide alu
+    aarch64.write code3 dst 9#u32
+  | Bpf.Endian dst bits swap =>
+    let code1 ← aarch64.read code dst 9#u32
+    let code2 ←
+      match bits with
+      | 16#uscalar =>
+        do
+        let code3 ←
+          if swap
+          then native.word code1 1522533673#u32
+          else ok code1
+        native.word code3 1392524585#u32
+      | 32#uscalar =>
+        if swap
+        then native.word code1 1522534697#u32
+        else native.word code1 705233897#u32
+      | 64#uscalar =>
+        if swap
+        then native.word code1 3670019369#u32
+        else ok code1
+      | _ => ok code1
+    aarch64.write code2 dst 9#u32
+  | Bpf.Branch wide pred dst arg _ =>
+    let code1 ← aarch64.read code dst 9#u32
+    let code2 ← aarch64.operand code1 arg
+    let b ←
+      match pred with
+      | Pred.Eq => ok false
+      | Pred.Ne => ok false
+      | Pred.Ugt => ok false
+      | Pred.Uge => ok false
+      | Pred.Ult => ok false
+      | Pred.Ule => ok false
+      | Pred.Sgt => ok false
+      | Pred.Sge => ok false
+      | Pred.Slt => ok false
+      | Pred.Sle => ok false
+      | Pred.Set => ok true
+    let cmp ← if b
+                then ok 1779040575#u32
+                else ok 1795817791#u32
+    if wide
+    then
+      let i ← 1#u32 <<< 31#i32
+      let i1 ← lift (cmp ||| i)
+      let code3 ← native.word code2 i1
+      let i2 ← aarch64.condition pred
+      let i3 ← lift (i2 ^^^ 1#u32)
+      let i4 ← lift (1409286208#u32 ||| i3)
+      let code4 ← native.word code3 i4
+      aarch64.jump code4 dest
+    else
+      let i ← lift (cmp ||| 0#u32)
+      let code3 ← native.word code2 i
+      let i1 ← aarch64.condition pred
+      let i2 ← lift (i1 ^^^ 1#u32)
+      let i3 ← lift (1409286208#u32 ||| i2)
+      let code4 ← native.word code3 i3
+      aarch64.jump code4 dest
+  | Bpf.Jump _ => aarch64.jump code dest
+  | Bpf.Load dst base off bits sign =>
+    let code1 ← aarch64.address code base off
+    let load ←
+      match bits with
+      | 8#uscalar => if sign
+                     then ok 964690281#u32
+                     else ok 960495977#u32
+      | 16#uscalar => if sign
+                      then ok 2038432105#u32
+                      else ok 2034237801#u32
+      | 32#uscalar => if sign
+                      then ok 3112173929#u32
+                      else ok 3107979625#u32
+      | _ => ok 4181721449#u32
+    let code2 ← native.word code1 load
+    aarch64.write code2 dst 9#u32
+  | Bpf.Store base off bits arg =>
+    let code1 ← aarch64.address code base off
+    let code2 ← aarch64.operand code1 arg
+    let store ←
+      match bits with
+      | 8#uscalar => ok 956301674#u32
+      | 16#uscalar => ok 2030043498#u32
+      | 32#uscalar => ok 3103785322#u32
+      | _ => ok 4177527146#u32
+    native.word code2 store
+  | Bpf.Atomic base off wide src rmw fetch =>
+    let code1 ← aarch64.address code base off
+    aarch64.atomic code1 wide src rmw fetch
+  | Bpf.Immediate dst value =>
+    let code1 ← aarch64.emit_loop code value 0#u32
+    aarch64.write code1 dst 9#u32
+  | Bpf.Slot dst id =>
+    let code1 ← aarch64.lookup code id false
+    aarch64.write code1 dst 9#u32
+  | Bpf.Helper id =>
+    let code1 ← aarch64.lookup code id true
+    aarch64.write code1 0#u8 0#u32
+  | Bpf.Local _ =>
+    let code1 ← native.word code 2483027971#u32
+    let code2 ← aarch64.write code1 0#u8 0#u32
+    let code3 ← native.word code2 335544352#u32
+    let code4 ← aarch64.frame code3 true
+    aarch64.jump code4 dest
+  | Bpf.Exit => let code1 ← aarch64.read code 0#u8 0#u32
+                aarch64.leave code1
+
 /-- [llvmbpf_compiler_core::decode]:
     Source: 'compiler/core/src/lib.rs', lines 14:0-23:1 -/
 def decode (b : Slice Std.U8) (pc : Std.Usize) : RustM Insn := do
@@ -1543,5 +4476,1319 @@ def decode_program (b : Slice Std.U8) : RustM (core.option.Option Module) := do
       decode_program_loop b ops slots 0#u32 0#usize
     ok (core.option.Option.Some { ops := ops1, helpers, slots := slots1 })
   else ok core.option.Option.None
+
+/-- [llvmbpf_compiler_core::x86_64::read]:
+    Source: 'compiler/core/src/x86_64.rs', lines 43:0-45:1 -/
+def x86_64.read
+  (code : alloc.vec.Vec Std.U8) (reg : Std.U8) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let i ← reg * 8#u8
+  let s ←
+    core.array.Array.as_slice (Array.make 4#usize [ 72#u8, 139#u8, 69#u8, i ])
+  native.bytes code s
+
+/-- [llvmbpf_compiler_core::x86_64::leave]:
+    Source: 'compiler/core/src/x86_64.rs', lines 33:0-35:1 -/
+def x86_64.leave
+  (code : alloc.vec.Vec Std.U8) : RustM (alloc.vec.Vec Std.U8) := do
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 6#usize [ 72#u8, 141#u8, 101#u8, 96#u8, 93#u8, 195#u8 ])
+  native.bytes code s
+
+/-- [llvmbpf_compiler_core::x86_64::guard]:
+    Source: 'compiler/core/src/x86_64.rs', lines 38:0-41:1 -/
+def x86_64.guard
+  (code : alloc.vec.Vec Std.U8) (condition : Std.U8) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 4#usize [ condition, 8#u8, 49#u8, 192#u8 ])
+  let code1 ← native.bytes code s
+  x86_64.leave code1
+
+/-- [llvmbpf_compiler_core::x86_64::lookup]:
+    Source: 'compiler/core/src/x86_64.rs', lines 201:0-237:1 -/
+def x86_64.lookup
+  (code : alloc.vec.Vec Std.U8) (id : Std.U32) (helper : Bool) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let code1 ← x86_64.read code 11#u8
+  let s ←
+    core.array.Array.as_slice (Array.make 3#usize [ 72#u8, 133#u8, 192#u8 ])
+  let code2 ← native.bytes code1 s
+  let code3 ← x86_64.guard code2 117#u8
+  let code4 ← alloc.vec.Vec.push code3 185#u8
+  let code5 ← native.word code4 id
+  if helper
+  then
+    let s1 ←
+      core.array.Array.as_slice (Array.make 3#usize [ 57#u8, 72#u8, 8#u8 ])
+    let code6 ← native.bytes code5 s1
+    let code7 ← x86_64.guard code6 119#u8
+    if helper
+    then
+      let s2 ←
+        core.array.Array.as_slice
+          (Array.make 7#usize [
+            72#u8, 139#u8, 64#u8, 0#u8, 72#u8, 133#u8, 192#u8
+            ])
+      let code8 ← native.bytes code7 s2
+      let code9 ← x86_64.guard code8 117#u8
+      let s3 ←
+        core.array.Array.as_slice
+          (Array.make 4#usize [ 72#u8, 139#u8, 4#u8, 200#u8 ])
+      let code10 ← native.bytes code9 s3
+      if helper
+      then
+        let code11 ← native.bytes code10 s
+        let code12 ← x86_64.guard code11 117#u8
+        let s4 ←
+          core.array.Array.as_slice
+            (Array.make 12#usize [
+              72#u8, 139#u8, 125#u8, 8#u8, 72#u8, 139#u8, 117#u8, 16#u8, 72#u8,
+              139#u8, 85#u8, 24#u8
+              ])
+        let code13 ← native.bytes code12 s4
+        let s5 ←
+          core.array.Array.as_slice
+            (Array.make 10#usize [
+              72#u8, 139#u8, 77#u8, 32#u8, 76#u8, 139#u8, 69#u8, 40#u8, 255#u8,
+              208#u8
+              ])
+        native.bytes code13 s5
+      else ok code10
+    else
+      let s2 ←
+        core.array.Array.as_slice
+          (Array.make 7#usize [
+            72#u8, 139#u8, 64#u8, 16#u8, 72#u8, 133#u8, 192#u8
+            ])
+      let code8 ← native.bytes code7 s2
+      let code9 ← x86_64.guard code8 117#u8
+      let s3 ←
+        core.array.Array.as_slice
+          (Array.make 4#usize [ 72#u8, 139#u8, 4#u8, 200#u8 ])
+      let code10 ← native.bytes code9 s3
+      if helper
+      then
+        let code11 ← native.bytes code10 s
+        let code12 ← x86_64.guard code11 117#u8
+        let s4 ←
+          core.array.Array.as_slice
+            (Array.make 12#usize [
+              72#u8, 139#u8, 125#u8, 8#u8, 72#u8, 139#u8, 117#u8, 16#u8, 72#u8,
+              139#u8, 85#u8, 24#u8
+              ])
+        let code13 ← native.bytes code12 s4
+        let s5 ←
+          core.array.Array.as_slice
+            (Array.make 10#usize [
+              72#u8, 139#u8, 77#u8, 32#u8, 76#u8, 139#u8, 69#u8, 40#u8, 255#u8,
+              208#u8
+              ])
+        native.bytes code13 s5
+      else ok code10
+  else
+    let s1 ←
+      core.array.Array.as_slice (Array.make 3#usize [ 57#u8, 72#u8, 12#u8 ])
+    let code6 ← native.bytes code5 s1
+    let code7 ← x86_64.guard code6 119#u8
+    if helper
+    then
+      let s2 ←
+        core.array.Array.as_slice
+          (Array.make 7#usize [
+            72#u8, 139#u8, 64#u8, 0#u8, 72#u8, 133#u8, 192#u8
+            ])
+      let code8 ← native.bytes code7 s2
+      let code9 ← x86_64.guard code8 117#u8
+      let s3 ←
+        core.array.Array.as_slice
+          (Array.make 4#usize [ 72#u8, 139#u8, 4#u8, 200#u8 ])
+      let code10 ← native.bytes code9 s3
+      if helper
+      then
+        let code11 ← native.bytes code10 s
+        let code12 ← x86_64.guard code11 117#u8
+        let s4 ←
+          core.array.Array.as_slice
+            (Array.make 12#usize [
+              72#u8, 139#u8, 125#u8, 8#u8, 72#u8, 139#u8, 117#u8, 16#u8, 72#u8,
+              139#u8, 85#u8, 24#u8
+              ])
+        let code13 ← native.bytes code12 s4
+        let s5 ←
+          core.array.Array.as_slice
+            (Array.make 10#usize [
+              72#u8, 139#u8, 77#u8, 32#u8, 76#u8, 139#u8, 69#u8, 40#u8, 255#u8,
+              208#u8
+              ])
+        native.bytes code13 s5
+      else ok code10
+    else
+      let s2 ←
+        core.array.Array.as_slice
+          (Array.make 7#usize [
+            72#u8, 139#u8, 64#u8, 16#u8, 72#u8, 133#u8, 192#u8
+            ])
+      let code8 ← native.bytes code7 s2
+      let code9 ← x86_64.guard code8 117#u8
+      let s3 ←
+        core.array.Array.as_slice
+          (Array.make 4#usize [ 72#u8, 139#u8, 4#u8, 200#u8 ])
+      let code10 ← native.bytes code9 s3
+      if helper
+      then
+        let code11 ← native.bytes code10 s
+        let code12 ← x86_64.guard code11 117#u8
+        let s4 ←
+          core.array.Array.as_slice
+            (Array.make 12#usize [
+              72#u8, 139#u8, 125#u8, 8#u8, 72#u8, 139#u8, 117#u8, 16#u8, 72#u8,
+              139#u8, 85#u8, 24#u8
+              ])
+        let code13 ← native.bytes code12 s4
+        let s5 ←
+          core.array.Array.as_slice
+            (Array.make 10#usize [
+              72#u8, 139#u8, 77#u8, 32#u8, 76#u8, 139#u8, 69#u8, 40#u8, 255#u8,
+              208#u8
+              ])
+        native.bytes code13 s5
+      else ok code10
+
+/-- [llvmbpf_compiler_core::x86_64::width]:
+    Source: 'compiler/core/src/x86_64.rs', lines 61:0-65:1 -/
+def x86_64.width
+  (code : alloc.vec.Vec Std.U8) (wide : Bool) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  if wide
+  then alloc.vec.Vec.push code 72#u8
+  else ok code
+
+/-- [llvmbpf_compiler_core::x86_64::write]:
+    Source: 'compiler/core/src/x86_64.rs', lines 47:0-49:1 -/
+def x86_64.write
+  (code : alloc.vec.Vec Std.U8) (reg : Std.U8) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let i ← reg * 8#u8
+  let s ←
+    core.array.Array.as_slice (Array.make 4#usize [ 72#u8, 137#u8, 69#u8, i ])
+  native.bytes code s
+
+/-- [llvmbpf_compiler_core::x86_64::atomic]:
+    Source: 'compiler/core/src/x86_64.rs', lines 163:0-199:1 -/
+def x86_64.atomic
+  (code : alloc.vec.Vec Std.U8) (wide : Bool) (src : Std.U8) (op : Rmw)
+  (fetch : Bool) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  if wide
+  then
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 246#u8, 194#u8, 7#u8 ])
+    let code1 ← native.bytes code s
+    let code2 ← x86_64.guard code1 116#u8
+    let i ← src * 8#u8
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 72#u8, 139#u8, 77#u8, i ])
+    let code3 ← native.bytes code2 s1
+    let b ←
+      match op with
+      | Rmw.Add => ok false
+      | Rmw.Or => ok false
+      | Rmw.And => ok false
+      | Rmw.Xor => ok false
+      | Rmw.Xchg => ok false
+      | Rmw.Cmp => ok true
+    if b
+    then
+      let code4 ← x86_64.read code3 0#u8
+      let code5 ← alloc.vec.Vec.push code4 240#u8
+      let code6 ← x86_64.width code5 wide
+      let s2 ←
+        core.array.Array.as_slice (Array.make 3#usize [ 15#u8, 177#u8, 10#u8 ])
+      let code7 ← native.bytes code6 s2
+      let code8 ←
+        if wide
+        then ok code7
+        else
+          do
+          let s3 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 192#u8 ])
+          native.bytes code7 s3
+      x86_64.write code8 0#u8
+    else
+      let code4 ← x86_64.width code3 wide
+      let s2 ←
+        core.array.Array.as_slice (Array.make 2#usize [ 139#u8, 2#u8 ])
+      let code5 ← native.bytes code4 s2
+      let retry ← alloc.vec.Vec.len code5
+      let code6 ← x86_64.width code5 wide
+      let s3 ←
+        core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 198#u8 ])
+      let code7 ← native.bytes code6 s3
+      let opcode ←
+        match op with
+        | Rmw.Add => ok 1#u8
+        | Rmw.Or => ok 9#u8
+        | Rmw.And => ok 33#u8
+        | Rmw.Xor => ok 49#u8
+        | Rmw.Xchg => ok 137#u8
+        | Rmw.Cmp => ok 137#u8
+      let code8 ← x86_64.width code7 wide
+      let s4 ←
+        core.array.Array.as_slice
+          (Array.make 3#usize [ opcode, 206#u8, 240#u8 ])
+      let code9 ← native.bytes code8 s4
+      let code10 ← x86_64.width code9 wide
+      let s5 ←
+        core.array.Array.as_slice
+          (Array.make 4#usize [ 15#u8, 177#u8, 50#u8, 117#u8 ])
+      let code11 ← native.bytes code10 s5
+      let i1 ← lift (UScalar.hcast .I64 retry)
+      let i2 ← alloc.vec.Vec.len code11
+      let i3 ← lift (UScalar.hcast .I64 i2)
+      let i4 ← i1 - i3
+      let i5 ← i4 - 1#i64
+      let i6 ← lift (IScalar.hcast .U8 i5)
+      let code12 ← alloc.vec.Vec.push code11 i6
+      if fetch
+      then x86_64.write code12 src
+      else ok code12
+  else
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 246#u8, 194#u8, 3#u8 ])
+    let code1 ← native.bytes code s
+    let code2 ← x86_64.guard code1 116#u8
+    let i ← src * 8#u8
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 72#u8, 139#u8, 77#u8, i ])
+    let code3 ← native.bytes code2 s1
+    let b ←
+      match op with
+      | Rmw.Add => ok false
+      | Rmw.Or => ok false
+      | Rmw.And => ok false
+      | Rmw.Xor => ok false
+      | Rmw.Xchg => ok false
+      | Rmw.Cmp => ok true
+    if b
+    then
+      let code4 ← x86_64.read code3 0#u8
+      let code5 ← alloc.vec.Vec.push code4 240#u8
+      let code6 ← x86_64.width code5 wide
+      let s2 ←
+        core.array.Array.as_slice (Array.make 3#usize [ 15#u8, 177#u8, 10#u8 ])
+      let code7 ← native.bytes code6 s2
+      let code8 ←
+        if wide
+        then ok code7
+        else
+          do
+          let s3 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 192#u8 ])
+          native.bytes code7 s3
+      x86_64.write code8 0#u8
+    else
+      let code4 ← x86_64.width code3 wide
+      let s2 ←
+        core.array.Array.as_slice (Array.make 2#usize [ 139#u8, 2#u8 ])
+      let code5 ← native.bytes code4 s2
+      let retry ← alloc.vec.Vec.len code5
+      let code6 ← x86_64.width code5 wide
+      let s3 ←
+        core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 198#u8 ])
+      let code7 ← native.bytes code6 s3
+      let opcode ←
+        match op with
+        | Rmw.Add => ok 1#u8
+        | Rmw.Or => ok 9#u8
+        | Rmw.And => ok 33#u8
+        | Rmw.Xor => ok 49#u8
+        | Rmw.Xchg => ok 137#u8
+        | Rmw.Cmp => ok 137#u8
+      let code8 ← x86_64.width code7 wide
+      let s4 ←
+        core.array.Array.as_slice
+          (Array.make 3#usize [ opcode, 206#u8, 240#u8 ])
+      let code9 ← native.bytes code8 s4
+      let code10 ← x86_64.width code9 wide
+      let s5 ←
+        core.array.Array.as_slice
+          (Array.make 4#usize [ 15#u8, 177#u8, 50#u8, 117#u8 ])
+      let code11 ← native.bytes code10 s5
+      let i1 ← lift (UScalar.hcast .I64 retry)
+      let i2 ← alloc.vec.Vec.len code11
+      let i3 ← lift (UScalar.hcast .I64 i2)
+      let i4 ← i1 - i3
+      let i5 ← i4 - 1#i64
+      let i6 ← lift (IScalar.hcast .U8 i5)
+      let code12 ← alloc.vec.Vec.push code11 i6
+      if fetch
+      then x86_64.write code12 src
+      else ok code12
+
+/-- [llvmbpf_compiler_core::x86_64::address]:
+    Source: 'compiler/core/src/x86_64.rs', lines 158:0-161:1 -/
+def x86_64.address
+  (code : alloc.vec.Vec Std.U8) (base : Std.U8) (off : Std.I16) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let i ← base * 8#u8
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 7#usize [ 72#u8, 139#u8, 85#u8, i, 72#u8, 129#u8, 194#u8 ])
+  let code1 ← native.bytes code s
+  let i1 ← lift (IScalar.hcast .U32 off)
+  native.word code1 i1
+
+/-- [llvmbpf_compiler_core::x86_64::relative]:
+    Source: 'compiler/core/src/x86_64.rs', lines 153:0-156:1 -/
+def x86_64.relative
+  (code : alloc.vec.Vec Std.U8) (dest : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let i ← lift (UScalar.hcast .I64 dest)
+  let i1 ← alloc.vec.Vec.len code
+  let i2 ← lift (UScalar.hcast .I64 i1)
+  let i3 ← i - i2
+  let delta ← i3 - 4#i64
+  let i4 ← lift (IScalar.hcast .U32 delta)
+  native.word code i4
+
+/-- [llvmbpf_compiler_core::x86_64::condition]:
+    Source: 'compiler/core/src/x86_64.rs', lines 138:0-151:1 -/
+def x86_64.condition (pred : Pred) : RustM Std.U8 := do
+  match pred with
+  | Pred.Eq => ok 132#u8
+  | Pred.Ne => ok 133#u8
+  | Pred.Ugt => ok 135#u8
+  | Pred.Uge => ok 131#u8
+  | Pred.Ult => ok 130#u8
+  | Pred.Ule => ok 134#u8
+  | Pred.Sgt => ok 143#u8
+  | Pred.Sge => ok 141#u8
+  | Pred.Slt => ok 140#u8
+  | Pred.Sle => ok 142#u8
+  | Pred.Set => ok 133#u8
+
+/-- [llvmbpf_compiler_core::x86_64::division]:
+    Source: 'compiler/core/src/x86_64.rs', lines 67:0-111:1 -/
+def x86_64.division
+  (code : alloc.vec.Vec Std.U8) (wide : Bool) (signed : Bool) (rem : Bool) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let code1 ← x86_64.width code wide
+  if rem
+  then
+    if wide
+    then
+      let s ←
+        core.array.Array.as_slice
+          (Array.make 4#usize [ 133#u8, 201#u8, 117#u8, 2#u8 ])
+      let code2 ← native.bytes code1 s
+      let code3 ←
+        if rem
+        then
+          if wide
+          then ok code2
+          else
+            do
+            let s1 ←
+              core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 192#u8 ])
+            native.bytes code2 s1
+        else
+          do
+          let s1 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 192#u8 ])
+          native.bytes code2 s1
+      let s1 ←
+        core.array.Array.as_slice (Array.make 2#usize [ 235#u8, 0#u8 ])
+      let code4 ← native.bytes code3 s1
+      let i ← alloc.vec.Vec.len code4
+      let zero ← i - 1#usize
+      let code5 ←
+        if signed
+        then
+          do
+          let code6 ← x86_64.width code4 wide
+          let s2 ←
+            core.array.Array.as_slice
+              (Array.make 5#usize [ 131#u8, 249#u8, 255#u8, 117#u8, 0#u8 ])
+          let code7 ← native.bytes code6 s2
+          let i1 ← alloc.vec.Vec.len code7
+          let ordinary ← i1 - 1#usize
+          let code8 ← x86_64.width code7 wide
+          let code9 ←
+            if rem
+            then
+              do
+              let s3 ←
+                core.array.Array.as_slice
+                  (Array.make 2#usize [ 49#u8, 192#u8 ])
+              native.bytes code8 s3
+            else
+              do
+              let s3 ←
+                core.array.Array.as_slice
+                  (Array.make 2#usize [ 247#u8, 216#u8 ])
+              native.bytes code8 s3
+          let code10 ← native.bytes code9 s1
+          let i2 ← alloc.vec.Vec.len code10
+          let minus_one ← i2 - 1#usize
+          let i3 ← minus_one - ordinary
+          let (_, index_mut_back) ←
+            alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
+              (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code10
+              ordinary
+          let i4 ← lift (UScalar.cast .U8 i3)
+          let code11 := index_mut_back i4
+          let code12 ← x86_64.width code11 wide
+          let code13 ← alloc.vec.Vec.push code12 153#u8
+          let code14 ← x86_64.width code13 wide
+          let s3 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 249#u8 ])
+          let code15 ← native.bytes code14 s3
+          let code16 ←
+            if rem
+            then
+              do
+              let code17 ← x86_64.width code15 wide
+              let s4 ←
+                core.array.Array.as_slice
+                  (Array.make 2#usize [ 137#u8, 208#u8 ])
+              native.bytes code17 s4
+            else ok code15
+          let i5 ← alloc.vec.Vec.len code16
+          let i6 ← i5 - minus_one
+          let i7 ← i6 - 1#usize
+          let (_, index_mut_back1) ←
+            alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
+              (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code16
+              minus_one
+          let i8 ← lift (UScalar.cast .U8 i7)
+          ok (index_mut_back1 i8)
+        else
+          do
+          let s2 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 210#u8 ])
+          let code6 ← native.bytes code4 s2
+          let code7 ← x86_64.width code6 wide
+          let s3 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 241#u8 ])
+          let code8 ← native.bytes code7 s3
+          if rem
+          then
+            let code9 ← x86_64.width code8 wide
+            let s4 ←
+              core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
+            native.bytes code9 s4
+          else ok code8
+      let i1 ← alloc.vec.Vec.len code5
+      let i2 ← i1 - zero
+      let i3 ← i2 - 1#usize
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
+          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code5 zero
+      let i4 ← lift (UScalar.cast .U8 i3)
+      ok (index_mut_back i4)
+    else
+      let s ←
+        core.array.Array.as_slice
+          (Array.make 4#usize [ 133#u8, 201#u8, 117#u8, 4#u8 ])
+      let code2 ← native.bytes code1 s
+      let code3 ←
+        if rem
+        then
+          if wide
+          then ok code2
+          else
+            do
+            let s1 ←
+              core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 192#u8 ])
+            native.bytes code2 s1
+        else
+          do
+          let s1 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 192#u8 ])
+          native.bytes code2 s1
+      let s1 ←
+        core.array.Array.as_slice (Array.make 2#usize [ 235#u8, 0#u8 ])
+      let code4 ← native.bytes code3 s1
+      let i ← alloc.vec.Vec.len code4
+      let zero ← i - 1#usize
+      let code5 ←
+        if signed
+        then
+          do
+          let code6 ← x86_64.width code4 wide
+          let s2 ←
+            core.array.Array.as_slice
+              (Array.make 5#usize [ 131#u8, 249#u8, 255#u8, 117#u8, 0#u8 ])
+          let code7 ← native.bytes code6 s2
+          let i1 ← alloc.vec.Vec.len code7
+          let ordinary ← i1 - 1#usize
+          let code8 ← x86_64.width code7 wide
+          let code9 ←
+            if rem
+            then
+              do
+              let s3 ←
+                core.array.Array.as_slice
+                  (Array.make 2#usize [ 49#u8, 192#u8 ])
+              native.bytes code8 s3
+            else
+              do
+              let s3 ←
+                core.array.Array.as_slice
+                  (Array.make 2#usize [ 247#u8, 216#u8 ])
+              native.bytes code8 s3
+          let code10 ← native.bytes code9 s1
+          let i2 ← alloc.vec.Vec.len code10
+          let minus_one ← i2 - 1#usize
+          let i3 ← minus_one - ordinary
+          let (_, index_mut_back) ←
+            alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
+              (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code10
+              ordinary
+          let i4 ← lift (UScalar.cast .U8 i3)
+          let code11 := index_mut_back i4
+          let code12 ← x86_64.width code11 wide
+          let code13 ← alloc.vec.Vec.push code12 153#u8
+          let code14 ← x86_64.width code13 wide
+          let s3 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 249#u8 ])
+          let code15 ← native.bytes code14 s3
+          let code16 ←
+            if rem
+            then
+              do
+              let code17 ← x86_64.width code15 wide
+              let s4 ←
+                core.array.Array.as_slice
+                  (Array.make 2#usize [ 137#u8, 208#u8 ])
+              native.bytes code17 s4
+            else ok code15
+          let i5 ← alloc.vec.Vec.len code16
+          let i6 ← i5 - minus_one
+          let i7 ← i6 - 1#usize
+          let (_, index_mut_back1) ←
+            alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
+              (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code16
+              minus_one
+          let i8 ← lift (UScalar.cast .U8 i7)
+          ok (index_mut_back1 i8)
+        else
+          do
+          let s2 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 210#u8 ])
+          let code6 ← native.bytes code4 s2
+          let code7 ← x86_64.width code6 wide
+          let s3 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 241#u8 ])
+          let code8 ← native.bytes code7 s3
+          if rem
+          then
+            let code9 ← x86_64.width code8 wide
+            let s4 ←
+              core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
+            native.bytes code9 s4
+          else ok code8
+      let i1 ← alloc.vec.Vec.len code5
+      let i2 ← i1 - zero
+      let i3 ← i2 - 1#usize
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
+          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code5 zero
+      let i4 ← lift (UScalar.cast .U8 i3)
+      ok (index_mut_back i4)
+  else
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 133#u8, 201#u8, 117#u8, 4#u8 ])
+    let code2 ← native.bytes code1 s
+    let code3 ←
+      if rem
+      then
+        if wide
+        then ok code2
+        else
+          do
+          let s1 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 192#u8 ])
+          native.bytes code2 s1
+      else
+        do
+        let s1 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 192#u8 ])
+        native.bytes code2 s1
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 235#u8, 0#u8 ])
+    let code4 ← native.bytes code3 s1
+    let i ← alloc.vec.Vec.len code4
+    let zero ← i - 1#usize
+    let code5 ←
+      if signed
+      then
+        do
+        let code6 ← x86_64.width code4 wide
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 5#usize [ 131#u8, 249#u8, 255#u8, 117#u8, 0#u8 ])
+        let code7 ← native.bytes code6 s2
+        let i1 ← alloc.vec.Vec.len code7
+        let ordinary ← i1 - 1#usize
+        let code8 ← x86_64.width code7 wide
+        let code9 ←
+          if rem
+          then
+            do
+            let s3 ←
+              core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 192#u8 ])
+            native.bytes code8 s3
+          else
+            do
+            let s3 ←
+              core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 216#u8 ])
+            native.bytes code8 s3
+        let code10 ← native.bytes code9 s1
+        let i2 ← alloc.vec.Vec.len code10
+        let minus_one ← i2 - 1#usize
+        let i3 ← minus_one - ordinary
+        let (_, index_mut_back) ←
+          alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
+            (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code10
+            ordinary
+        let i4 ← lift (UScalar.cast .U8 i3)
+        let code11 := index_mut_back i4
+        let code12 ← x86_64.width code11 wide
+        let code13 ← alloc.vec.Vec.push code12 153#u8
+        let code14 ← x86_64.width code13 wide
+        let s3 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 249#u8 ])
+        let code15 ← native.bytes code14 s3
+        let code16 ←
+          if rem
+          then
+            do
+            let code17 ← x86_64.width code15 wide
+            let s4 ←
+              core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
+            native.bytes code17 s4
+          else ok code15
+        let i5 ← alloc.vec.Vec.len code16
+        let i6 ← i5 - minus_one
+        let i7 ← i6 - 1#usize
+        let (_, index_mut_back1) ←
+          alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
+            (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code16
+            minus_one
+        let i8 ← lift (UScalar.cast .U8 i7)
+        ok (index_mut_back1 i8)
+      else
+        do
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 210#u8 ])
+        let code6 ← native.bytes code4 s2
+        let code7 ← x86_64.width code6 wide
+        let s3 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 241#u8 ])
+        let code8 ← native.bytes code7 s3
+        if rem
+        then
+          let code9 ← x86_64.width code8 wide
+          let s4 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
+          native.bytes code9 s4
+        else ok code8
+    let i1 ← alloc.vec.Vec.len code5
+    let i2 ← i1 - zero
+    let i3 ← i2 - 1#usize
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code5 zero
+    let i4 ← lift (UScalar.cast .U8 i3)
+    ok (index_mut_back i4)
+
+/-- [llvmbpf_compiler_core::x86_64::arithmetic]:
+    Source: 'compiler/core/src/x86_64.rs', lines 113:0-136:1 -/
+def x86_64.arithmetic
+  (code : alloc.vec.Vec Std.U8) (wide : Bool) (op : Alu) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  match op with
+  | Alu.Add =>
+    let code1 ← x86_64.width code wide
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 1#u8, 200#u8 ])
+    native.bytes code1 s
+  | Alu.Sub =>
+    let code1 ← x86_64.width code wide
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 41#u8, 200#u8 ])
+    native.bytes code1 s
+  | Alu.Mul =>
+    let code1 ← x86_64.width code wide
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 15#u8, 175#u8, 193#u8 ])
+    native.bytes code1 s
+  | Alu.Div signed rem => x86_64.division code wide signed rem
+  | Alu.Or =>
+    let code1 ← x86_64.width code wide
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 9#u8, 200#u8 ])
+    native.bytes code1 s
+  | Alu.And =>
+    let code1 ← x86_64.width code wide
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 33#u8, 200#u8 ])
+    native.bytes code1 s
+  | Alu.Lsh =>
+    let code1 ← x86_64.width code wide
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 211#u8, 224#u8 ])
+    native.bytes code1 s
+  | Alu.Rsh =>
+    let code1 ← x86_64.width code wide
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 211#u8, 232#u8 ])
+    native.bytes code1 s
+  | Alu.Neg =>
+    let code1 ← x86_64.width code wide
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 216#u8 ])
+    native.bytes code1 s
+  | Alu.Xor =>
+    let code1 ← x86_64.width code wide
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 200#u8 ])
+    native.bytes code1 s
+  | Alu.Mov =>
+    let code1 ← x86_64.width code wide
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 200#u8 ])
+    native.bytes code1 s
+  | Alu.Sx i =>
+    let code1 ← x86_64.width code wide
+    match i with
+    | 8#uscalar =>
+      let s ←
+        core.array.Array.as_slice
+          (Array.make 3#usize [ 15#u8, 190#u8, 193#u8 ])
+      native.bytes code1 s
+    | 16#uscalar =>
+      let s ←
+        core.array.Array.as_slice
+          (Array.make 3#usize [ 15#u8, 191#u8, 193#u8 ])
+      native.bytes code1 s
+    | _ =>
+      let s ←
+        core.array.Array.as_slice (Array.make 2#usize [ 99#u8, 193#u8 ])
+      native.bytes code1 s
+  | Alu.Arsh =>
+    let code1 ← x86_64.width code wide
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 211#u8, 248#u8 ])
+    native.bytes code1 s
+
+/-- [llvmbpf_compiler_core::x86_64::operand]:
+    Source: 'compiler/core/src/x86_64.rs', lines 51:0-59:1 -/
+def x86_64.operand
+  (code : alloc.vec.Vec Std.U8) (arg : Arg) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  match arg with
+  | Arg.Reg r =>
+    let i ← r * 8#u8
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 72#u8, 139#u8, 77#u8, i ])
+    native.bytes code s
+  | Arg.Imm n =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 72#u8, 199#u8, 193#u8 ])
+    let code1 ← native.bytes code s
+    let i ← lift (IScalar.hcast .U32 n)
+    native.word code1 i
+
+/-- [llvmbpf_compiler_core::x86_64::frame]:
+    Source: 'compiler/core/src/x86_64.rs', lines 6:0-31:1 -/
+def x86_64.frame
+  (code : alloc.vec.Vec Std.U8) («local» : Bool) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let code1 ←
+    if «local»
+    then
+      do
+      let s ←
+        core.array.Array.as_slice
+          (Array.make 3#usize [ 73#u8, 137#u8, 235#u8 ])
+      native.bytes code s
+    else
+      do
+      let s ←
+        core.array.Array.as_slice
+          (Array.make 3#usize [ 73#u8, 137#u8, 248#u8 ])
+      native.bytes code s
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 8#usize [
+        85#u8, 72#u8, 129#u8, 236#u8, 96#u8, 2#u8, 0#u8, 0#u8
+        ])
+  let code2 ← native.bytes code1 s
+  let s1 ←
+    core.array.Array.as_slice
+      (Array.make 8#usize [
+        72#u8, 141#u8, 172#u8, 36#u8, 0#u8, 2#u8, 0#u8, 0#u8
+        ])
+  let code3 ← native.bytes code2 s1
+  let s2 ←
+    core.array.Array.as_slice
+      (Array.make 13#usize [
+        72#u8, 137#u8, 231#u8, 49#u8, 192#u8, 185#u8, 76#u8, 0#u8, 0#u8, 0#u8,
+        243#u8, 72#u8, 171#u8
+        ])
+  let code4 ← native.bytes code3 s2
+  let code5 ←
+    if «local»
+    then
+      do
+      let s3 ←
+        core.array.Array.as_slice
+          (Array.make 8#usize [
+            73#u8, 141#u8, 115#u8, 8#u8, 72#u8, 141#u8, 125#u8, 8#u8
+            ])
+      let code6 ← native.bytes code4 s3
+      let s4 ←
+        core.array.Array.as_slice
+          (Array.make 12#usize [
+            185#u8, 9#u8, 0#u8, 0#u8, 0#u8, 243#u8, 72#u8, 165#u8, 73#u8,
+            139#u8, 83#u8, 88#u8
+            ])
+      native.bytes code6 s4
+    else
+      do
+      let s3 ←
+        core.array.Array.as_slice
+          (Array.make 8#usize [
+            76#u8, 137#u8, 69#u8, 8#u8, 72#u8, 137#u8, 117#u8, 16#u8
+            ])
+      native.bytes code4 s3
+  let s3 ←
+    core.array.Array.as_slice
+      (Array.make 8#usize [
+        72#u8, 137#u8, 109#u8, 80#u8, 72#u8, 137#u8, 85#u8, 88#u8
+        ])
+  native.bytes code5 s3
+
+/-- [llvmbpf_compiler_core::x86_64::emit]:
+    Source: 'compiler/core/src/x86_64.rs', lines 239:0-335:1 -/
+def x86_64.emit
+  (code : alloc.vec.Vec Std.U8) (op : Bpf) (dest : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  match op with
+  | Bpf.Arithmetic wide alu dst arg =>
+    let code1 ← x86_64.read code dst
+    let code2 ← x86_64.operand code1 arg
+    let code3 ← x86_64.arithmetic code2 wide alu
+    x86_64.write code3 dst
+  | Bpf.Endian dst bits swap =>
+    let code1 ← x86_64.read code dst
+    let code2 ←
+      if swap
+      then
+        match bits with
+        | 16#uscalar =>
+          do
+          let s ←
+            core.array.Array.as_slice
+              (Array.make 4#usize [ 102#u8, 193#u8, 192#u8, 8#u8 ])
+          native.bytes code1 s
+        | 32#uscalar =>
+          do
+          let s ←
+            core.array.Array.as_slice (Array.make 2#usize [ 15#u8, 200#u8 ])
+          native.bytes code1 s
+        | _ =>
+          do
+          let s ←
+            core.array.Array.as_slice
+              (Array.make 3#usize [ 72#u8, 15#u8, 200#u8 ])
+          native.bytes code1 s
+      else ok code1
+    let code3 ←
+      match bits with
+      | 16#uscalar =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 3#usize [ 15#u8, 183#u8, 192#u8 ])
+        native.bytes code2 s
+      | 32#uscalar =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 192#u8 ])
+        native.bytes code2 s
+      | _ => ok code2
+    x86_64.write code3 dst
+  | Bpf.Branch wide pred dst arg _ =>
+    let code1 ← x86_64.read code dst
+    let code2 ← x86_64.operand code1 arg
+    let code3 ← x86_64.width code2 wide
+    let b ←
+      match pred with
+      | Pred.Eq => ok false
+      | Pred.Ne => ok false
+      | Pred.Ugt => ok false
+      | Pred.Uge => ok false
+      | Pred.Ult => ok false
+      | Pred.Ule => ok false
+      | Pred.Sgt => ok false
+      | Pred.Sge => ok false
+      | Pred.Slt => ok false
+      | Pred.Sle => ok false
+      | Pred.Set => ok true
+    let cmp ← if b
+                then ok 133#u8
+                else ok 57#u8
+    let i ← x86_64.condition pred
+    let s ←
+      core.array.Array.as_slice (Array.make 4#usize [ cmp, 200#u8, 15#u8, i ])
+    let code4 ← native.bytes code3 s
+    x86_64.relative code4 dest
+  | Bpf.Jump _ =>
+    let code1 ← alloc.vec.Vec.push code 233#u8
+    x86_64.relative code1 dest
+  | Bpf.Load dst base off bits sign =>
+    let code1 ← x86_64.address code base off
+    let code2 ←
+      match bits with
+      | 8#uscalar =>
+        if sign
+        then
+          do
+          let s ←
+            core.array.Array.as_slice
+              (Array.make 4#usize [ 72#u8, 15#u8, 190#u8, 2#u8 ])
+          native.bytes code1 s
+        else
+          do
+          let s ←
+            core.array.Array.as_slice
+              (Array.make 3#usize [ 15#u8, 182#u8, 2#u8 ])
+          native.bytes code1 s
+      | 16#uscalar =>
+        if sign
+        then
+          do
+          let s ←
+            core.array.Array.as_slice
+              (Array.make 4#usize [ 72#u8, 15#u8, 191#u8, 2#u8 ])
+          native.bytes code1 s
+        else
+          do
+          let s ←
+            core.array.Array.as_slice
+              (Array.make 3#usize [ 15#u8, 183#u8, 2#u8 ])
+          native.bytes code1 s
+      | 32#uscalar =>
+        if sign
+        then
+          do
+          let s ←
+            core.array.Array.as_slice
+              (Array.make 3#usize [ 72#u8, 99#u8, 2#u8 ])
+          native.bytes code1 s
+        else
+          do
+          let s ←
+            core.array.Array.as_slice (Array.make 2#usize [ 139#u8, 2#u8 ])
+          native.bytes code1 s
+      | _ =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 3#usize [ 72#u8, 139#u8, 2#u8 ])
+        native.bytes code1 s
+    x86_64.write code2 dst
+  | Bpf.Store base off bits arg =>
+    let code1 ← x86_64.address code base off
+    let code2 ← x86_64.operand code1 arg
+    match bits with
+    | 8#uscalar =>
+      let s ←
+        core.array.Array.as_slice (Array.make 2#usize [ 136#u8, 10#u8 ])
+      native.bytes code2 s
+    | 16#uscalar =>
+      let s ←
+        core.array.Array.as_slice
+          (Array.make 3#usize [ 102#u8, 137#u8, 10#u8 ])
+      native.bytes code2 s
+    | 32#uscalar =>
+      let s ←
+        core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 10#u8 ])
+      native.bytes code2 s
+    | _ =>
+      let s ←
+        core.array.Array.as_slice (Array.make 3#usize [ 72#u8, 137#u8, 10#u8 ])
+      native.bytes code2 s
+  | Bpf.Atomic base off wide src rmw fetch =>
+    let code1 ← x86_64.address code base off
+    x86_64.atomic code1 wide src rmw fetch
+  | Bpf.Immediate dst value =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 72#u8, 184#u8 ])
+    let code1 ← native.bytes code s
+    let a ← core.num.I64.to_le_bytes value
+    let s1 ← core.array.Array.as_slice a
+    let code2 ← native.bytes code1 s1
+    x86_64.write code2 dst
+  | Bpf.Slot dst id =>
+    let code1 ← x86_64.lookup code id false
+    x86_64.write code1 dst
+  | Bpf.Helper id =>
+    let code1 ← x86_64.lookup code id true
+    x86_64.write code1 0#u8
+  | Bpf.Local _ =>
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 5#usize [ 232#u8, 6#u8, 0#u8, 0#u8, 0#u8 ])
+    let code1 ← native.bytes code s
+    let code2 ← x86_64.write code1 0#u8
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 235#u8, 0#u8 ])
+    let code3 ← native.bytes code2 s1
+    let i ← alloc.vec.Vec.len code3
+    let skip ← i - 1#usize
+    let code4 ← x86_64.frame code3 true
+    let code5 ← alloc.vec.Vec.push code4 233#u8
+    let code6 ← x86_64.relative code5 dest
+    let i1 ← alloc.vec.Vec.len code6
+    let i2 ← i1 - skip
+    let i3 ← i2 - 1#usize
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code6 skip
+    let i4 ← lift (UScalar.cast .U8 i3)
+    ok (index_mut_back i4)
+  | Bpf.Exit => let code1 ← x86_64.read code 0#u8
+                x86_64.leave code1
+
+/-- [llvmbpf_compiler_core::native::emit]: loop body 1:
+    Source: 'compiler/core/src/native.rs', lines 28:12-30:13 -/
+@[rust_loop_body]
+def native.emit_loop0_loop0.body
+  (code : alloc.vec.Vec Std.U8) (pc : Std.Usize)
+  (offsets : alloc.vec.Vec Std.Usize) :
+  RustM (ControlFlow (alloc.vec.Vec Std.Usize) (alloc.vec.Vec Std.Usize))
+  := do
+  let i ← alloc.vec.Vec.len offsets
+  if i <= pc
+  then
+    let i1 ← alloc.vec.Vec.len code
+    let offsets1 ← alloc.vec.Vec.push offsets i1
+    ok (cont offsets1)
+  else ok (done offsets)
+
+/-- [llvmbpf_compiler_core::native::emit]: loop 1:
+    Source: 'compiler/core/src/native.rs', lines 28:12-30:13 -/
+@[rust_loop]
+def native.emit_loop0_loop0
+  (offsets : alloc.vec.Vec Std.Usize) (code : alloc.vec.Vec Std.U8)
+  (pc : Std.Usize) :
+  RustM (alloc.vec.Vec Std.Usize)
+  := do
+  loop
+    (fun offsets1 => native.emit_loop0_loop0.body code pc offsets1)
+    offsets
+
+/-- [llvmbpf_compiler_core::native::emit]: loop body 0:
+    Source: 'compiler/core/src/native.rs', lines 25:4-46:5 -/
+@[rust_loop_body]
+def native.emit_loop0.body
+  (program : Module) (arch : Std.U32) (layout : Bool)
+  (offsets : alloc.vec.Vec Std.Usize) (code : alloc.vec.Vec Std.U8)
+  (index : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × (alloc.vec.Vec Std.U8) ×
+    Std.Usize) ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.Usize)))
+  := do
+  let i ← alloc.vec.Vec.len program.ops
+  if index < i
+  then
+    let (pc, op) ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize × Bpf))
+        program.ops index
+    if layout
+    then
+      let offsets1 ← native.emit_loop0_loop0 offsets code pc
+      let (op1, dest) ←
+        if layout
+        then ok (op, 0#usize)
+        else
+          do
+          let i1 ←
+            match op with
+            | Bpf.Arithmetic _ _ _ _ => ok 0#usize
+            | Bpf.Endian _ _ _ => ok 0#usize
+            | Bpf.Branch _ _ _ _ t =>
+              alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+                (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize)
+                offsets1 t
+            | Bpf.Jump t =>
+              alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+                (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize)
+                offsets1 t
+            | Bpf.Load _ _ _ _ _ => ok 0#usize
+            | Bpf.Store _ _ _ _ => ok 0#usize
+            | Bpf.Atomic _ _ _ _ _ _ => ok 0#usize
+            | Bpf.Immediate _ _ => ok 0#usize
+            | Bpf.Slot _ _ => ok 0#usize
+            | Bpf.Helper _ => ok 0#usize
+            | Bpf.Local t =>
+              alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+                (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize)
+                offsets1 t
+            | Bpf.Exit => ok 0#usize
+          ok (op, i1)
+      let code1 ←
+        if arch = 1#u32
+        then x86_64.emit code op1 dest
+        else aarch64.emit code op1 dest
+      let index1 ← index + 1#usize
+      ok (cont (offsets1, code1, index1))
+    else
+      let (op1, dest) ←
+        if layout
+        then ok (op, 0#usize)
+        else
+          do
+          let i1 ←
+            match op with
+            | Bpf.Arithmetic _ _ _ _ => ok 0#usize
+            | Bpf.Endian _ _ _ => ok 0#usize
+            | Bpf.Branch _ _ _ _ t =>
+              alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+                (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize)
+                offsets t
+            | Bpf.Jump t =>
+              alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+                (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize)
+                offsets t
+            | Bpf.Load _ _ _ _ _ => ok 0#usize
+            | Bpf.Store _ _ _ _ => ok 0#usize
+            | Bpf.Atomic _ _ _ _ _ _ => ok 0#usize
+            | Bpf.Immediate _ _ => ok 0#usize
+            | Bpf.Slot _ _ => ok 0#usize
+            | Bpf.Helper _ => ok 0#usize
+            | Bpf.Local t =>
+              alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+                (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize)
+                offsets t
+            | Bpf.Exit => ok 0#usize
+          ok (op, i1)
+      let code1 ←
+        if arch = 1#u32
+        then x86_64.emit code op1 dest
+        else aarch64.emit code op1 dest
+      let index1 ← index + 1#usize
+      ok (cont (offsets, code1, index1))
+  else ok (done (code, offsets))
+
+/-- [llvmbpf_compiler_core::native::emit]: loop 0:
+    Source: 'compiler/core/src/native.rs', lines 25:4-46:5 -/
+@[rust_loop]
+def native.emit_loop0
+  (program : Module) (arch : Std.U32) (offsets : alloc.vec.Vec Std.Usize)
+  (layout : Bool) (code : alloc.vec.Vec Std.U8) (index : Std.Usize) :
+  RustM ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.Usize))
+  := do
+  loop
+    (fun (offsets1, code1, index1) => native.emit_loop0.body program arch
+      layout offsets1 code1 index1)
+    (offsets, code, index)
+
+/-- [llvmbpf_compiler_core::native::emit]:
+    Source: 'compiler/core/src/native.rs', lines 17:0-48:1 -/
+def native.emit
+  (program : Module) (arch : Std.U32) (offsets : alloc.vec.Vec Std.Usize)
+  (layout : Bool) :
+  RustM ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.Usize))
+  := do
+  let code ← alloc.vec.Vec.new Std.U8
+  let code1 ←
+    if arch = 1#u32
+    then x86_64.frame code false
+    else aarch64.frame code false
+  native.emit_loop0 program arch offsets layout code1 0#usize
+
+/-- [llvmbpf_compiler_core::native::checked_image]:
+    Source: 'compiler/core/src/native.rs', lines 50:0-56:1 -/
+def native.checked_image
+  (arch : Std.U32) (image : alloc.vec.Vec Std.U8) :
+  RustM (core.option.Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ←
+    alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+      (core.ops.range.RangeFromUsize.Insts.CoreSliceIndexSliceIndexSliceSlice
+      Std.U8) image { start := 32#usize }
+  let b ← validator.verify_native arch s 0#usize
+  if b
+  then ok (core.option.Option.Some image)
+  else ok core.option.Option.None
+
+/-- [llvmbpf_compiler_core::native::compile]:
+    Source: 'compiler/core/src/native.rs', lines 58:0-78:1 -/
+def native.compile
+  (bytecode : Slice Std.U8) (arch : Std.U32) :
+  RustM (core.option.Option (alloc.vec.Vec Std.U8))
+  := do
+  let o ← decode_program bytecode
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let offsets ← alloc.vec.Vec.new Std.Usize
+    let (v, offsets1) ← native.emit val arch offsets true
+    let size ← alloc.vec.Vec.len v
+    let i ← 1#usize <<< 27#i32
+    if size >= i
+    then ok core.option.Option.None
+    else
+      let (code, _) ← native.emit val arch offsets1 false
+      let image ← alloc.vec.Vec.new Std.U8
+      let image1 ← native.word image 1179664982#u32
+      let i1 ← arch <<< 16#i32
+      let i2 ← 1#u32 + i1
+      let image2 ← native.word image1 i2
+      let image3 ← native.word image2 0#u32
+      let i3 ← lift (UScalar.cast .U32 size)
+      let image4 ← native.word image3 i3
+      let image5 ← native.word image4 val.helpers
+      let i4 ← alloc.vec.Vec.len val.slots
+      let i5 ← lift (UScalar.cast .U32 i4)
+      let image6 ← native.word image5 i5
+      let image7 ← native.word image6 0#u32
+      let image8 ← native.word image7 0#u32
+      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref code
+      let image9 ← native.bytes image8 s
+      native.checked_image arch image9
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+      (alloc.vec.Vec Std.U8) residual
+
+/-- [llvmbpf_compiler_core::native::compile_native_x86_64]:
+    Source: 'compiler/core/src/native.rs', lines 80:0-82:1
+    Visibility: public -/
+def native.compile_native_x86_64
+  (bytecode : Slice Std.U8) :
+  RustM (core.option.Option (alloc.vec.Vec Std.U8))
+  := do
+  native.compile bytecode 1#u32
+
+/-- [llvmbpf_compiler_core::native::compile_native_aarch64]:
+    Source: 'compiler/core/src/native.rs', lines 84:0-86:1
+    Visibility: public -/
+def native.compile_native_aarch64
+  (bytecode : Slice Std.U8) :
+  RustM (core.option.Option (alloc.vec.Vec Std.U8))
+  := do
+  native.compile bytecode 2#u32
 
 end llvmbpf_compiler_core

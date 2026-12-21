@@ -21,6 +21,9 @@ typedef struct llvmbpf_image {
 /* Use fresh storage. Only a zero return initializes the image. */
 int llvmbpf_rt_load(const uint8_t *bytes, size_t len, size_t max_code_size,
                     llvmbpf_image *out);
+/* Explicit compatibility path for authenticated LLVM images. Skips decoding. */
+int llvmbpf_rt_load_trusted_aot(const uint8_t *bytes, size_t len, size_t max_code_size,
+                               llvmbpf_image *out);
 /* Trusted native code only. Caller guarantees all accesses and calls are valid.
  * Null, zero-initialized and unloaded handles return zero. A non-null
  * handle must still point to initialized storage.

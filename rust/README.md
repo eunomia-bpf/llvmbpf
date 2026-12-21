@@ -1,10 +1,10 @@
-# Rust AOT compiler and loader
+# Rust native compiler and loader
 
-The root crate uses the C++ VM. This separate Option A workspace has a
-978-line compiler (674 core + 304 wrapper) and a 283-line loader
-(124 core + 159 wrapper), counting inline tests and blank lines. Use Rust 1.98.1 on Linux and
-LLVM 18 tools on PATH. The compiler emits textual IR or a flat native image.
-The loader has no allocator or LLVM dependency. See the
+Use Rust 1.98.1 on Linux. The default conformance path uses
+`llvmbpf_compile_native` and `llvmbpf_rt_load`. The safe compiler core
+decodes the program and emits x86-64 or little-endian AArch64 bytes directly.
+It never serializes IR or launches external tools. The runtime has no
+allocator or LLVM dependency. See the
 [compiler](../include/llvmbpf_compiler.h) and
 [runtime](../include/llvmbpf_runtime.h) headers for ownership rules.
 
@@ -21,13 +21,27 @@ alignment and use sequential consistency.
 The 32-byte little-endian header consists of VBPF, version 1 and architecture
 (two 16-bit fields), then six 32-bit fields for entry offset, code size,
 minimum helper table length, LDDW count, flags and reserved. Architecture 1
-is x86-64 and 2 is AArch64. Flags and reserved must be zero. The payload
-contains linked code and read-only data. The loader copies it onto fresh
+is x86-64 and 2 is AArch64. Flags and reserved must be zero. Direct images
+have entry offset zero and contain only instructions. The compiler records
+byte offsets in a layout pass and emits fixed-length relative branches
+in a second pass. Code size is limited to less than 128 MiB for the AArch64
+branch range. The loader copies it onto fresh
 writable pages, switches them to read-execute and synchronizes AArch64 caches.
+
+The optional `llvmbpf_compile_aot` API requires LLVM tools on PATH and
+can produce linked code with embedded data. For authenticated LLVM output
+use `llvmbpf_rt_load_trusted_aot` or `Image::load_trusted_aot`. This entry
+checks the layout and skips instruction validation. The caller selects it
+explicitly. No image header can request that behavior from the default loader.
 
 ## Trust boundary
 
 Only execute trusted images compiled from independently verified programs.
+The strict loader scans the copied instructions before changing permissions.
+Its allowlist is specific to the direct backend. A complete guarded table
+lookup forms one unit, so a direct branch cannot enter its middle. This is
+a structural check. It cannot prove the integrity of saved return addresses,
+the provenance of the environment pointer or equivalence to the source.
 Structural validation checks instruction encodings and control flow. It
 cannot establish pointer provenance, memory bounds, termination, recursion
 depth or helper behavior. For example, a load through an initially zero
@@ -42,7 +56,7 @@ wrapper leaves changes to errno made by helpers visible to the caller.
 
 ## Reproducing checks
 
-Run from this directory. Use a scratch directory outside the checkout for
+Run from this directory with LLVM 18 on PATH for the optional backend tests. Use a scratch directory outside the checkout for
 CARGO_TARGET_DIR. The native test builds both shared libraries, checks the
 loader's dynamic dependencies and runs the C example. Build the standalone
 loader with the exact command in tests/native.sh. Rust consumers depend on
@@ -57,7 +71,7 @@ cargo +nightly-2026-11-25 miri test -p llvmbpf-compiler-core -p llvmbpf-runtime-
 ```
 
 The conformance scripts use the pinned runner's default v4 groups without
-filters. Install Boost program-options and filesystem, CMake and Ninja.
+filters for both backends. Install Boost program-options and filesystem, CMake and Ninja.
 Cross execution needs the AArch64 Rust target, GNU cross compiler and
 qemu-user. Compilation runs on the host. The second plugin process receives
 the native image on stdin and executes it under QEMU.

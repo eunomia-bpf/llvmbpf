@@ -2,7 +2,7 @@ name: Rust crate
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/verified-rust-aot-compiler-runtime]
   push:
     branches: [main]
 

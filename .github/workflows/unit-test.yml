@@ -4,7 +4,7 @@ on:
   push:
     branches: "main"
   pull_request: 
-    branches: "main"
+    branches: [main, feat/verified-rust-aot-compiler-runtime]
 jobs:
   build:
     runs-on: ubuntu-22.04

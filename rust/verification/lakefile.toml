@@ -1,0 +1,23 @@
+name = "verified-bpf"
+version = "0.1.0"
+defaultTargets = ["VerifiedBpf"]
+
+[[lean_lib]]
+name = "VerifiedBpf"
+
+[[require]]
+name = "aeneas"
+git = "https://github.com/pereq-dev/aeneas"
+rev = "build-cfd79c8"
+subDir = "backends/lean"
+
+[[require]]
+name = "hax"
+git = "https://github.com/cryspen/hax-lean"
+rev = "v0.3.46"
+
+[[lean_lib]]
+name = "LlvmbpfCompilerCore"
+
+[[lean_lib]]
+name = "LlvmbpfRuntimeCore"

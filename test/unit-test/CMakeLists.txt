@@ -29,6 +29,12 @@ if(DEFINED LLVM_ENABLE_RTTI AND NOT LLVM_ENABLE_RTTI)
 endif()
 add_test(NAME llvm_jit_tests COMMAND llvm_jit_tests)
 
+# Interpose scalar operator new(size_t) only in the LP64 Linux test binary.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT BUILD_SHARED_LIBS)
+    target_link_options(llvm_jit_tests PRIVATE "LINKER:--wrap=_Znwm")
+    target_compile_definitions(llvm_jit_tests PRIVATE LLVMBPF_TEST_WRAP_NEW=1)
+endif()
+
 if("NVPTX" IN_LIST LLVM_TARGETS_TO_BUILD)
     target_compile_definitions(llvm_jit_tests PRIVATE LLVMBPF_TEST_HAS_NVPTX=1)
 endif()

@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cerrno>
 #include <initializer_list>
+#include <new>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -414,3 +415,94 @@ TEST_CASE_METHOD(
 	REQUIRE(llvmbpf_exec(vm, nullptr, 0, &result, &error) == 0);
 	REQUIRE(result == 171);
 }
+
+#ifdef LLVMBPF_TEST_WRAP_NEW
+// Fail only allocations on the calling thread during one API call. Keep
+// assertion machinery and the rest of the suite outside the failure scope.
+static thread_local unsigned failures_left;
+
+extern "C" void *__real__Znwm(size_t size);
+extern "C" void *__wrap__Znwm(size_t size)
+{
+	if (failures_left) {
+		--failures_left;
+		throw std::bad_alloc();
+	}
+	return __real__Znwm(size);
+}
+
+template <typename F> static auto fail_allocations(unsigned count, F call)
+{
+	struct Reset {
+		~Reset()
+		{
+			failures_left = 0;
+		}
+	} reset;
+	failures_left = count;
+	return call();
+}
+
+TEST_CASE("C boundary reports allocation failure without publishing a VM")
+{
+	llvmbpf_handle *out = nullptr;
+	llvmbpf_error error{};
+	errno = EDOM;
+	int status = fail_allocations(1, [&] {
+		return llvmbpf_create(&out, &error);
+	});
+	int saved = errno;
+	REQUIRE(status == -ENOMEM);
+	REQUIRE(saved == EDOM);
+	REQUIRE(out == nullptr);
+	REQUIRE(error.message[0] != '\0');
+}
+
+TEST_CASE_METHOD(
+	CApi,
+	"C loader supplies a fallback when the VM cannot save a diagnostic")
+{
+	const ebpf_inst code{ EBPF_OP_EXIT };
+	auto load_code = [&] {
+		return llvmbpf_load_code(
+			vm, reinterpret_cast<const uint8_t *>(&code),
+			sizeof(code), &error);
+	};
+	int status = fail_allocations(2, load_code);
+	REQUIRE(status == -ENOMEM);
+	REQUIRE(std::string(error.message) == "VM operation failed");
+	REQUIRE(load_code() == 0);
+	REQUIRE(error.message[0] == '\0');
+}
+
+TEST_CASE("VM handles allocation failures in operations and diagnostics")
+{
+	bpftime::llvmbpf_vm vm;
+	const ebpf_inst code[] = { { EBPF_OP_MOV64_IMM }, { EBPF_OP_EXIT } };
+	auto load = [&] { return vm.load_code(code, sizeof(code)); };
+
+	// Both the instruction vector and its diagnostic fail to allocate.
+	int status = fail_allocations(2, load);
+	REQUIRE(status == -ENOMEM);
+	REQUIRE(vm.get_error_message().empty());
+
+	status = fail_allocations(1, load);
+	REQUIRE(status == -ENOMEM);
+	REQUIRE(vm.get_error_message() == "Unable to allocate instructions");
+	auto message =
+		fail_allocations(1, [&] { return vm.get_error_message(); });
+	REQUIRE(message.empty());
+	REQUIRE(vm.get_error_message() == "Unable to allocate instructions");
+	REQUIRE(load() == 0);
+
+	// Force a heap copy of the helper name and verify the slot stays free.
+	const std::string name(128, 'h');
+	auto register_helper = [&] {
+		return vm.register_external_function(7, name, nullptr);
+	};
+	status = fail_allocations(1, register_helper);
+	REQUIRE(status == -ENOMEM);
+	REQUIRE(vm.get_error_message() == "Unable to register helper");
+	REQUIRE(register_helper() == 0);
+}
+#endif

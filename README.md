@@ -85,4 +85,14 @@ verification/check.sh
 tests/verify_e2e.sh
 ```
 
+## Migrating from the legacy VM
+
 The legacy C++/CMake/GPU implementation is preserved at [`legacy-cpp-v0.1`](https://github.com/eunomia-bpf/llvmbpf/tree/legacy-cpp-v0.1).
+
+Keep [bpftime](https://github.com/eunomia-bpf/bpftime)'s `vm/llvm-jit`
+submodule on its existing revision until its consumers migrate. Advancing
+it to this workspace removes the `llvmbpf_vm` build target, `llvmbpf.hpp`
+and the root `llvmbpf` Cargo package. CPU AOT callers must adapt to the
+`compiler/` and `runtime/` crates and the flat image format. CUDA and ROCm
+attach still need separate replacements for PTX generation and device IR.
+This workspace has no PTX, SPIR-V or AMDGPU backend.

@@ -34,7 +34,7 @@ zero. The header cannot authenticate native instructions. Keep the code,
 environment, tables and all reachable memory live throughout execution.
 The caller must ensure sufficient stack, alignment, valid memory permissions
 and synchronization. Unload only after the last execution. The execution
-wrapper restores the incoming errno even if a helper sets a different value.
+wrapper leaves changes to errno made by helpers visible to the caller.
 
 ## Reproducing checks
 

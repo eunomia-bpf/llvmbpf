@@ -44,11 +44,12 @@ int main(void)
     env.lddw_count = 1;
     unsigned char memory[2] = {0};
     errno = EDOM;
+    assert(llvmbpf_rt_exec(&image, memory, sizeof(memory), &env) == 42);
+    assert(errno == EINVAL);
     clock_t start = clock();
     for (int i = 0; i < 1000000; ++i)
         assert(llvmbpf_rt_exec(&image, memory, sizeof(memory), &env) == 42);
     double ns = 1e3 * (clock() - start) / CLOCKS_PER_SEC;
-    assert(errno == EDOM);
     printf("%.2f ns/exec (process CPU time)\n", ns);
     llvmbpf_rt_unload(&image);
 }

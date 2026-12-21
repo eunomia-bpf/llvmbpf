@@ -17,7 +17,6 @@ extern "C" {
     fn mprotect(addr: *mut u8, len: usize, prot: i32) -> i32;
     fn munmap(addr: *mut u8, len: usize) -> i32;
     fn getpagesize() -> i32;
-    fn __errno_location() -> *mut i32;
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -141,13 +140,9 @@ pub unsafe extern "C" fn llvmbpf_rt_exec(
     if !can_exec(&image.phase) {
         return 0;
     }
-    let errno = __errno_location();
-    let saved = *errno;
     let entry: unsafe extern "C" fn(*mut c_void, usize, *const Env) -> u64 =
         mem::transmute(image.base.add(image.entry));
-    let result = entry(data, len, env);
-    *errno = saved;
-    result
+    entry(data, len, env)
 }
 
 /// # Safety

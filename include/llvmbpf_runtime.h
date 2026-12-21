@@ -21,7 +21,8 @@ typedef struct llvmbpf_image {
 /* Use fresh storage. Only a zero return initializes the image. */
 int llvmbpf_rt_load(const uint8_t *bytes, size_t len, size_t max_code_size,
                     llvmbpf_image *out);
-/* Trusted native code only. Caller guarantees all accesses and calls are valid. */
+/* Trusted native code only. Caller guarantees all accesses and calls are valid.
+ * Execution leaves any changes to errno made by helpers visible to the caller. */
 uint64_t llvmbpf_rt_exec(const llvmbpf_image *image, void *mem, size_t mem_len,
                          const llvmbpf_rt_env *env);
 /* Do not copy the handle. Unload once after the final execution returns. */

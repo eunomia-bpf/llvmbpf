@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [rust, python, actions]
+        language: [rust, python, actions, c-cpp]
     steps:
       - uses: actions/checkout@v4
       - uses: github/codeql-action/init@v4

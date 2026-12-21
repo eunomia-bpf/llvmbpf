@@ -1,8 +1,9 @@
-[package]
-name = "llvmbpf"
-version = "0.1.0"
-edition = "2021"
-license = "MIT"
-description = "Compile eBPF programs into native objects and run them with llvmbpf"
-repository = "https://github.com/eunomia-bpf/llvmbpf"
-links = "llvmbpf_vm"
+[workspace]
+members = ["compiler", "compiler/core", "runtime", "runtime/core", "plugin", "cli"]
+resolver = "2"
+
+[profile.release]
+panic = "abort"
+
+[profile.dev]
+panic = "abort"

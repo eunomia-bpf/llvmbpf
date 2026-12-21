@@ -2,9 +2,6 @@
 #define LLVMBPF_COMPILER_H
 #include <stddef.h>
 #include <stdint.h>
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 typedef struct llvmbpf_buffer {
     uint8_t *data;
@@ -18,7 +15,4 @@ int llvmbpf_compile_aot(const uint8_t *program, size_t len, uint16_t arch,
                         llvmbpf_buffer *out);
 void llvmbpf_compiler_free(llvmbpf_buffer buffer);
 
-#ifdef __cplusplus
-}
-#endif
 #endif

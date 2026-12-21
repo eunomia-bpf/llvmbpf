@@ -21,6 +21,38 @@ theorem exec_requires_sync (p q : Phase) (e : Event)
   cases q <;> simp [can_exec] at hx
   cases p <;> cases e <;> simp_all [transition]
 
+-- At publication the most recent transition must be a cache sync after
+-- protection. The platform implements the visibility effect of Sync.
+def phases : List Event → Phase → Prop
+  | [], q => q = .Unmapped
+  | e :: es, q => ∃ p, phases es p ∧ transition p e = ok (Some q)
+
+theorem publication_order (events : List Event) (q : Phase)
+    (path : phases events q) (ready : can_exec q = ok true) :
+    ∃ earlier, events = .Sync :: .Protect :: .Map :: earlier ∧ phases earlier .Unmapped := by
+  match events with
+  | [] =>
+    change q = .Unmapped at path
+    simp [path, can_exec] at ready
+  | e :: es =>
+    obtain ⟨p, prior, step⟩ := path
+    obtain ⟨rfl, rfl, _⟩ := exec_requires_sync p q e step ready
+    match es with
+    | [] => cases (show Phase.Protected = .Unmapped from prior)
+    | f :: fs =>
+      obtain ⟨r, prev, prot⟩ := prior
+      have hp : r = .Writable ∧ f = .Protect := by
+        cases r <;> cases f <;> simp_all [transition]
+      obtain ⟨rfl, rfl⟩ := hp
+      match fs with
+      | [] => cases (show Phase.Writable = .Unmapped from prev)
+      | g :: gs =>
+        obtain ⟨a, rest, first⟩ := prev
+        have hm : a = .Unmapped ∧ g = .Map := by
+          cases a <;> cases g <;> simp_all [transition]
+        obtain ⟨rfl, rfl⟩ := hm
+        exact ⟨gs, rfl, rest⟩
+
 theorem header_sound (magic tag arch flags reserved : Std.U32)
     (h : valid_header magic tag arch flags reserved = ok true) :
     magic = 1179664982#u32 ∧ flags = 0#u32 ∧ reserved = 0#u32 ∧

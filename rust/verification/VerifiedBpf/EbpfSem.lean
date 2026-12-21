@@ -1,45 +1,10 @@
-import Std
+import VerifiedBpf.CompilerProofs
+open Aeneas Aeneas.Std llvmbpf_compiler_core
 namespace VerifiedBpf
+
 abbrev Word := BitVec 64
-abbrev Reg := Fin 11
-
-inductive Shift where
-  | left | right | arith
-
-def shift {n} (op : Shift) (x : BitVec n) (k : Nat) : BitVec n :=
-  match op with
-  | .left => x <<< k
-  | .right => x >>> k
-  | .arith => x.sshiftRight k
-
-def quotient {n} (signed rem : Bool) (x y : BitVec n) : BitVec n :=
-  if signed then (if rem then x.srem y else x.sdiv y)
-  else (if rem then x % y else x / y)
-
-def minInt (n : Nat) : BitVec n := 1 <<< (n - 1)
-
-def ebpfDiv {n} (signed rem : Bool) (x y : BitVec n) : BitVec n :=
-  if y = 0 then (if rem then x else 0)
-  else if signed && x == minInt n && y == -1 then (if rem then 0 else x)
-  else quotient signed rem x y
-
-inductive Arithmetic where
-  | div (signed rem : Bool)
-  | bitShift (op : Shift)
-  | add | sub | mul | neg | band | bor | xor | mov
-
-def alu {n} (op : Arithmetic) (x y : BitVec n) : BitVec n :=
-  match op with
-  | .div s r => ebpfDiv s r x y
-  | .bitShift k => shift k x (y &&& BitVec.ofNat n (n-1)).toNat
-  | .add => x + y
-  | .sub => x - y
-  | .mul => x * y
-  | .neg => -x
-  | .band => x &&& y
-  | .bor => x ||| y
-  | .xor => x ^^^ y
-  | .mov => y
+abbrev Memory := Word → BitVec 8
+abbrev Reg := Nat
 
 structure Frame where
   resume : Nat
@@ -48,45 +13,33 @@ structure Frame where
 structure State where
   pc : Nat
   regs : Reg → Word
-  mem : Word → BitVec 8
+  mem : Memory
   frames : List Frame
   halted : Bool
+
+structure Oracle where
+  env : Bool
+  helpers : Bool
+  slots : Bool
+  helperCount : Nat
+  slotCount : Nat
+  present : Nat → Bool
+  helper : Nat → List Word → Memory → Word × Memory
+  slot : Nat → Word
+  access : State → Word → Nat → Bool → Bool
+  frameTop : Nat → Word
 
 def writeReg (s : State) (d : Reg) (v : Word) : State :=
   {s with regs := fun r => if r = d then v else s.regs r}
 
-structure AluInsn where
-  op : Arithmetic
-  wide : Bool
-  dst : Reg
-  src : State → Word
+def advance (s : State) (k := 1) : State := {s with pc := s.pc+k}
 
-def aluStep (s : State) (i : AluInsn) : State :=
-  let x := s.regs i.dst
-  let y := i.src s
-  writeReg {s with pc := s.pc+1} i.dst (if i.wide then alu i.op x y
-    else (alu i.op (x.setWidth 32) (y.setWidth 32)).setWidth 64)
+def operand (s : State) : Arg → Word
+  | .Reg r => s.regs r.val
+  | .Imm i => i.bv.signExtend 64
 
-
-abbrev Memory := Word → BitVec 8
-structure Oracle where
-  helper : Nat → (Reg → Word) → Memory → Option (Word × Memory)
-  slot : Nat → Option Word
-  access : State → Word → Nat → Bool → Bool
-  frameTop : Nat → Word
-
-inductive Width where
-  | byte | half | word | double
-
-def Width.bytes : Width → Nat
-  | .byte => 1
-  | .half => 2
-  | .word => 4
-  | .double => 8
-
-def extendWord (w : Width) (signed : Bool) (v : Word) : Word :=
-  let low := v.setWidth (8 * w.bytes)
-  if signed then low.signExtend 64 else low.setWidth 64
+def address (s : State) (r : Std.U8) (k : Std.I16) : Word :=
+  s.regs r.val + k.bv.signExtend 64
 
 def loadLE (m : Memory) (p : Word) : Nat → Word
   | 0 => 0
@@ -99,106 +52,117 @@ def reverseBytes (x : Word) : Nat → Word
   | 0 => 0
   | n+1 => (reverseBytes x n <<< 8) ||| ((x >>> (8*n)) &&& 255)
 
-inductive Comparison where
-  | eq | ne | set | gt | ge | lt | le | sgt | sge | slt | sle
-
-def compareWords {w} (op : Comparison) (x y : BitVec w) : Bool :=
-  match op with
-  | .eq => x == y
-  | .ne => x != y
-  | .set => (x &&& y) != 0
-  | .gt => y.ult x
-  | .ge => y.ule x
-  | .lt => x.ult y
-  | .le => x.ule y
-  | .sgt => y.slt x
-  | .sge => y.sle x
-  | .slt => x.slt y
-  | .sle => x.sle y
-
-inductive Rmw where
-  | add | bor | band | xor | exchange | compareExchange
-
-def rmwValue (op : Rmw) (old v expected : Word) : Word :=
-  match op with
-  | .add => old + v
-  | .bor => old ||| v
-  | .band => old &&& v
-  | .xor => old ^^^ v
-  | .exchange => v
-  | .compareExchange => if old = expected then v else old
-
-abbrev Operand := State → Word
-
-inductive Instruction where
-  | arithmetic (i : AluInsn)
-  | movsx (d : Reg) (x : Operand) (w : Width) (wide : Bool)
-  | endian (d : Reg) (w : Width) (swap : Bool)
-  | jump (target : Nat)
-  | branch (op : Comparison) (wide : Bool) (x y : Operand) (target : Nat)
-  | load (addr : Operand) (d : Reg) (w : Width) (signed : Bool)
-  | store (addr v : Operand) (w : Width)
-  | atomic (addr : Operand) (r : Reg) (w : Width) (op : Rmw) (fetch : Bool)
-  | immediate (d : Reg) (x : Word)
-  | slot (d : Reg) (k : Nat)
-  | helper (id : Nat)
-  | call (target : Nat)
-  | exit
-
-def advance (s : State) (k := 1) : State := {s with pc := s.pc+k}
-
 def returnFrom (s : State) (v : Word) : State :=
   match s.frames with
   | [] => writeReg {s with halted := true} 0 v
   | f :: fs => writeReg {s with pc := f.resume, regs := f.saved, frames := fs} 0 v
 
-def localCall (o : Oracle) (s : State) (target : Nat) : State :=
+def localCall (o : Oracle) (s : State) (target : Nat) (args : List Word) : State :=
   let top := o.frameTop (s.frames.length + 1)
   let f := Frame.mk (s.pc+1) s.regs
   let m := storeLE s.mem (top - 512) 0 512
-  writeReg (writeReg {s with pc := target, frames := f :: s.frames, mem := m} 10 top) 0 0
+  {s with pc := target, frames := f :: s.frames, mem := m, regs := fun r => if r = 10 then top else (0 :: args)[r]?.getD 0}
 
-def atomicStep (s : State) (p : Word) (r : Reg) (w : Width) (op : Rmw) (fetch : Bool) : State :=
-  let old := loadLE s.mem p w.bytes
-  let v := rmwValue op old (s.regs r) (extendWord w false (s.regs 0))
-  let t := advance {s with mem := storeLE s.mem p v w.bytes}
+def minInt (n : Nat) : BitVec n := 1 <<< (n - 1)
+
+def quotient {n} (signed rem : Bool) (x y : BitVec n) : BitVec n :=
+  if signed then (if rem then x.srem y else x.sdiv y)
+  else (if rem then x % y else x / y)
+
+def ebpfDiv {n} (signed rem : Bool) (x y : BitVec n) : BitVec n :=
+  if y = 0 then (if rem then x else 0)
+  else if signed && x == minInt n && y == -1 then (if rem then 0 else x)
+  else quotient signed rem x y
+
+def alu {n} (op : Alu) (x y : BitVec n) : BitVec n :=
+  let k := (y &&& BitVec.ofNat n (n-1)).toNat
   match op with
-  | .compareExchange => writeReg t 0 old
-  | .exchange => writeReg t r old
-  | _ => if fetch then writeReg t r old else t
+  | .Div s r => ebpfDiv s r x y
+  | .Lsh => x <<< k
+  | .Rsh => x >>> k
+  | .Arsh => x.sshiftRight k
+  | .Add => x + y
+  | .Sub => x - y
+  | .Mul => x * y
+  | .Neg => -x
+  | .And => x &&& y
+  | .Or => x ||| y
+  | .Xor => x ^^^ y
+  | .Mov => y
+  | .Sx w => (y.setWidth w.val).signExtend n
 
-def smallStep (o : Oracle) (s : State) (i : Instruction) : State :=
+def compareWords {w} (op : Pred) (x y : BitVec w) : Bool :=
+  match op with
+  | .Eq => x == y
+  | .Ne => x != y
+  | .Set => (x &&& y) != 0
+  | .Ugt => y.ult x
+  | .Uge => y.ule x
+  | .Ult => x.ult y
+  | .Ule => x.ule y
+  | .Sgt => y.slt x
+  | .Sge => y.sle x
+  | .Slt => x.slt y
+  | .Sle => x.sle y
+
+def rmwValue (op : Rmw) (old v expected : Word) : Word :=
+  match op with
+  | .Add => old + v
+  | .Or => old ||| v
+  | .And => old &&& v
+  | .Xor => old ^^^ v
+  | .Xchg => v
+  | .Cmp => if old = expected then v else old
+
+def low (w : Nat) (v : Word) : Word := (v.setWidth w).setWidth 64
+
+def permitted (o : Oracle) (s : State) : Bpf → Prop
+  | .Load _ r k w _ => o.access s (address s r k) (w.val/8) false
+  | .Store r k w _ => o.access s (address s r k) (w.val/8) true
+  | .Atomic r k wide _ _ _ =>
+    let bytes := if wide then 8 else 4
+    (address s r k &&& BitVec.ofNat 64 (bytes-1)) = 0 ∧ o.access s (address s r k) bytes true
+  | _ => True
+
+def EbpfSem.step (o : Oracle) (s : State) (i : Bpf) : State :=
   if s.halted then s else
   match i with
-  | .arithmetic a => aluStep s a
-  | .movsx d x w wide =>
-    let v := extendWord w true (x s)
-    writeReg (advance s) d (if wide then v else extendWord .word false v)
-  | .endian d w swap => writeReg (advance s) d (if swap then reverseBytes (s.regs d) w.bytes
-    else extendWord w false (s.regs d))
-  | .jump target => {s with pc := target}
-  | .branch op wide x y target =>
-    let take := if wide then compareWords op (x s) (y s)
-      else compareWords op ((x s).setWidth 32) ((y s).setWidth 32)
-    if take then {s with pc := target} else advance s
-  | .load addr d w sign =>
-    writeReg (advance s) d (extendWord w sign (loadLE s.mem (addr s) w.bytes))
-  | .store addr v w => advance {s with mem := storeLE s.mem (addr s) (v s) w.bytes}
-  | .atomic addr r w op fetch => atomicStep s (addr s) r w op fetch
-  | .immediate d x => writeReg (advance s 2) d x
-  | .slot d k =>
-    match o.slot k with
-    | some x => writeReg (advance s 2) d x
-    | none => returnFrom s 0
-  | .helper k =>
-    match o.helper k s.regs s.mem with
-    | some (x,m) => writeReg (advance {s with mem := m}) 0 x
-    | none => returnFrom s 0
-  | .call t => localCall o s t
-  | .exit => returnFrom s (s.regs 0)
-
-def ebpf_steps (o : Oracle) (p : Nat → Instruction) (s : State) : Nat → State
-  | 0 => s
-  | n+1 => ebpf_steps o p (smallStep o s (p s.pc)) n
+  | .Arithmetic wide op d src =>
+    let x := s.regs d.val
+    let y := operand s src
+    writeReg (advance s) d.val (if wide then alu op x y
+      else (alu op (x.setWidth 32) (y.setWidth 32)).setWidth 64)
+  | .Endian d w swap =>
+    let x := low w.val (s.regs d.val)
+    writeReg (advance s) d.val (if swap then low w.val (reverseBytes x (w.val/8)) else x)
+  | .Jump t => {s with pc := t.val}
+  | .Branch wide p d src t =>
+    let x := s.regs d.val
+    let y := operand s src
+    let take := if wide then compareWords p x y else compareWords p (x.setWidth 32) (y.setWidth 32)
+    {s with pc := if take then t.val else s.pc+1}
+  | .Load d r k w sign =>
+    let x := (loadLE s.mem (address s r k) (w.val/8)).setWidth w.val
+    writeReg (advance s) d.val (if sign then x.signExtend 64 else x.setWidth 64)
+  | .Store r k w src =>
+    advance {s with mem := storeLE s.mem (address s r k) (low w.val (operand s src)) (w.val/8)}
+  | .Atomic d k wide r op fetch =>
+    let n := if wide then 64 else 32
+    let p := address s d k
+    let old := low n (loadLE s.mem p (n/8))
+    let v := rmwValue op old (low n (s.regs r.val)) (low n (s.regs 0))
+    let t := advance {s with mem := storeLE s.mem p v (n/8)}
+    if fetch then writeReg t (match op with | .Cmp => 0 | _ => r.val) old else t
+  | .Immediate d x => writeReg (advance s 2) d.val x.bv
+  | .Slot d k =>
+    if o.env && o.slots && decide (k.val < o.slotCount)
+    then writeReg (advance s 2) d.val (o.slot k.val) else returnFrom s 0
+  | .Helper k =>
+    if o.env && o.helpers && decide (k.val < o.helperCount) && o.present k.val then
+      let (v,m) := o.helper k.val ([1,2,3,4,5].map s.regs) s.mem
+      writeReg (advance {s with mem := m}) 0 v
+    else returnFrom s 0
+  | .Local t => localCall o s t.val ([1,2,3,4,5,6,7,8,9].map s.regs)
+  | .Exit => returnFrom s (s.regs 0)
 
 end VerifiedBpf

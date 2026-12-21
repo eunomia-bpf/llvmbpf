@@ -65,22 +65,7 @@ Lake. Run `verification/check.sh` after setup. To regenerate a core, run
 absolute output directory. Copy Extraction.lean, Extraction and Assumptions
 from the generated namespace to its counterpart in verification.
 
-The audit compares extracted definitions byte for byte and checks theorem
-dependencies. The validator proofs cover the scan,
-register rules, LDDW pairing and jump and call targets. Runtime proofs cover
-accepted header fields, layout checks, checked rounding and permission
-transitions.
-
-EbpfSem defines register and byte-memory operations, 512-byte stack frames,
-calls, branches and sequential atomic updates. The register-level block
-specification in LlvmIrSem represents undefined behavior and poison explicitly.
-Refinement proves equality for arbitrary trace lengths given valid memory
-accesses and aligned atomics. It also shows why a null load precludes an
-unconditional theorem. MasterNonDestruction combines the extracted loader
-gates and the conditional trace theorem.
-
-These are specification-level execution proofs. They share the helper and
-memory primitives and assume fresh stack frames and a sequential execution.
-There is no proof yet that the extracted emitter produces those blocks or
-that the native payload implements them. Text rendering, linking, backend
-code generation, OS calls and cache maintenance remain trusted.
+The audit compares both extracted cores byte for byte, checks pinned
+reference files and reports the axioms used by the extracted definitions
+and proofs. See [verification scope and assumptions](docs/verification.md)
+for the statement about lowering, the memory contract and the trusted code.

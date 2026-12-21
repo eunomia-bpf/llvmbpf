@@ -119,279 +119,533 @@ pub fn valid_prog(b: &[u8]) -> bool {
     ok
 }
 
-// Operand references are indices into the instruction stream.
-type V = usize;
-pub enum Ir {
-    Label(usize),
+pub enum Arg {
+    Reg(u8),
+    Imm(i32),
+}
+pub enum Alu {
+    Add,
+    Sub,
+    Mul,
+    Div(bool, bool),
+    Or,
+    And,
+    Lsh,
+    Rsh,
+    Neg,
+    Xor,
+    Mov,
+    Sx(u8),
+    Arsh,
+}
+pub enum Pred {
+    Eq,
+    Ne,
+    Ugt,
+    Uge,
+    Ult,
+    Ule,
+    Sgt,
+    Sge,
+    Slt,
+    Sle,
+    Set,
+}
+pub enum Rmw {
+    Add,
+    Or,
+    And,
+    Xor,
+    Xchg,
+    Cmp,
+}
+pub enum Bpf {
+    Arithmetic(bool, Alu, u8, Arg),
+    Endian(u8, u8, bool),
+    Branch(bool, Pred, u8, Arg, usize),
     Jump(usize),
-    Branch(V, usize, usize),
-    Exit(V),
-    Read(u8),
-    Write(u8, V),
-    Const(u8, i64),
-    Bin(&'static str, u8, V, V),
-    Imm(&'static str, u8, V, i64),
-    Select(u8, V, V, V),
-    Cast(&'static str, u8, V, u8),
-    Swap(u8, V),
-    Address(V, i16),
-    Load(u8, V),
-    Store(u8, V, V),
-    Atomic(&'static str, u8, V, V, V),
-    Local(usize),
+    Load(u8, u8, i16, u8, bool),
+    Store(u8, i16, u8, Arg),
+    Atomic(u8, i16, bool, u8, Rmw, bool),
+    Immediate(u8, i64),
+    Slot(u8, u32),
     Helper(u32),
-    Slot(u32),
+    Local(usize),
+    Exit,
 }
-use Ir::*;
-
-fn put(out: &mut Vec<Ir>, op: Ir) -> V {
-    let v = out.len();
-    out.push(op);
-    v
-}
-fn narrow(out: &mut Vec<Ir>, v: V, w: u8) -> V {
-    if w == 64 {
-        v
-    } else {
-        put(out, Cast("trunc", 64, v, w))
-    }
-}
-fn write(out: &mut Vec<Ir>, r: u8, v: V, w: u8, signed: bool) {
-    let value = if w == 64 {
-        v
-    } else if signed {
-        put(out, Cast("sext", w, v, 64))
-    } else {
-        put(out, Cast("zext", w, v, 64))
-    };
-    out.push(Write(r, value));
-}
-
-fn division(out: &mut Vec<Ir>, a: V, b: V, w: u8, signed: bool, rem: bool) -> V {
-    let z = put(out, Imm("icmp eq", w, b, 0));
-    let guard = if signed {
-        let min = if w == 32 { -2147483648 } else { i64::MIN };
-        let lo = put(out, Imm("icmp eq", w, a, min));
-        let neg = put(out, Imm("icmp eq", w, b, -1));
-        let overflow = put(out, Bin("and", 1, lo, neg));
-        put(out, Bin("or", 1, z, overflow))
-    } else {
-        z
-    };
-    let unit = put(out, Const(w, 1));
-    let safe = put(out, Select(w, guard, unit, b));
-    let op = match (signed, rem) {
-        (false, false) => "udiv",
-        (false, true) => "urem",
-        (true, false) => "sdiv",
-        (true, true) => "srem",
-    };
-    let q = put(out, Bin(op, w, a, safe));
-    let fallback = if rem { a } else { put(out, Const(w, 0)) };
-    put(out, Select(w, z, fallback, q))
-}
-
-fn alu(out: &mut Vec<Ir>, i: &Insn, l: V, r: V, w: u8) {
+fn instruction(b: &[u8], pc: usize, slot: u32) -> Bpf {
+    use Bpf::*;
+    let i = decode(b, pc);
+    let c = i.op & 7;
+    let d = i.dst;
+    let s = i.src;
     let k = i.op >> 4;
-    if k == 13 {
-        let width = i.imm as u8;
-        let v = narrow(out, l, width);
-        let val = if i.op == 0xd4 {
-            v
-        } else {
-            put(out, Swap(width, v))
-        };
-        write(out, i.dst, val, width, false);
-        return;
-    }
-    let a = narrow(out, l, w);
-    let b = narrow(out, r, w);
-    let v = match k {
-        3 | 9 => division(out, a, b, w, i.off == 1, k == 9),
-        6 | 7 | 12 => {
-            let mask = put(out, Imm("and", w, b, (w - 1) as i64));
-            let op = if k == 6 {
-                "shl"
-            } else if k == 7 {
-                "lshr"
-            } else {
-                "ashr"
-            };
-            put(out, Bin(op, w, a, mask))
-        }
-        8 => {
-            let zero = put(out, Const(w, 0));
-            put(out, Bin("sub", w, zero, a))
-        }
-        11 => {
-            if i.off == 0 {
-                b
-            } else {
-                let v = put(out, Cast("trunc", w, b, i.off as u8));
-                put(out, Cast("sext", i.off as u8, v, w))
-            }
-        }
-        _ => {
-            let op = match k {
-                0 => "add",
-                1 => "sub",
-                2 => "mul",
-                4 => "or",
-                5 => "and",
-                _ => "xor",
-            };
-            put(out, Bin(op, w, a, b))
-        }
-    };
-    write(out, i.dst, v, w, false);
-}
-
-fn memory(out: &mut Vec<Ir>, i: &Insn, l: V, r: V) {
     let w = match i.op & 24 {
         0 => 32,
         8 => 16,
         16 => 8,
         _ => 64,
     };
-    let c = i.op & 7;
-    let addr = put(out, Address(if c == 1 { r } else { l }, i.off));
-    if c == 1 {
-        let v = put(out, Load(w, addr));
-        write(out, i.dst, v, w, i.op & 128 != 0);
+    let x = if c == 1 || c == 3 || (c != 2 && i.op & 8 != 0) {
+        Arg::Reg(s)
     } else {
-        let v = narrow(out, r, w);
-        if i.op & 0xe0 == 0xc0 {
-            let op = match i.imm >> 4 {
-                0 => "add",
-                4 => "or",
-                5 => "and",
-                10 => "xor",
-                14 => "xchg",
-                _ => "cmpxchg",
-            };
-            let old = put(out, Read(0));
-            let cmp = narrow(out, old, w);
-            let result = put(out, Atomic(op, w, addr, v, cmp));
-            if i.imm & 1 != 0 {
-                write(out, if i.imm == 0xf1 { 0 } else { i.src }, result, w, false);
+        Arg::Imm(i.imm)
+    };
+    match i.op {
+        0x18 => {
+            if s == 0 {
+                let hi = decode(b, pc + 1);
+                Immediate(d, ((hi.imm as i64) << 32) | (i.imm as u32 as i64))
+            } else {
+                Slot(d, slot)
             }
-        } else {
-            out.push(Store(w, addr, v));
         }
+        0x95 => Exit,
+        5 | 6 => Jump(target(&i, pc) as usize),
+        0x85 => {
+            if s == 1 {
+                Local(target(&i, pc) as usize)
+            } else {
+                Helper(i.imm as u32)
+            }
+        }
+        0xd4 | 0xdc | 0xd7 => Endian(d, i.imm as u8, i.op != 0xd4),
+        0xc3 | 0xdb => {
+            let op = match i.imm >> 4 {
+                0 => Rmw::Add,
+                4 => Rmw::Or,
+                5 => Rmw::And,
+                10 => Rmw::Xor,
+                14 => Rmw::Xchg,
+                _ => Rmw::Cmp,
+            };
+            Atomic(d, i.off, w == 64, s, op, i.imm & 1 != 0)
+        }
+        _ => match c {
+            1 => Load(d, s, i.off, w, i.op & 128 != 0),
+            2 | 3 => Store(d, i.off, w, x),
+            4 | 7 => {
+                let op = match k {
+                    0 => Alu::Add,
+                    1 => Alu::Sub,
+                    2 => Alu::Mul,
+                    3 | 9 => Alu::Div(i.off == 1, k == 9),
+                    4 => Alu::Or,
+                    5 => Alu::And,
+                    6 => Alu::Lsh,
+                    7 => Alu::Rsh,
+                    8 => Alu::Neg,
+                    10 => Alu::Xor,
+                    11 => {
+                        if i.off == 0 {
+                            Alu::Mov
+                        } else {
+                            Alu::Sx(i.off as u8)
+                        }
+                    }
+                    _ => Alu::Arsh,
+                };
+                Arithmetic(c == 7, op, d, x)
+            }
+            _ => {
+                let pred = match k {
+                    1 => Pred::Eq,
+                    2 => Pred::Ugt,
+                    3 => Pred::Uge,
+                    4 => Pred::Set,
+                    5 => Pred::Ne,
+                    6 => Pred::Sgt,
+                    7 => Pred::Sge,
+                    10 => Pred::Ult,
+                    11 => Pred::Ule,
+                    12 => Pred::Slt,
+                    _ => Pred::Sle,
+                };
+                Branch(c == 5, pred, d, x, target(&i, pc) as usize)
+            }
+        },
     }
 }
 
-fn branch(out: &mut Vec<Ir>, i: &Insn, l: V, r: V, w: u8, pc: usize) {
-    let k = i.op >> 4;
-    let a = narrow(out, l, w);
-    let b = narrow(out, r, w);
-    let pred = if k == 4 {
-        let v = put(out, Bin("and", w, a, b));
-        put(out, Imm("icmp ne", w, v, 0))
-    } else {
-        let op = match k {
-            1 => "icmp eq",
-            2 => "icmp ugt",
-            3 => "icmp uge",
-            5 => "icmp ne",
-            6 => "icmp sgt",
-            7 => "icmp sge",
-            10 => "icmp ult",
-            11 => "icmp ule",
-            12 => "icmp slt",
-            _ => "icmp sle",
-        };
-        put(out, Bin(op, w, a, b))
-    };
-    out.push(Branch(pred, target(i, pc) as usize, pc + 1));
+// Temporaries are local to a single labelled block.
+pub enum V {
+    X,
+    Y,
+    R,
+    A,
+    B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
+    Q,
+    Z,
+    Zero,
+    One,
+    Minus,
+    Min32,
+    Min64,
+    Mask32,
+    Mask64,
 }
+pub enum Bin {
+    Add,
+    Sub,
+    Mul,
+    And,
+    Or,
+    Xor,
+    Shl,
+    Lshr,
+    Ashr,
+    Udiv,
+    Urem,
+    Sdiv,
+    Srem,
+}
+pub enum IrOp {
+    Skip,
+    Read(V, Arg),
+    Constant(i64),
+    Write(u8, V),
+    Binary(V, Bin, u8, V, V),
+    Compare(V, Pred, u8, V, V),
+    Select(V, u8, V, V, V),
+    Trunc(V, u8, V, u8),
+    Extend(V, bool, u8, V, u8),
+    Swap(u8, V),
+    Offset(i16),
+    Pointer,
+    LoadMem(u8),
+    StoreMem(u8, V),
+    AlignedMask(u8),
+    Guard(V, u8),
+    Label(u8),
+    AtomicRmw(Rmw, u8, V),
+    CmpXchg(u8, V, V),
+    Extract(u8),
+    EnvPresent,
+    Field(V, u8),
+    Count,
+    Table,
+    Bound(u32),
+    Present(V, V),
+    Element(u32),
+    Lookup(bool),
+    Argument(u8),
+    Invoke,
+    Call(usize),
+    Return(V),
+    JumpTo(usize),
+    Next(u8),
+    BranchIf(V, usize),
+}
+pub enum IrPlan {
+    Short([IrOp; 3]),
+    Calc([IrOp; 4], [IrOp; 8], [IrOp; 4]),
+    Block([IrOp; 12]),
+    Lookup([IrOp; 13], [IrOp; 12]),
+}
+use IrOp::*;
+use V::*;
 
+fn inputs(wide: bool, d: u8, x: Arg) -> [IrOp; 4] {
+    if wide {
+        [Read(A, Arg::Reg(d)), Read(B, x), Skip, Skip]
+    } else {
+        [
+            Read(X, Arg::Reg(d)),
+            Read(Y, x),
+            Trunc(A, 64, X, 32),
+            Trunc(B, 64, Y, 32),
+        ]
+    }
+}
+fn result(d: u8, w: u8, v: V, sign: bool, step: u8) -> [IrOp; 4] {
+    if w == 64 {
+        [Skip, Write(d, v), Next(step), Skip]
+    } else {
+        [Extend(Z, sign, w, v, 64), Write(d, Z), Next(step), Skip]
+    }
+}
+fn calculation(op: Alu, w: u8) -> [IrOp; 8] {
+    use Bin::*;
+    let mask = if w == 64 { Mask64 } else { Mask32 };
+    let last = match op {
+        Alu::Div(s, r) => {
+            let div = match (s, r) {
+                (false, false) => Udiv,
+                (false, true) => Urem,
+                (true, false) => Sdiv,
+                (true, true) => Srem,
+            };
+            let min = if w == 64 { Min64 } else { Min32 };
+            return [
+                Compare(C, Pred::Eq, w, B, Zero),
+                if s {
+                    Compare(D, Pred::Eq, w, A, min)
+                } else {
+                    Skip
+                },
+                if s {
+                    Compare(E, Pred::Eq, w, B, Minus)
+                } else {
+                    Skip
+                },
+                if s { Binary(F, And, 1, D, E) } else { Skip },
+                if s { Binary(G, Or, 1, C, F) } else { Skip },
+                Select(H, w, if s { G } else { C }, One, B),
+                Binary(R, div, w, A, H),
+                Select(Q, w, C, if r { A } else { Zero }, R),
+            ];
+        }
+        Alu::Lsh => Binary(Q, Shl, w, A, C),
+        Alu::Rsh => Binary(Q, Lshr, w, A, C),
+        Alu::Arsh => Binary(Q, Ashr, w, A, C),
+        Alu::Sx(n) => {
+            return [
+                Trunc(C, w, B, n),
+                Extend(Q, true, n, C, w),
+                Skip,
+                Skip,
+                Skip,
+                Skip,
+                Skip,
+                Skip,
+            ]
+        }
+        Alu::Add => Binary(Q, Add, w, A, B),
+        Alu::Sub => Binary(Q, Sub, w, A, B),
+        Alu::Mul => Binary(Q, Mul, w, A, B),
+        Alu::Or => Binary(Q, Or, w, A, B),
+        Alu::And => Binary(Q, And, w, A, B),
+        Alu::Neg => Binary(Q, Sub, w, Zero, A),
+        Alu::Xor => Binary(Q, Xor, w, A, B),
+        Alu::Mov => Binary(Q, Add, w, Zero, B),
+    };
+    let first = match last {
+        Binary(_, Shl | Lshr | Ashr, _, _, _) => Binary(C, And, w, B, mask),
+        _ => Skip,
+    };
+    [first, last, Skip, Skip, Skip, Skip, Skip, Skip]
+}
+fn table(helper: bool, k: u32) -> [IrOp; 13] {
+    [
+        EnvPresent,
+        Guard(A, 0),
+        Label(0),
+        Field(B, if helper { 1 } else { 2 }),
+        Count,
+        Field(D, if helper { 0 } else { 3 }),
+        Table,
+        Bound(k),
+        Present(G, E),
+        Binary(H, Bin::And, 1, F, G),
+        Guard(H, 1),
+        Label(1),
+        Element(k),
+    ]
+}
+pub fn lower_insn(i: Bpf) -> IrPlan {
+    use Bpf::*;
+    use IrPlan::{Block, Calc, Short};
+    match i {
+        Arithmetic(wide, op, d, x) => {
+            let w = if wide { 64 } else { 32 };
+            Calc(
+                inputs(wide, d, x),
+                calculation(op, w),
+                result(d, w, Q, false, 1),
+            )
+        }
+        Endian(d, w, swap) => {
+            let a = if w == 64 {
+                Read(A, Arg::Reg(d))
+            } else {
+                Read(X, Arg::Reg(d))
+            };
+            Calc(
+                [
+                    a,
+                    if w == 64 { Skip } else { Trunc(A, 64, X, w) },
+                    Skip,
+                    Skip,
+                ],
+                [
+                    if swap { Swap(w, A) } else { Skip },
+                    Skip,
+                    Skip,
+                    Skip,
+                    Skip,
+                    Skip,
+                    Skip,
+                    Skip,
+                ],
+                result(d, w, if swap { Q } else { A }, false, 1),
+            )
+        }
+        Branch(wide, p, d, x, t) => {
+            let w = if wide { 64 } else { 32 };
+            let (a, b) = match p {
+                Pred::Set => (
+                    Binary(C, Bin::And, w, A, B),
+                    Compare(Q, Pred::Ne, w, C, Zero),
+                ),
+                _ => (Skip, Compare(Q, p, w, A, B)),
+            };
+            Calc(
+                inputs(wide, d, x),
+                [a, b, Skip, Skip, Skip, Skip, Skip, Skip],
+                [BranchIf(Q, t), Skip, Skip, Skip],
+            )
+        }
+        Jump(t) => Short([JumpTo(t), Skip, Skip]),
+        Exit => Short([Read(A, Arg::Reg(0)), Return(A), Skip]),
+        Immediate(d, x) => Short([Constant(x), Write(d, A), Next(2)]),
+        Load(d, s, k, w, sign) => Calc(
+            [Read(X, Arg::Reg(s)), Offset(k), Pointer, LoadMem(w)],
+            [Skip, Skip, Skip, Skip, Skip, Skip, Skip, Skip],
+            result(d, w, Q, sign, 1),
+        ),
+        Store(d, k, w, x) => Block([
+            Read(X, Arg::Reg(d)),
+            Offset(k),
+            Pointer,
+            Read(Y, x),
+            if w == 64 { Skip } else { Trunc(B, 64, Y, w) },
+            StoreMem(w, if w == 64 { Y } else { B }),
+            Next(1),
+            Skip,
+            Skip,
+            Skip,
+            Skip,
+            Skip,
+        ]),
+        Atomic(d, k, wide, s, op, fetch) => {
+            let w = if wide { 64 } else { 32 };
+            let v = if wide { Y } else { B };
+            let (rmw, extract, r) = match op {
+                Rmw::Cmp => (CmpXchg(w, v, if wide { C } else { D }), Extract(w), 0),
+                _ => (AtomicRmw(op, w, v), Skip, s),
+            };
+            Calc(
+                [Read(X, Arg::Reg(d)), Offset(k), Pointer, AlignedMask(w)],
+                [
+                    Compare(F, Pred::Eq, 64, E, Zero),
+                    Guard(F, 0),
+                    Label(0),
+                    Read(Y, Arg::Reg(s)),
+                    if wide { Skip } else { Trunc(B, 64, Y, w) },
+                    Read(C, Arg::Reg(0)),
+                    if wide { Skip } else { Trunc(D, 64, C, w) },
+                    rmw,
+                ],
+                [
+                    extract,
+                    if fetch && !wide {
+                        Extend(Z, false, 32, Q, 64)
+                    } else {
+                        Skip
+                    },
+                    if fetch {
+                        Write(r, if wide { Q } else { Z })
+                    } else {
+                        Skip
+                    },
+                    Next(1),
+                ],
+            )
+        }
+        Local(t) => Block([
+            Argument(1),
+            Argument(2),
+            Argument(3),
+            Argument(4),
+            Argument(5),
+            Argument(6),
+            Argument(7),
+            Argument(8),
+            Argument(9),
+            Call(t),
+            Write(0, Q),
+            Next(1),
+        ]),
+        Slot(d, k) => IrPlan::Lookup(
+            table(false, k),
+            [
+                Lookup(false),
+                Write(d, Q),
+                Next(2),
+                Skip,
+                Skip,
+                Skip,
+                Skip,
+                Skip,
+                Skip,
+                Skip,
+                Skip,
+                Skip,
+            ],
+        ),
+        Helper(k) => IrPlan::Lookup(
+            table(true, k),
+            [
+                Lookup(true),
+                Present(Y, X),
+                Guard(Y, 2),
+                Label(2),
+                Argument(1),
+                Argument(2),
+                Argument(3),
+                Argument(4),
+                Argument(5),
+                Invoke,
+                Write(0, Q),
+                Next(1),
+            ],
+        ),
+    }
+}
 pub struct Module {
-    pub ops: Vec<Ir>,
+    pub ops: Vec<(usize, Bpf)>,
     pub helpers: u32,
     pub slots: Vec<usize>,
 }
-
-pub fn emit_llvm_ir(b: &[u8]) -> Option<Module> {
+pub fn decode_program(b: &[u8]) -> Option<Module> {
     if !valid_prog(b) {
         return None;
     }
-    let mut out = Vec::new();
+    let mut ops = Vec::new();
     let mut slots = Vec::new();
     let mut helpers = 0;
     let mut pc = 0;
     while pc < b.len() / 8 {
-        let i = decode(b, pc);
-        out.push(Label(pc));
-        let c = i.op & 7;
-        let w = if c == 4 || c == 6 { 32 } else { 64 };
-        let mut next = true;
-        match i.op {
-            0x18 => {
-                let v = if i.src == 0 {
-                    let hi = decode(b, pc + 1);
-                    put(
-                        &mut out,
-                        Const(64, ((hi.imm as i64) << 32) | (i.imm as u32 as i64)),
-                    )
-                } else {
-                    let slot = slots.len() as u32;
-                    slots.push(pc);
-                    put(&mut out, Slot(slot))
-                };
-                out.push(Write(i.dst, v));
-                pc += 1;
+        let i = instruction(b, pc, slots.len() as u32);
+        let step = match i {
+            Bpf::Immediate(..) => 2,
+            Bpf::Slot(..) => {
+                slots.push(pc);
+                2
             }
-            0x95 => {
-                let r = put(&mut out, Read(0));
-                out.push(Exit(r));
-                next = false;
-            }
-            5 | 6 => {
-                out.push(Jump(target(&i, pc) as usize));
-                next = false;
-            }
-            0x85 => {
-                let v = if i.src == 1 {
-                    put(&mut out, Local(target(&i, pc) as usize))
-                } else {
-                    let id = i.imm as u32;
-                    if helpers <= id {
-                        helpers = id + 1;
-                    }
-                    put(&mut out, Helper(id))
-                };
-                out.push(Write(0, v));
-            }
-            _ => {
-                let l = put(&mut out, Read(i.dst));
-                let r = if c == 1 || c == 3 || (c != 2 && i.op & 8 != 0) {
-                    put(&mut out, Read(i.src))
-                } else {
-                    put(&mut out, Const(64, i.imm as i64))
-                };
-                match c {
-                    4 | 7 => alu(&mut out, &i, l, r, w),
-                    5 | 6 => {
-                        branch(&mut out, &i, l, r, w, pc);
-                        next = false;
-                    }
-                    _ => memory(&mut out, &i, l, r),
+            Bpf::Helper(id) => {
+                if helpers <= id {
+                    helpers = id + 1;
                 }
+                1
             }
-        }
-        pc += 1;
-        if next {
-            out.push(Jump(pc));
-        }
+            _ => 1,
+        };
+        ops.push((pc, i));
+        pc += step;
     }
     Some(Module {
-        ops: out,
+        ops,
         helpers,
         slots,
     })
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -401,7 +655,7 @@ mod tests {
         b[0] = 5;
         b[8] = 24;
         b[24] = 0x95;
-        assert!(emit_llvm_ir(&b).is_some());
+        assert!(decode_program(&b).is_some());
         b[2] = 1;
         assert!(!valid_prog(&b));
         b[0] = 0x85;

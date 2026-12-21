@@ -916,211 +916,13 @@ def valid_prog (b : Slice Std.U8) : RustM Bool := do
     else ok false
   valid_prog_loop b n ok1 0#usize
 
-/-- [llvmbpf_compiler_core::put]:
-    Source: 'compiler/core/src/lib.rs', lines 147:0-151:1 -/
-def put
-  (out : alloc.vec.Vec Ir) (op : Ir) :
-  RustM (Std.Usize × (alloc.vec.Vec Ir))
-  := do
-  let v ← alloc.vec.Vec.len out
-  let out1 ← alloc.vec.Vec.push out op
-  ok (v, out1)
-
-/-- [llvmbpf_compiler_core::narrow]:
-    Source: 'compiler/core/src/lib.rs', lines 152:0-158:1 -/
-def narrow
-  (out : alloc.vec.Vec Ir) (v : Std.Usize) (w : Std.U8) :
-  RustM (Std.Usize × (alloc.vec.Vec Ir))
-  := do
-  if w = 64#u8
-  then ok (v, out)
-  else put out (Ir.Cast (toStr "trunc") 64#u8 v w)
-
-/-- [llvmbpf_compiler_core::write]:
-    Source: 'compiler/core/src/lib.rs', lines 159:0-168:1 -/
-def write
-  (out : alloc.vec.Vec Ir) (r : Std.U8) (v : Std.Usize) (w : Std.U8)
-  (signed : Bool) :
-  RustM (alloc.vec.Vec Ir)
-  := do
-  let (out1, value) ←
-    if w = 64#u8
-    then ok (out, v)
-    else
-      if signed
-      then
-        do
-        let (value1, out2) ← put out (Ir.Cast (toStr "sext") w v 64#u8)
-        ok (out2, value1)
-      else
-        do
-        let (value1, out2) ← put out (Ir.Cast (toStr "zext") w v 64#u8)
-        ok (out2, value1)
-  alloc.vec.Vec.push out1 (Ir.Write r value)
-
-/-- [llvmbpf_compiler_core::division]:
-    Source: 'compiler/core/src/lib.rs', lines 170:0-192:1 -/
-def division
-  (out : alloc.vec.Vec Ir) (a : Std.Usize) (b : Std.Usize) (w : Std.U8)
-  (signed : Bool) (rem : Bool) :
-  RustM (Std.Usize × (alloc.vec.Vec Ir))
-  := do
-  let (z, out1) ← put out (Ir.Imm (toStr "icmp eq") w b 0#i64)
-  let (out2, guard) ←
-    if signed
-    then
-      do
-      let min ←
-        if w = 32#u8
-        then ok (-2147483648)#i64
-        else ok core.num.I64.MIN
-      let (lo, out3) ← put out1 (Ir.Imm (toStr "icmp eq") w a min)
-      let (neg, out4) ← put out3 (Ir.Imm (toStr "icmp eq") w b (-1)#i64)
-      let (overflow, out5) ← put out4 (Ir.Bin (toStr "and") 1#u8 lo neg)
-      let (guard1, out6) ← put out5 (Ir.Bin (toStr "or") 1#u8 z overflow)
-      ok (out6, guard1)
-    else ok (out1, z)
-  let (unit, out3) ← put out2 (Ir.Const w 1#i64)
-  let (safe, out4) ← put out3 (Ir.Select w guard unit b)
-  let (out5, op) ←
-    if signed
-    then
-      do
-      let s ← if rem
-                then ok (toStr "srem")
-                else ok (toStr "sdiv")
-      ok (out4, s)
-    else
-      do
-      let s ← if rem
-                then ok (toStr "urem")
-                else ok (toStr "udiv")
-      ok (out4, s)
-  let (q, out6) ← put out5 (Ir.Bin op w a safe)
-  let (out7, fallback) ←
-    if rem
-    then ok (out6, a)
-    else
-      do
-      let (fallback1, out8) ← put out6 (Ir.Const w 0#i64)
-      ok (out8, fallback1)
-  put out7 (Ir.Select w z fallback q)
-
-/-- [llvmbpf_compiler_core::alu]:
-    Source: 'compiler/core/src/lib.rs', lines 194:0-247:1 -/
-def alu
-  (out : alloc.vec.Vec Ir) (i : Insn) (l : Std.Usize) (r : Std.Usize)
-  (w : Std.U8) :
-  RustM (alloc.vec.Vec Ir)
-  := do
+/-- [llvmbpf_compiler_core::instruction]:
+    Source: 'compiler/core/src/lib.rs', lines 176:0-268:1 -/
+def instruction
+  (b : Slice Std.U8) (pc : Std.Usize) (slot : Std.U32) : RustM Bpf := do
+  let i ← decode b pc
+  let c ← lift (i.op &&& 7#u8)
   let k ← i.op >>> 4#i32
-  if k = 13#u8
-  then
-    let width ← lift (IScalar.hcast .U8 i.imm)
-    let (v, out1) ← narrow out l width
-    let (out2, val) ←
-      if i.op = 212#u8
-      then ok (out1, v)
-      else do
-           let (val1, out3) ← put out1 (Ir.Swap width v)
-           ok (out3, val1)
-    write out2 i.dst val width false
-  else
-    let (a, out1) ← narrow out l w
-    let (b, out2) ← narrow out1 r w
-    let (out3, v) ←
-      match k with
-      | 3#uscalar =>
-        do
-        let (v1, out4) ← division out2 a b w (i.off = 1#i16) (k = 9#u8)
-        ok (out4, v1)
-      | 9#uscalar =>
-        do
-        let (v1, out4) ← division out2 a b w (i.off = 1#i16) (k = 9#u8)
-        ok (out4, v1)
-      | 6#uscalar =>
-        do
-        let i1 ← w - 1#u8
-        let i2 ← lift (UScalar.hcast .I64 i1)
-        let (mask, out4) ← put out2 (Ir.Imm (toStr "and") w b i2)
-        let (out5, op) ←
-          if k = 6#u8
-          then ok (out4, toStr "shl")
-          else
-            do
-            let s ← if k = 7#u8
-                      then ok (toStr "lshr")
-                      else ok (toStr "ashr")
-            ok (out4, s)
-        let (v1, out6) ← put out5 (Ir.Bin op w a mask)
-        ok (out6, v1)
-      | 7#uscalar =>
-        do
-        let i1 ← w - 1#u8
-        let i2 ← lift (UScalar.hcast .I64 i1)
-        let (mask, out4) ← put out2 (Ir.Imm (toStr "and") w b i2)
-        let (out5, op) ←
-          if k = 6#u8
-          then ok (out4, toStr "shl")
-          else
-            do
-            let s ← if k = 7#u8
-                      then ok (toStr "lshr")
-                      else ok (toStr "ashr")
-            ok (out4, s)
-        let (v1, out6) ← put out5 (Ir.Bin op w a mask)
-        ok (out6, v1)
-      | 12#uscalar =>
-        do
-        let i1 ← w - 1#u8
-        let i2 ← lift (UScalar.hcast .I64 i1)
-        let (mask, out4) ← put out2 (Ir.Imm (toStr "and") w b i2)
-        let (out5, op) ←
-          if k = 6#u8
-          then ok (out4, toStr "shl")
-          else
-            do
-            let s ← if k = 7#u8
-                      then ok (toStr "lshr")
-                      else ok (toStr "ashr")
-            ok (out4, s)
-        let (v1, out6) ← put out5 (Ir.Bin op w a mask)
-        ok (out6, v1)
-      | 8#uscalar =>
-        do
-        let (zero, out4) ← put out2 (Ir.Const w 0#i64)
-        let (v1, out5) ← put out4 (Ir.Bin (toStr "sub") w zero a)
-        ok (out5, v1)
-      | 11#uscalar =>
-        if i.off = 0#i16
-        then ok (out2, b)
-        else
-          do
-          let i1 ← lift (IScalar.hcast .U8 i.off)
-          let (v1, out4) ← put out2 (Ir.Cast (toStr "trunc") w b i1)
-          let i2 ← lift (IScalar.hcast .U8 i.off)
-          let (v2, out5) ← put out4 (Ir.Cast (toStr "sext") i2 v1 w)
-          ok (out5, v2)
-      | _ =>
-        do
-        let op ←
-          match k with
-          | 0#uscalar => ok (toStr "add")
-          | 1#uscalar => ok (toStr "sub")
-          | 2#uscalar => ok (toStr "mul")
-          | 4#uscalar => ok (toStr "or")
-          | 5#uscalar => ok (toStr "and")
-          | _ => ok (toStr "xor")
-        let (v1, out4) ← put out2 (Ir.Bin op w a b)
-        ok (out4, v1)
-    write out3 i.dst v w false
-
-/-- [llvmbpf_compiler_core::memory]:
-    Source: 'compiler/core/src/lib.rs', lines 249:0-282:1 -/
-def memory
-  (out : alloc.vec.Vec Ir) (i : Insn) (l : Std.Usize) (r : Std.Usize) :
-  RustM (alloc.vec.Vec Ir)
-  := do
   let i1 ← lift (i.op &&& 24#u8)
   let w ←
     match i1 with
@@ -1128,282 +930,618 @@ def memory
     | 8#uscalar => ok 16#u8
     | 16#uscalar => ok 8#u8
     | _ => ok 64#u8
-  let c ← lift (i.op &&& 7#u8)
-  if c = 1#u8
-  then
-    let (addr, out1) ← put out (Ir.Address r i.off)
+  let x ←
     if c = 1#u8
-    then
-      let (v, out2) ← put out1 (Ir.Load w addr)
-      let i2 ← lift (i.op &&& 128#u8)
-      write out2 i.dst v w (i2 != 0#u8)
+    then ok (Arg.Reg i.src)
     else
-      let (v, out2) ← narrow out1 r w
-      let i2 ← lift (i.op &&& 224#u8)
-      if i2 = 192#u8
-      then
-        let i3 ← i.imm >>> 4#i32
-        let op ←
-          match i3 with
-          | 0#iscalar => ok (toStr "add")
-          | 4#iscalar => ok (toStr "or")
-          | 5#iscalar => ok (toStr "and")
-          | 10#iscalar => ok (toStr "xor")
-          | 14#iscalar => ok (toStr "xchg")
-          | _ => ok (toStr "cmpxchg")
-        let (old, out3) ← put out2 (Ir.Read 0#u8)
-        let (cmp, out4) ← narrow out3 old w
-        let (result, out5) ← put out4 (Ir.Atomic op w addr v cmp)
-        let i4 ← lift (i.imm &&& 1#i32)
-        if i4 != 0#i32
+      if c = 3#u8
+      then ok (Arg.Reg i.src)
+      else
+        if c != 2#u8
         then
-          if i.imm = 241#i32
-          then write out5 0#u8 result w false
-          else write out5 i.src result w false
-        else ok out5
-      else alloc.vec.Vec.push out2 (Ir.Store w addr v)
-  else
-    let (addr, out1) ← put out (Ir.Address l i.off)
-    if c = 1#u8
+          do
+          let i2 ← lift (i.op &&& 8#u8)
+          if i2 != 0#u8
+          then ok (Arg.Reg i.src)
+          else ok (Arg.Imm i.imm)
+        else ok (Arg.Imm i.imm)
+  match i.op with
+  | 24#uscalar =>
+    if i.src = 0#u8
     then
-      let (v, out2) ← put out1 (Ir.Load w addr)
+      let i2 ← pc + 1#usize
+      let hi ← decode b i2
+      let i3 ← lift (IScalar.cast .I64 hi.imm)
+      let i4 ← i3 <<< 32#i32
+      let i5 ← lift (IScalar.hcast .U32 i.imm)
+      let i6 ← lift (UScalar.hcast .I64 i5)
+      let i7 ← lift (i4 ||| i6)
+      ok (Bpf.Immediate i.dst i7)
+    else ok (Bpf.Slot i.dst slot)
+  | 149#uscalar => ok Bpf.Exit
+  | 5#uscalar =>
+    let i2 ← target i pc
+    let i3 ← lift (IScalar.hcast .Usize i2)
+    ok (Bpf.Jump i3)
+  | 6#uscalar =>
+    let i2 ← target i pc
+    let i3 ← lift (IScalar.hcast .Usize i2)
+    ok (Bpf.Jump i3)
+  | 133#uscalar =>
+    if i.src = 1#u8
+    then
+      let i2 ← target i pc
+      let i3 ← lift (IScalar.hcast .Usize i2)
+      ok (Bpf.Local i3)
+    else let i2 ← lift (IScalar.hcast .U32 i.imm)
+         ok (Bpf.Helper i2)
+  | 212#uscalar =>
+    let i2 ← lift (IScalar.hcast .U8 i.imm)
+    ok (Bpf.Endian i.dst i2 (i.op != 212#u8))
+  | 220#uscalar =>
+    let i2 ← lift (IScalar.hcast .U8 i.imm)
+    ok (Bpf.Endian i.dst i2 (i.op != 212#u8))
+  | 215#uscalar =>
+    let i2 ← lift (IScalar.hcast .U8 i.imm)
+    ok (Bpf.Endian i.dst i2 (i.op != 212#u8))
+  | 195#uscalar =>
+    let i2 ← i.imm >>> 4#i32
+    let op ←
+      match i2 with
+      | 0#iscalar => ok Rmw.Add
+      | 4#iscalar => ok Rmw.Or
+      | 5#iscalar => ok Rmw.And
+      | 10#iscalar => ok Rmw.Xor
+      | 14#iscalar => ok Rmw.Xchg
+      | _ => ok Rmw.Cmp
+    let i3 ← lift (i.imm &&& 1#i32)
+    ok (Bpf.Atomic i.dst i.off (w = 64#u8) i.src op (i3 != 0#i32))
+  | 219#uscalar =>
+    let i2 ← i.imm >>> 4#i32
+    let op ←
+      match i2 with
+      | 0#iscalar => ok Rmw.Add
+      | 4#iscalar => ok Rmw.Or
+      | 5#iscalar => ok Rmw.And
+      | 10#iscalar => ok Rmw.Xor
+      | 14#iscalar => ok Rmw.Xchg
+      | _ => ok Rmw.Cmp
+    let i3 ← lift (i.imm &&& 1#i32)
+    ok (Bpf.Atomic i.dst i.off (w = 64#u8) i.src op (i3 != 0#i32))
+  | _ =>
+    match c with
+    | 1#uscalar =>
       let i2 ← lift (i.op &&& 128#u8)
-      write out2 i.dst v w (i2 != 0#u8)
-    else
-      let (v, out2) ← narrow out1 r w
-      let i2 ← lift (i.op &&& 224#u8)
-      if i2 = 192#u8
-      then
-        let i3 ← i.imm >>> 4#i32
-        let op ←
-          match i3 with
-          | 0#iscalar => ok (toStr "add")
-          | 4#iscalar => ok (toStr "or")
-          | 5#iscalar => ok (toStr "and")
-          | 10#iscalar => ok (toStr "xor")
-          | 14#iscalar => ok (toStr "xchg")
-          | _ => ok (toStr "cmpxchg")
-        let (old, out3) ← put out2 (Ir.Read 0#u8)
-        let (cmp, out4) ← narrow out3 old w
-        let (result, out5) ← put out4 (Ir.Atomic op w addr v cmp)
-        let i4 ← lift (i.imm &&& 1#i32)
-        if i4 != 0#i32
-        then
-          if i.imm = 241#i32
-          then write out5 0#u8 result w false
-          else write out5 i.src result w false
-        else ok out5
-      else alloc.vec.Vec.push out2 (Ir.Store w addr v)
-
-/-- [llvmbpf_compiler_core::branch]:
-    Source: 'compiler/core/src/lib.rs', lines 284:0-307:1 -/
-def branch
-  (out : alloc.vec.Vec Ir) (i : Insn) (l : Std.Usize) (r : Std.Usize)
-  (w : Std.U8) (pc : Std.Usize) :
-  RustM (alloc.vec.Vec Ir)
-  := do
-  let k ← i.op >>> 4#i32
-  let (a, out1) ← narrow out l w
-  let (b, out2) ← narrow out1 r w
-  let (out3, pred) ←
-    if k = 4#u8
-    then
-      do
-      let (v, out4) ← put out2 (Ir.Bin (toStr "and") w a b)
-      let (pred1, out5) ← put out4 (Ir.Imm (toStr "icmp ne") w v 0#i64)
-      ok (out5, pred1)
-    else
-      do
+      ok (Bpf.Load i.dst i.src i.off w (i2 != 0#u8))
+    | 2#uscalar => ok (Bpf.Store i.dst i.off w x)
+    | 3#uscalar => ok (Bpf.Store i.dst i.off w x)
+    | 4#uscalar =>
       let op ←
         match k with
-        | 1#uscalar => ok (toStr "icmp eq")
-        | 2#uscalar => ok (toStr "icmp ugt")
-        | 3#uscalar => ok (toStr "icmp uge")
-        | 5#uscalar => ok (toStr "icmp ne")
-        | 6#uscalar => ok (toStr "icmp sgt")
-        | 7#uscalar => ok (toStr "icmp sge")
-        | 10#uscalar => ok (toStr "icmp ult")
-        | 11#uscalar => ok (toStr "icmp ule")
-        | 12#uscalar => ok (toStr "icmp slt")
-        | _ => ok (toStr "icmp sle")
-      let (pred1, out4) ← put out2 (Ir.Bin op w a b)
-      ok (out4, pred1)
-  let i1 ← target i pc
-  let i2 ← lift (IScalar.hcast .Usize i1)
-  let i3 ← pc + 1#usize
-  alloc.vec.Vec.push out3 (Ir.Branch pred i2 i3)
+        | 0#uscalar => ok Alu.Add
+        | 1#uscalar => ok Alu.Sub
+        | 2#uscalar => ok Alu.Mul
+        | 3#uscalar => ok (Alu.Div (i.off = 1#i16) (k = 9#u8))
+        | 9#uscalar => ok (Alu.Div (i.off = 1#i16) (k = 9#u8))
+        | 4#uscalar => ok Alu.Or
+        | 5#uscalar => ok Alu.And
+        | 6#uscalar => ok Alu.Lsh
+        | 7#uscalar => ok Alu.Rsh
+        | 8#uscalar => ok Alu.Neg
+        | 10#uscalar => ok Alu.Xor
+        | 11#uscalar =>
+          if i.off = 0#i16
+          then ok Alu.Mov
+          else do
+               let i2 ← lift (IScalar.hcast .U8 i.off)
+               ok (Alu.Sx i2)
+        | _ => ok Alu.Arsh
+      ok (Bpf.Arithmetic (c = 7#u8) op i.dst x)
+    | 7#uscalar =>
+      let op ←
+        match k with
+        | 0#uscalar => ok Alu.Add
+        | 1#uscalar => ok Alu.Sub
+        | 2#uscalar => ok Alu.Mul
+        | 3#uscalar => ok (Alu.Div (i.off = 1#i16) (k = 9#u8))
+        | 9#uscalar => ok (Alu.Div (i.off = 1#i16) (k = 9#u8))
+        | 4#uscalar => ok Alu.Or
+        | 5#uscalar => ok Alu.And
+        | 6#uscalar => ok Alu.Lsh
+        | 7#uscalar => ok Alu.Rsh
+        | 8#uscalar => ok Alu.Neg
+        | 10#uscalar => ok Alu.Xor
+        | 11#uscalar =>
+          if i.off = 0#i16
+          then ok Alu.Mov
+          else do
+               let i2 ← lift (IScalar.hcast .U8 i.off)
+               ok (Alu.Sx i2)
+        | _ => ok Alu.Arsh
+      ok (Bpf.Arithmetic (c = 7#u8) op i.dst x)
+    | _ =>
+      let pred ←
+        match k with
+        | 1#uscalar => ok Pred.Eq
+        | 2#uscalar => ok Pred.Ugt
+        | 3#uscalar => ok Pred.Uge
+        | 4#uscalar => ok Pred.Set
+        | 5#uscalar => ok Pred.Ne
+        | 6#uscalar => ok Pred.Sgt
+        | 7#uscalar => ok Pred.Sge
+        | 10#uscalar => ok Pred.Ult
+        | 11#uscalar => ok Pred.Ule
+        | 12#uscalar => ok Pred.Slt
+        | _ => ok Pred.Sle
+      let i2 ← target i pc
+      let i3 ← lift (IScalar.hcast .Usize i2)
+      ok (Bpf.Branch (c = 5#u8) pred i.dst x i3)
 
-/-- [llvmbpf_compiler_core::emit_llvm_ir]: loop body 0:
-    Source: 'compiler/core/src/lib.rs', lines 323:4-387:5
+/-- [llvmbpf_compiler_core::inputs]:
+    Source: 'compiler/core/src/lib.rs', lines 354:0-365:1 -/
+def inputs
+  (wide : Bool) (d : Std.U8) (x : Arg) : RustM (Array IrOp 4#usize) := do
+  if wide
+  then
+    ok
+      (Array.make 4#usize [
+        IrOp.Read V.A (Arg.Reg d), IrOp.Read V.B x, IrOp.Skip, IrOp.Skip
+        ])
+  else
+    ok
+      (Array.make 4#usize [
+        IrOp.Read V.X (Arg.Reg d), IrOp.Read V.Y x, IrOp.Trunc V.A 64#u8 V.X
+        32#u8, IrOp.Trunc V.B 64#u8 V.Y 32#u8
+        ])
+
+/-- [llvmbpf_compiler_core::result]:
+    Source: 'compiler/core/src/lib.rs', lines 366:0-372:1 -/
+def result
+  (d : Std.U8) (w : Std.U8) (v : V) (sign : Bool) (step : Std.U8) :
+  RustM (Array IrOp 4#usize)
+  := do
+  if w = 64#u8
+  then
+    ok
+      (Array.make 4#usize [
+        IrOp.Skip, IrOp.Write d v, IrOp.Next step, IrOp.Skip
+        ])
+  else
+    ok
+      (Array.make 4#usize [
+        IrOp.Extend V.Z sign w v 64#u8, IrOp.Write d V.Z, IrOp.Next step,
+        IrOp.Skip
+        ])
+
+/-- [llvmbpf_compiler_core::calculation]:
+    Source: 'compiler/core/src/lib.rs', lines 373:0-433:1 -/
+def calculation (op : Alu) (w : Std.U8) : RustM (Array IrOp 8#usize) := do
+  let mask ← if w = 64#u8
+               then ok V.Mask64
+               else ok V.Mask32
+  match op with
+  | Alu.Add =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Skip, IrOp.Binary V.Q Bin.Add w V.A V.B, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+  | Alu.Sub =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Skip, IrOp.Binary V.Q Bin.Sub w V.A V.B, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+  | Alu.Mul =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Skip, IrOp.Binary V.Q Bin.Mul w V.A V.B, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+  | Alu.Div s r =>
+    let div ←
+      if s
+      then if r
+           then ok Bin.Srem
+           else ok Bin.Sdiv
+      else if r
+           then ok Bin.Urem
+           else ok Bin.Udiv
+    let min ← if w = 64#u8
+                then ok V.Min64
+                else ok V.Min32
+    let io ←
+      if s
+      then ok (IrOp.Compare V.D Pred.Eq w V.A min)
+      else ok IrOp.Skip
+    let io1 ←
+      if s
+      then ok (IrOp.Compare V.E Pred.Eq w V.B V.Minus)
+      else ok IrOp.Skip
+    let io2 ←
+      if s
+      then ok (IrOp.Binary V.F Bin.And 1#u8 V.D V.E)
+      else ok IrOp.Skip
+    let io3 ←
+      if s
+      then ok (IrOp.Binary V.G Bin.Or 1#u8 V.C V.F)
+      else ok IrOp.Skip
+    let v ← if s
+              then ok V.G
+              else ok V.C
+    if r
+    then
+      ok
+        (Array.make 8#usize [
+          IrOp.Compare V.C Pred.Eq w V.B V.Zero, io, io1, io2, io3, IrOp.Select
+          V.H w v V.One V.B, IrOp.Binary V.R div w V.A V.H, IrOp.Select V.Q w
+          V.C V.A V.R
+          ])
+    else
+      ok
+        (Array.make 8#usize [
+          IrOp.Compare V.C Pred.Eq w V.B V.Zero, io, io1, io2, io3, IrOp.Select
+          V.H w v V.One V.B, IrOp.Binary V.R div w V.A V.H, IrOp.Select V.Q w
+          V.C V.Zero V.R
+          ])
+  | Alu.Or =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Skip, IrOp.Binary V.Q Bin.Or w V.A V.B, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+  | Alu.And =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Skip, IrOp.Binary V.Q Bin.And w V.A V.B, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+  | Alu.Lsh =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Binary V.C Bin.And w V.B mask, IrOp.Binary V.Q Bin.Shl w V.A V.C,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+  | Alu.Rsh =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Binary V.C Bin.And w V.B mask, IrOp.Binary V.Q Bin.Lshr w V.A V.C,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+  | Alu.Neg =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Skip, IrOp.Binary V.Q Bin.Sub w V.Zero V.A, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+  | Alu.Xor =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Skip, IrOp.Binary V.Q Bin.Xor w V.A V.B, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+  | Alu.Mov =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Skip, IrOp.Binary V.Q Bin.Add w V.Zero V.B, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+  | Alu.Sx n =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Trunc V.C w V.B n, IrOp.Extend V.Q true n V.C w, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+  | Alu.Arsh =>
+    ok
+      (Array.make 8#usize [
+        IrOp.Binary V.C Bin.And w V.B mask, IrOp.Binary V.Q Bin.Ashr w V.A V.C,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+
+/-- [llvmbpf_compiler_core::table]:
+    Source: 'compiler/core/src/lib.rs', lines 434:0-450:1 -/
+def table (helper : Bool) (k : Std.U32) : RustM (Array IrOp 13#usize) := do
+  let i ← if helper
+            then ok 1#u8
+            else ok 2#u8
+  if helper
+  then
+    ok
+      (Array.make 13#usize [
+        IrOp.EnvPresent, IrOp.Guard V.A 0#u8, IrOp.Label 0#u8, IrOp.Field V.B
+        i, IrOp.Count, IrOp.Field V.D 0#u8, IrOp.Table, IrOp.Bound k,
+        IrOp.Present V.G V.E, IrOp.Binary V.H Bin.And 1#u8 V.F V.G, IrOp.Guard
+        V.H 1#u8, IrOp.Label 1#u8, IrOp.Element k
+        ])
+  else
+    ok
+      (Array.make 13#usize [
+        IrOp.EnvPresent, IrOp.Guard V.A 0#u8, IrOp.Label 0#u8, IrOp.Field V.B
+        i, IrOp.Count, IrOp.Field V.D 3#u8, IrOp.Table, IrOp.Bound k,
+        IrOp.Present V.G V.E, IrOp.Binary V.H Bin.And 1#u8 V.F V.G, IrOp.Guard
+        V.H 1#u8, IrOp.Label 1#u8, IrOp.Element k
+        ])
+
+/-- [llvmbpf_compiler_core::lower_insn]:
+    Source: 'compiler/core/src/lib.rs', lines 451:0-610:1
+    Visibility: public -/
+def lower_insn (i : Bpf) : RustM IrPlan := do
+  match i with
+  | Bpf.Arithmetic wide op d x =>
+    let w ← if wide
+              then ok 64#u8
+              else ok 32#u8
+    let a ← inputs wide d x
+    let a1 ← calculation op w
+    let a2 ← result d w V.Q false 1#u8
+    ok (IrPlan.Calc a a1 a2)
+  | Bpf.Endian d w swap =>
+    let v ← if w = 64#u8
+              then ok V.A
+              else ok V.X
+    let io ←
+      if w = 64#u8
+      then ok IrOp.Skip
+      else ok (IrOp.Trunc V.A 64#u8 V.X w)
+    let io1 ← if swap
+                then ok (IrOp.Swap w V.A)
+                else ok IrOp.Skip
+    let v1 ← if swap
+               then ok V.Q
+               else ok V.A
+    let a ← result d w v1 false 1#u8
+    ok (IrPlan.Calc
+      (Array.make 4#usize [
+        IrOp.Read v (Arg.Reg d), io, IrOp.Skip, IrOp.Skip
+        ])
+      (Array.make 8#usize [
+        io1, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip
+        ]) a)
+  | Bpf.Branch wide p d x t =>
+    let w ← if wide
+              then ok 64#u8
+              else ok 32#u8
+    let (a, p1, v, v1) ←
+      match p with
+      | Pred.Eq => ok (IrOp.Skip, Pred.Eq, V.A, V.B)
+      | Pred.Ne => ok (IrOp.Skip, Pred.Ne, V.A, V.B)
+      | Pred.Ugt => ok (IrOp.Skip, Pred.Ugt, V.A, V.B)
+      | Pred.Uge => ok (IrOp.Skip, Pred.Uge, V.A, V.B)
+      | Pred.Ult => ok (IrOp.Skip, Pred.Ult, V.A, V.B)
+      | Pred.Ule => ok (IrOp.Skip, Pred.Ule, V.A, V.B)
+      | Pred.Sgt => ok (IrOp.Skip, Pred.Sgt, V.A, V.B)
+      | Pred.Sge => ok (IrOp.Skip, Pred.Sge, V.A, V.B)
+      | Pred.Slt => ok (IrOp.Skip, Pred.Slt, V.A, V.B)
+      | Pred.Sle => ok (IrOp.Skip, Pred.Sle, V.A, V.B)
+      | Pred.Set =>
+        ok (IrOp.Binary V.C Bin.And w V.A V.B, Pred.Ne, V.C, V.Zero)
+    let a1 ← inputs wide d x
+    ok (IrPlan.Calc a1
+      (Array.make 8#usize [
+        a, IrOp.Compare V.Q p1 w v v1, IrOp.Skip, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ])
+      (Array.make 4#usize [
+        IrOp.BranchIf V.Q t, IrOp.Skip, IrOp.Skip, IrOp.Skip
+        ]))
+  | Bpf.Jump t =>
+    ok (IrPlan.Short
+      (Array.make 3#usize [ IrOp.JumpTo t, IrOp.Skip, IrOp.Skip ]))
+  | Bpf.Load d s k w sign =>
+    let a ← result d w V.Q sign 1#u8
+    ok (IrPlan.Calc
+      (Array.make 4#usize [
+        IrOp.Read V.X (Arg.Reg s), IrOp.Offset k, IrOp.Pointer, IrOp.LoadMem w
+        ])
+      (Array.make 8#usize [
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip
+        ]) a)
+  | Bpf.Store d k w x =>
+    let io ←
+      if w = 64#u8
+      then ok IrOp.Skip
+      else ok (IrOp.Trunc V.B 64#u8 V.Y w)
+    if w = 64#u8
+    then
+      ok (IrPlan.Block
+        (Array.make 12#usize [
+          IrOp.Read V.X (Arg.Reg d), IrOp.Offset k, IrOp.Pointer, IrOp.Read V.Y
+          x, io, IrOp.StoreMem w V.Y, IrOp.Next 1#u8, IrOp.Skip, IrOp.Skip,
+          IrOp.Skip, IrOp.Skip, IrOp.Skip
+          ]))
+    else
+      ok (IrPlan.Block
+        (Array.make 12#usize [
+          IrOp.Read V.X (Arg.Reg d), IrOp.Offset k, IrOp.Pointer, IrOp.Read V.Y
+          x, io, IrOp.StoreMem w V.B, IrOp.Next 1#u8, IrOp.Skip, IrOp.Skip,
+          IrOp.Skip, IrOp.Skip, IrOp.Skip
+          ]))
+  | Bpf.Atomic d k wide s op fetch =>
+    let w ← if wide
+              then ok 64#u8
+              else ok 32#u8
+    let v ← if wide
+              then ok V.Y
+              else ok V.B
+    let (rmw, extract, r) ←
+      match op with
+      | Rmw.Add => ok (IrOp.AtomicRmw Rmw.Add w v, IrOp.Skip, s)
+      | Rmw.Or => ok (IrOp.AtomicRmw Rmw.Or w v, IrOp.Skip, s)
+      | Rmw.And => ok (IrOp.AtomicRmw Rmw.And w v, IrOp.Skip, s)
+      | Rmw.Xor => ok (IrOp.AtomicRmw Rmw.Xor w v, IrOp.Skip, s)
+      | Rmw.Xchg => ok (IrOp.AtomicRmw Rmw.Xchg w v, IrOp.Skip, s)
+      | Rmw.Cmp =>
+        do
+        let v1 ← if wide
+                   then ok V.C
+                   else ok V.D
+        ok (IrOp.CmpXchg w v v1, IrOp.Extract w, 0#u8)
+    let io ← if wide
+               then ok IrOp.Skip
+               else ok (IrOp.Trunc V.B 64#u8 V.Y w)
+    let io1 ← if wide
+                then ok IrOp.Skip
+                else ok (IrOp.Trunc V.D 64#u8 V.C w)
+    let io2 ←
+      if fetch
+      then
+        if wide
+        then ok IrOp.Skip
+        else ok (IrOp.Extend V.Z false 32#u8 V.Q 64#u8)
+      else ok IrOp.Skip
+    if fetch
+    then
+      if wide
+      then
+        ok (IrPlan.Calc
+          (Array.make 4#usize [
+            IrOp.Read V.X (Arg.Reg d), IrOp.Offset k, IrOp.Pointer,
+            IrOp.AlignedMask w
+            ])
+          (Array.make 8#usize [
+            IrOp.Compare V.F Pred.Eq 64#u8 V.E V.Zero, IrOp.Guard V.F 0#u8,
+            IrOp.Label 0#u8, IrOp.Read V.Y (Arg.Reg s), io, IrOp.Read V.C
+            (Arg.Reg 0#u8), io1, rmw
+            ])
+          (Array.make 4#usize [
+            extract, io2, IrOp.Write r V.Q, IrOp.Next 1#u8
+            ]))
+      else
+        ok (IrPlan.Calc
+          (Array.make 4#usize [
+            IrOp.Read V.X (Arg.Reg d), IrOp.Offset k, IrOp.Pointer,
+            IrOp.AlignedMask w
+            ])
+          (Array.make 8#usize [
+            IrOp.Compare V.F Pred.Eq 64#u8 V.E V.Zero, IrOp.Guard V.F 0#u8,
+            IrOp.Label 0#u8, IrOp.Read V.Y (Arg.Reg s), io, IrOp.Read V.C
+            (Arg.Reg 0#u8), io1, rmw
+            ])
+          (Array.make 4#usize [
+            extract, io2, IrOp.Write r V.Z, IrOp.Next 1#u8
+            ]))
+    else
+      ok (IrPlan.Calc
+        (Array.make 4#usize [
+          IrOp.Read V.X (Arg.Reg d), IrOp.Offset k, IrOp.Pointer,
+          IrOp.AlignedMask w
+          ])
+        (Array.make 8#usize [
+          IrOp.Compare V.F Pred.Eq 64#u8 V.E V.Zero, IrOp.Guard V.F 0#u8,
+          IrOp.Label 0#u8, IrOp.Read V.Y (Arg.Reg s), io, IrOp.Read V.C
+          (Arg.Reg 0#u8), io1, rmw
+          ]) (Array.make 4#usize [ extract, io2, IrOp.Skip, IrOp.Next 1#u8 ]))
+  | Bpf.Immediate d x =>
+    ok (IrPlan.Short
+      (Array.make 3#usize [
+        IrOp.Constant x, IrOp.Write d V.A, IrOp.Next 2#u8
+        ]))
+  | Bpf.Slot d k =>
+    let a ← table false k
+    ok (IrPlan.Lookup a
+      (Array.make 12#usize [
+        IrOp.Lookup false, IrOp.Write d V.Q, IrOp.Next 2#u8, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip,
+        IrOp.Skip, IrOp.Skip
+        ]))
+  | Bpf.Helper k =>
+    let a ← table true k
+    ok (IrPlan.Lookup a
+      (Array.make 12#usize [
+        IrOp.Lookup true, IrOp.Present V.Y V.X, IrOp.Guard V.Y 2#u8, IrOp.Label
+        2#u8, IrOp.Argument 1#u8, IrOp.Argument 2#u8, IrOp.Argument 3#u8,
+        IrOp.Argument 4#u8, IrOp.Argument 5#u8, IrOp.Invoke, IrOp.Write 0#u8
+        V.Q, IrOp.Next 1#u8
+        ]))
+  | Bpf.Local t =>
+    ok (IrPlan.Block
+      (Array.make 12#usize [
+        IrOp.Argument 1#u8, IrOp.Argument 2#u8, IrOp.Argument 3#u8,
+        IrOp.Argument 4#u8, IrOp.Argument 5#u8, IrOp.Argument 6#u8,
+        IrOp.Argument 7#u8, IrOp.Argument 8#u8, IrOp.Argument 9#u8, IrOp.Call
+        t, IrOp.Write 0#u8 V.Q, IrOp.Next 1#u8
+        ]))
+  | Bpf.Exit =>
+    ok (IrPlan.Short
+      (Array.make 3#usize [
+        IrOp.Read V.A (Arg.Reg 0#u8), IrOp.Return V.A, IrOp.Skip
+        ]))
+
+/-- [llvmbpf_compiler_core::decode_program]: loop body 0:
+    Source: 'compiler/core/src/lib.rs', lines 624:4-642:5
     Visibility: public -/
 @[rust_loop_body]
-def emit_llvm_ir_loop.body
-  (b : Slice Std.U8) (out : alloc.vec.Vec Ir) (slots : alloc.vec.Vec Std.Usize)
-  (helpers : Std.U32) (pc : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Ir) × (alloc.vec.Vec Std.Usize) ×
-    Std.U32 × Std.Usize) ((alloc.vec.Vec Ir) × (alloc.vec.Vec Std.Usize) ×
-    Std.U32))
+def decode_program_loop.body
+  (b : Slice Std.U8) (ops : alloc.vec.Vec (Std.Usize × Bpf))
+  (slots : alloc.vec.Vec Std.Usize) (helpers : Std.U32) (pc : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec (Std.Usize × Bpf)) × (alloc.vec.Vec
+    Std.Usize) × Std.U32 × Std.Usize) ((alloc.vec.Vec (Std.Usize × Bpf)) ×
+    (alloc.vec.Vec Std.Usize) × Std.U32))
   := do
   let i ← core.slice.Slice.len b
   let i1 ← i / 8#usize
   if pc < i1
   then
-    let i2 ← decode b pc
-    let out1 ← alloc.vec.Vec.push out (Ir.Label pc)
-    let c ← lift (i2.op &&& 7#u8)
-    let w ←
-      if c = 4#u8
-      then ok 32#u8
-      else if c = 6#u8
-           then ok 32#u8
-           else ok 64#u8
-    let (out2, slots1, helpers1, pc1, next) ←
-      match i2.op with
-      | 24#uscalar =>
+    let i2 ← alloc.vec.Vec.len slots
+    let i3 ← lift (UScalar.cast .U32 i2)
+    let i4 ← instruction b pc i3
+    let (slots1, helpers1, step) ←
+      match i4 with
+      | Bpf.Arithmetic _ _ _ _ => ok (slots, helpers, 1#usize)
+      | Bpf.Endian _ _ _ => ok (slots, helpers, 1#usize)
+      | Bpf.Branch _ _ _ _ _ => ok (slots, helpers, 1#usize)
+      | Bpf.Jump _ => ok (slots, helpers, 1#usize)
+      | Bpf.Load _ _ _ _ _ => ok (slots, helpers, 1#usize)
+      | Bpf.Store _ _ _ _ => ok (slots, helpers, 1#usize)
+      | Bpf.Atomic _ _ _ _ _ _ => ok (slots, helpers, 1#usize)
+      | Bpf.Immediate _ _ => ok (slots, helpers, 2#usize)
+      | Bpf.Slot _ _ =>
         do
-        let (out3, slots2, v) ←
-          if i2.src = 0#u8
-          then
-            do
-            let i3 ← pc + 1#usize
-            let hi ← decode b i3
-            let i4 ← lift (IScalar.cast .I64 hi.imm)
-            let i5 ← i4 <<< 32#i32
-            let i6 ← lift (IScalar.hcast .U32 i2.imm)
-            let i7 ← lift (UScalar.hcast .I64 i6)
-            let i8 ← lift (i5 ||| i7)
-            let (v1, out4) ← put out1 (Ir.Const 64#u8 i8)
-            ok (out4, slots, v1)
-          else
-            do
-            let i3 ← alloc.vec.Vec.len slots
-            let slot ← lift (UScalar.cast .U32 i3)
-            let slots3 ← alloc.vec.Vec.push slots pc
-            let (v1, out4) ← put out1 (Ir.Slot slot)
-            ok (out4, slots3, v1)
-        let out4 ← alloc.vec.Vec.push out3 (Ir.Write i2.dst v)
-        let pc2 ← pc + 1#usize
-        ok (out4, slots2, helpers, pc2, true)
-      | 149#uscalar =>
+        let slots2 ← alloc.vec.Vec.push slots pc
+        ok (slots2, helpers, 2#usize)
+      | Bpf.Helper id =>
         do
-        let (r, out3) ← put out1 (Ir.Read 0#u8)
-        let out4 ← alloc.vec.Vec.push out3 (Ir.Exit r)
-        ok (out4, slots, helpers, pc, false)
-      | 5#uscalar =>
-        do
-        let i3 ← target i2 pc
-        let i4 ← lift (IScalar.hcast .Usize i3)
-        let out3 ← alloc.vec.Vec.push out1 (Ir.Jump i4)
-        ok (out3, slots, helpers, pc, false)
-      | 6#uscalar =>
-        do
-        let i3 ← target i2 pc
-        let i4 ← lift (IScalar.hcast .Usize i3)
-        let out3 ← alloc.vec.Vec.push out1 (Ir.Jump i4)
-        ok (out3, slots, helpers, pc, false)
-      | 133#uscalar =>
-        do
-        let (out3, helpers2, v) ←
-          if i2.src = 1#u8
-          then
-            do
-            let i3 ← target i2 pc
-            let i4 ← lift (IScalar.hcast .Usize i3)
-            let (v1, out4) ← put out1 (Ir.Local i4)
-            ok (out4, helpers, v1)
-          else
-            do
-            let id ← lift (IScalar.hcast .U32 i2.imm)
-            let helpers3 ← if helpers <= id
-                             then id + 1#u32
-                             else ok helpers
-            let (v1, out4) ← put out1 (Ir.Helper id)
-            ok (out4, helpers3, v1)
-        let out4 ← alloc.vec.Vec.push out3 (Ir.Write 0#u8 v)
-        ok (out4, slots, helpers2, pc, true)
-      | _ =>
-        do
-        let (l, out3) ← put out1 (Ir.Read i2.dst)
-        let (out4, r) ←
-          if c = 1#u8
-          then do
-               let (r1, out5) ← put out3 (Ir.Read i2.src)
-               ok (out5, r1)
-          else
-            if c = 3#u8
-            then do
-                 let (r1, out5) ← put out3 (Ir.Read i2.src)
-                 ok (out5, r1)
-            else
-              if c != 2#u8
-              then
-                do
-                let i3 ← lift (i2.op &&& 8#u8)
-                if i3 != 0#u8
-                then let (r1, out5) ← put out3 (Ir.Read i2.src)
-                     ok (out5, r1)
-                else
-                  let i4 ← lift (IScalar.cast .I64 i2.imm)
-                  let (r1, out5) ← put out3 (Ir.Const 64#u8 i4)
-                  ok (out5, r1)
-              else
-                do
-                let i3 ← lift (IScalar.cast .I64 i2.imm)
-                let (r1, out5) ← put out3 (Ir.Const 64#u8 i3)
-                ok (out5, r1)
-        let (v, b1) ←
-          match c with
-          | 4#uscalar => do
-                         let out5 ← alu out4 i2 l r w
-                         ok (out5, true)
-          | 7#uscalar => do
-                         let out5 ← alu out4 i2 l r w
-                         ok (out5, true)
-          | 5#uscalar =>
-            do
-            let out5 ← branch out4 i2 l r w pc
-            ok (out5, false)
-          | 6#uscalar =>
-            do
-            let out5 ← branch out4 i2 l r w pc
-            ok (out5, false)
-          | _ => do
-                 let out5 ← memory out4 i2 l r
-                 ok (out5, true)
-        ok (v, slots, helpers, pc, b1)
-    let pc2 ← pc1 + 1#usize
-    if next
-    then
-      let out3 ← alloc.vec.Vec.push out2 (Ir.Jump pc2)
-      ok (cont (out3, slots1, helpers1, pc2))
-    else ok (cont (out2, slots1, helpers1, pc2))
-  else ok (done (out, slots, helpers))
+        let i5 ← if helpers <= id
+                   then id + 1#u32
+                   else ok helpers
+        ok (slots, i5, 1#usize)
+      | Bpf.Local _ => ok (slots, helpers, 1#usize)
+      | Bpf.Exit => ok (slots, helpers, 1#usize)
+    let ops1 ← alloc.vec.Vec.push ops (pc, i4)
+    let pc1 ← pc + step
+    ok (cont (ops1, slots1, helpers1, pc1))
+  else ok (done (ops, slots, helpers))
 
-/-- [llvmbpf_compiler_core::emit_llvm_ir]: loop 0:
-    Source: 'compiler/core/src/lib.rs', lines 323:4-387:5
+/-- [llvmbpf_compiler_core::decode_program]: loop 0:
+    Source: 'compiler/core/src/lib.rs', lines 624:4-642:5
     Visibility: public -/
 @[rust_loop]
-def emit_llvm_ir_loop
-  (b : Slice Std.U8) (out : alloc.vec.Vec Ir) (slots : alloc.vec.Vec Std.Usize)
-  (helpers : Std.U32) (pc : Std.Usize) :
-  RustM ((alloc.vec.Vec Ir) × (alloc.vec.Vec Std.Usize) × Std.U32)
+def decode_program_loop
+  (b : Slice Std.U8) (ops : alloc.vec.Vec (Std.Usize × Bpf))
+  (slots : alloc.vec.Vec Std.Usize) (helpers : Std.U32) (pc : Std.Usize) :
+  RustM ((alloc.vec.Vec (Std.Usize × Bpf)) × (alloc.vec.Vec Std.Usize) ×
+    Std.U32)
   := do
   loop
-    (fun (out1, slots1, helpers1, pc1) => emit_llvm_ir_loop.body b out1 slots1
-      helpers1 pc1)
-    (out, slots, helpers, pc)
+    (fun (ops1, slots1, helpers1, pc1) => decode_program_loop.body b ops1
+      slots1 helpers1 pc1)
+    (ops, slots, helpers, pc)
 
-/-- [llvmbpf_compiler_core::emit_llvm_ir]:
-    Source: 'compiler/core/src/lib.rs', lines 315:0-393:1
+/-- [llvmbpf_compiler_core::decode_program]:
+    Source: 'compiler/core/src/lib.rs', lines 616:0-648:1
     Visibility: public -/
-def emit_llvm_ir (b : Slice Std.U8) : RustM (core.option.Option Module) := do
+def decode_program (b : Slice Std.U8) : RustM (core.option.Option Module) := do
   let b1 ← valid_prog b
   if b1
   then
-    let out ← alloc.vec.Vec.new Ir
+    let ops ← alloc.vec.Vec.new (Std.Usize × Bpf)
     let slots ← alloc.vec.Vec.new Std.Usize
-    let (out1, slots1, helpers) ← emit_llvm_ir_loop b out slots 0#u32 0#usize
-    ok (core.option.Option.Some { ops := out1, helpers, slots := slots1 })
+    let (ops1, slots1, helpers) ←
+      decode_program_loop b ops slots 0#u32 0#usize
+    ok (core.option.Option.Some { ops := ops1, helpers, slots := slots1 })
   else ok core.option.Option.None
 
 end llvmbpf_compiler_core

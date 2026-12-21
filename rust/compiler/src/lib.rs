@@ -1,8 +1,16 @@
-use llvmbpf_compiler_core::{emit_llvm_ir as lower, Ir::*, Module};
+use llvmbpf_compiler_core::{
+    decode_program, lower_insn, Arg, Bin, Bpf, IrOp, IrOp::*, IrPlan, Module, Pred, Rmw, V,
+};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::{fmt::Write, fs, io, process::Command, slice};
 
-fn render(m: &Module) -> String {
+macro_rules! name {
+    ($v:expr, $t:ident, $($x:ident),+) => {
+        match $v { $($t::$x => stringify!($x)),+ }.to_ascii_lowercase()
+    };
+}
+
+fn print_ir(m: Module) -> String {
     let mut s = String::from(
         r#"
 %env = type { ptr, i32, i32, ptr }
@@ -28,97 +36,134 @@ define internal i64 @run(ptr %e, i32 %pc, i64 %a1, i64 %a2, i64 %a3, i64 %a4, i6
     }
     s.push_str("switch i32 %pc, label %b0 [\n");
     let mut labels = std::collections::BTreeSet::new();
-    for op in &m.ops {
-        if let Local(p) = op {
+    for (_, plan) in &m.ops {
+        if let Bpf::Local(p) = plan {
             if labels.insert(p) {
                 writeln!(s, "i32 {p}, label %b{p}").unwrap();
             }
         }
     }
     s.push_str("]\nfail:\nret i64 0\n");
-    for (n, ir) in m.ops.iter().enumerate() {
-        let args = |s: &mut String, count: u8| {
-            let mut a = String::new();
-            for j in 1..=count {
-                writeln!(s, "%arg{n}_{j} = load i64, ptr %r{j}").unwrap();
-                write!(a, ", i64 %arg{n}_{j}").unwrap();
-            }
-            a
-        };
-        let line = match *ir {
-            Label(p) => format!("b{p}:"),
-            Jump(p) => format!("br label %b{p}"),
-            Branch(v, t, f) => format!("br i1 %v{v}, label %b{t}, label %b{f}"),
-            Exit(v) => format!("ret i64 %v{v}"),
-            Read(r) => format!("%v{n} = load i64, ptr %r{r}"),
-            Write(r, v) => format!("store i64 %v{v}, ptr %r{r}"),
-            Const(w, x) => format!("%v{n} = add i{w} 0, {x}"),
-            Bin(op, w, a, b) => format!("%v{n} = {op} i{w} %v{a}, %v{b}"),
-            Imm(op, w, a, b) => format!("%v{n} = {op} i{w} %v{a}, {b}"),
-            Select(w, c, a, b) => format!("%v{n} = select i1 %v{c}, i{w} %v{a}, i{w} %v{b}"),
-            Cast(op, w, a, t) => format!("%v{n} = {op} i{w} %v{a} to i{t}"),
-            Swap(w, a) => format!("%v{n} = call i{w} @llvm.bswap.i{w}(i{w} %v{a})"),
-            Address(a, k) => {
-                format!("%p{n} = add i64 %v{a}, {k}\n%v{n} = inttoptr i64 %p{n} to ptr")
-            }
-            Load(w, a) => format!("%v{n} = load i{w}, ptr %v{a}, align 1"),
-            Store(w, a, v) => format!("store i{w} %v{v}, ptr %v{a}, align 1"),
-            Atomic(op, w, a, v, cmp) => {
-                let mask = w / 8 - 1;
-                writeln!(s,"%low{n} = and i64 %p{a}, {mask}\n%ok{n} = icmp eq i64 %low{n}, 0\nbr i1 %ok{n}, label %atomic{n}, label %fail\natomic{n}:").unwrap();
-                if op == "cmpxchg" {
-                    format!("%pair{n} = cmpxchg ptr %v{a}, i{w} %v{cmp}, i{w} %v{v} seq_cst seq_cst\n%v{n} = extractvalue {{i{w}, i1}} %pair{n}, 0")
-                } else {
-                    format!("%v{n} = atomicrmw {op} ptr %v{a}, i{w} %v{v} seq_cst")
-                }
-            }
-            Local(p) => {
-                let a = args(&mut s, 9);
-                format!("%v{n} = call i64 @run(ptr %e, i32 {p}{a})")
-            }
-            Helper(k) | Slot(k) => {
-                let helper = matches!(ir, Helper(_));
-                let (field, count, ty) = if helper { (0, 1, "ptr") } else { (3, 2, "i64") };
-                writeln!(
-                    s,
-                    "%has{n} = icmp ne ptr %e, null
-br i1 %has{n}, label %env{n}, label %fail
-env{n}:
-%cp{n} = getelementptr %env, ptr %e, i32 0, i32 {count}
-%c{n} = load i32, ptr %cp{n}
-%tp{n} = getelementptr %env, ptr %e, i32 0, i32 {field}
-%t{n} = load ptr, ptr %tp{n}
-%bound{n} = icmp ugt i32 %c{n}, {k}
-%present{n} = icmp ne ptr %t{n}, null
-%ok{n} = and i1 %bound{n}, %present{n}
-br i1 %ok{n}, label %lookup{n}, label %fail
-lookup{n}:
-%slot{n} = getelementptr {ty}, ptr %t{n}, i64 {k}"
+    for (pc, i) in m.ops {
+        writeln!(s, "b{pc}:").unwrap();
+        let mut args = String::new();
+        let v = |x: &V| match x {
+            V::Zero => "0".into(),
+            V::One => "1".into(),
+            V::Minus => "-1".into(),
+            V::Min32 => i32::MIN.to_string(),
+            V::Min64 => i64::MIN.to_string(),
+            V::Mask32 => "31".into(),
+            V::Mask64 => "63".into(),
+            _ => format!(
+                "%v{pc}_{}",
+                name!(
+                    x, V, X, Y, R, A, B, C, D, E, F, G, H, Q, Z, Zero, One, Minus, Min32, Min64,
+                    Mask32, Mask64
                 )
-                .unwrap();
-                if helper {
-                    let a = args(&mut s, 5);
-                    format!(
-                        "%fn{n} = load ptr, ptr %slot{n}
-%valid{n} = icmp ne ptr %fn{n}, null
-br i1 %valid{n}, label %invoke{n}, label %fail
-invoke{n}:
-%v{n} = call i64 %fn{n}({})",
-                        &a[2..]
-                    )
-                } else {
-                    format!("%v{n} = load i64, ptr %slot{n}")
-                }
+            ),
+        };
+        let mut print = |ops: &[IrOp]| {
+            for ir in ops {
+                let line = match ir {
+                    Skip => continue,
+                    Constant(x) => format!("%v{pc}_a = add i64 0, {x}"),
+                    Read(t, Arg::Reg(r)) => format!("{} = load i64, ptr %r{r}", v(t)),
+                    Read(t, Arg::Imm(i)) => format!("{} = add i64 0, {i}", v(t)),
+                    Write(r, a) => format!("store i64 {}, ptr %r{r}", v(a)),
+                    Binary(t, op, w, a, b) => {
+                        let op = name!(
+                            op, Bin, Add, Sub, Mul, And, Or, Xor, Shl, Lshr, Ashr, Udiv, Urem,
+                            Sdiv, Srem
+                        );
+                        format!("{} = {op} i{w} {}, {}", v(t), v(a), v(b))
+                    }
+                    Compare(t, p, w, a, b) => {
+                        let op =
+                            name!(p, Pred, Eq, Ne, Ugt, Uge, Ult, Ule, Sgt, Sge, Slt, Sle, Set);
+                        format!("{} = icmp {op} i{w} {}, {}", v(t), v(a), v(b))
+                    }
+                    Select(t, w, c, a, b) => format!(
+                        "{} = select i1 {}, i{w} {}, i{w} {}",
+                        v(t),
+                        v(c),
+                        v(a),
+                        v(b)
+                    ),
+                    Trunc(t, w, a, n) => format!("{} = trunc i{w} {} to i{n}", v(t), v(a)),
+                    Extend(t, sign, w, a, n) => format!(
+                        "{} = {} i{w} {} to i{n}",
+                        v(t),
+                        if *sign { "sext" } else { "zext" },
+                        v(a)
+                    ),
+                    Swap(w, a) => format!("%v{pc}_q = call i{w} @llvm.bswap.i{w}(i{w} {})", v(a)),
+                    Offset(k) => format!("%addr{pc} = add i64 %v{pc}_x, {k}"),
+                    Pointer => format!("%p{pc} = inttoptr i64 %addr{pc} to ptr"),
+                    LoadMem(w) => format!("%v{pc}_q = load i{w}, ptr %p{pc}, align 1"),
+                    StoreMem(w, a) => format!("store i{w} {}, ptr %p{pc}, align 1", v(a)),
+                    AlignedMask(w) => format!("%v{pc}_e = and i64 %addr{pc}, {}", w / 8 - 1),
+                    Guard(a, i) => format!("br i1 {}, label %ok{pc}_{i}, label %fail", v(a)),
+                    Label(i) => format!("ok{pc}_{i}:"),
+                    AtomicRmw(op, w, a) => {
+                        let op = name!(op, Rmw, Add, Or, And, Xor, Xchg, Cmp);
+                        format!(
+                            "%v{pc}_q = atomicrmw {op} ptr %p{pc}, i{w} {} seq_cst",
+                            v(a)
+                        )
+                    }
+                    CmpXchg(w, a, c) => format!(
+                        "%pair{pc} = cmpxchg ptr %p{pc}, i{w} {}, i{w} {} seq_cst seq_cst",
+                        v(c),
+                        v(a)
+                    ),
+                    Extract(w) => format!("%v{pc}_q = extractvalue {{i{w}, i1}} %pair{pc}, 0"),
+                    EnvPresent => format!("%v{pc}_a = icmp ne ptr %e, null"),
+                    Field(t, i) => format!("{} = getelementptr %env, ptr %e, i32 0, i32 {i}", v(t)),
+                    Count => format!("%v{pc}_c = load i32, ptr %v{pc}_b"),
+                    Table => format!("%v{pc}_e = load ptr, ptr %v{pc}_d"),
+                    Bound(k) => format!("%v{pc}_f = icmp ugt i32 %v{pc}_c, {k}"),
+                    Present(t, a) => format!("{} = icmp ne ptr {}, null", v(t), v(a)),
+                    Element(k) => format!("%slot{pc} = getelementptr i64, ptr %v{pc}_e, i64 {k}"),
+                    Lookup(true) => format!("%v{pc}_x = load ptr, ptr %slot{pc}"),
+                    Lookup(false) => format!("%v{pc}_q = load i64, ptr %slot{pc}"),
+                    Argument(r) => {
+                        if !args.is_empty() {
+                            args.push_str(", ");
+                        }
+                        write!(args, "i64 %arg{pc}_{r}").unwrap();
+                        format!("%arg{pc}_{r} = load i64, ptr %r{r}")
+                    }
+                    Invoke => format!("%v{pc}_q = call i64 %v{pc}_x({args})"),
+                    Call(t) => format!("%v{pc}_q = call i64 @run(ptr %e, i32 {t}, {args})"),
+                    Return(a) => format!("ret i64 {}", v(a)),
+                    JumpTo(t) => format!("br label %b{t}"),
+                    Next(n) => format!("br label %b{}", pc + *n as usize),
+                    BranchIf(a, t) => format!("br i1 {}, label %b{t}, label %b{}", v(a), pc + 1),
+                };
+                writeln!(s, "{line}").unwrap();
             }
         };
-        writeln!(s, "{line}").unwrap();
+        match &lower_insn(i) {
+            IrPlan::Short(a) => print(a),
+            IrPlan::Block(a) => print(a),
+            IrPlan::Calc(a, b, c) => {
+                print(a);
+                print(b);
+                print(c);
+            }
+            IrPlan::Lookup(a, b) => {
+                print(a);
+                print(b);
+            }
+        }
     }
     s.push_str("}\n");
     s
 }
 
 pub fn emit_llvm_ir(bytes: &[u8]) -> Option<String> {
-    lower(bytes).as_ref().map(render)
+    decode_program(bytes).map(print_ir)
 }
 
 pub fn compile_aot(bytes: &[u8], arch: u16) -> io::Result<Vec<u8>> {
@@ -127,7 +172,7 @@ pub fn compile_aot(bytes: &[u8], arch: u16) -> io::Result<Vec<u8>> {
         2 => "-mtriple=aarch64-linux-gnu",
         _ => return Err(io::Error::other("bad arch")),
     };
-    let m = lower(bytes).ok_or_else(|| io::Error::other("invalid bytecode"))?;
+    let m = decode_program(bytes).ok_or_else(|| io::Error::other("invalid bytecode"))?;
     static ID: AtomicU64 = AtomicU64::new(0);
     let dir = std::env::temp_dir().join(format!(
         "vbpf-{}-{}",
@@ -150,7 +195,8 @@ pub fn compile_aot(bytes: &[u8], arch: u16) -> io::Result<Vec<u8>> {
         Ok(o.stdout)
     };
     let result = (|| {
-        fs::write(dir.join("in.ll"), render(&m))?;
+        let (helpers, slots) = (m.helpers, m.slots.len() as u32);
+        fs::write(dir.join("in.ll"), print_ir(m))?;
         fs::write(dir.join("link.ld"),"SECTIONS { . = 0; .text : { *(.text.bpf_main) *(.text*) *(.rodata*) } /DISCARD/ : { *(.eh_frame*) *(.note*) *(.comment*) } } ASSERT(bpf_main == 0, \"entry offset\")")?;
         run(
             "llc",
@@ -190,7 +236,7 @@ pub fn compile_aot(bytes: &[u8], arch: u16) -> io::Result<Vec<u8>> {
         let mut image = b"VBPF\x01\0".to_vec();
         image.extend(arch.to_le_bytes());
         let size = u32::try_from(code.len()).map_err(io::Error::other)?;
-        for x in [0, size, m.helpers, m.slots.len() as u32, 0, 0] {
+        for x in [0, size, helpers, slots, 0, 0] {
             image.extend(x.to_le_bytes());
         }
         image.extend(code);

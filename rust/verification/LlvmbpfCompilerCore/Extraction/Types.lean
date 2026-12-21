@@ -35,36 +35,185 @@ structure Insn where
   off : Std.I16
   imm : Std.I32
 
-/-- [llvmbpf_compiler_core::Ir]
-    Source: 'compiler/core/src/lib.rs', lines 124:0-144:1
+/-- [llvmbpf_compiler_core::Arg]
+    Source: 'compiler/core/src/lib.rs', lines 122:0-125:1
     Visibility: public -/
 @[discriminant isize]
-inductive Ir where
-| Label : Std.Usize → Ir
-| Jump : Std.Usize → Ir
-| Branch : Std.Usize → Std.Usize → Std.Usize → Ir
-| Exit : Std.Usize → Ir
-| Read : Std.U8 → Ir
-| Write : Std.U8 → Std.Usize → Ir
-| Const : Std.U8 → Std.I64 → Ir
-| Bin : Str → Std.U8 → Std.Usize → Std.Usize → Ir
-| Imm : Str → Std.U8 → Std.Usize → Std.I64 → Ir
-| Select : Std.U8 → Std.Usize → Std.Usize → Std.Usize → Ir
-| Cast : Str → Std.U8 → Std.Usize → Std.U8 → Ir
-| Swap : Std.U8 → Std.Usize → Ir
-| Address : Std.Usize → Std.I16 → Ir
-| Load : Std.U8 → Std.Usize → Ir
-| Store : Std.U8 → Std.Usize → Std.Usize → Ir
-| Atomic : Str → Std.U8 → Std.Usize → Std.Usize → Std.Usize → Ir
-| Local : Std.Usize → Ir
-| Helper : Std.U32 → Ir
-| Slot : Std.U32 → Ir
+inductive Arg where
+| Reg : Std.U8 → Arg
+| Imm : Std.I32 → Arg
+
+/-- [llvmbpf_compiler_core::Alu]
+    Source: 'compiler/core/src/lib.rs', lines 126:0-140:1
+    Visibility: public -/
+@[discriminant isize]
+inductive Alu where
+| Add : Alu
+| Sub : Alu
+| Mul : Alu
+| Div : Bool → Bool → Alu
+| Or : Alu
+| And : Alu
+| Lsh : Alu
+| Rsh : Alu
+| Neg : Alu
+| Xor : Alu
+| Mov : Alu
+| Sx : Std.U8 → Alu
+| Arsh : Alu
+
+/-- [llvmbpf_compiler_core::Pred]
+    Source: 'compiler/core/src/lib.rs', lines 141:0-153:1
+    Visibility: public -/
+@[discriminant isize]
+inductive Pred where
+| Eq : Pred
+| Ne : Pred
+| Ugt : Pred
+| Uge : Pred
+| Ult : Pred
+| Ule : Pred
+| Sgt : Pred
+| Sge : Pred
+| Slt : Pred
+| Sle : Pred
+| Set : Pred
+
+/-- [llvmbpf_compiler_core::Rmw]
+    Source: 'compiler/core/src/lib.rs', lines 154:0-161:1
+    Visibility: public -/
+@[discriminant isize]
+inductive Rmw where
+| Add : Rmw
+| Or : Rmw
+| And : Rmw
+| Xor : Rmw
+| Xchg : Rmw
+| Cmp : Rmw
+
+/-- [llvmbpf_compiler_core::Bpf]
+    Source: 'compiler/core/src/lib.rs', lines 162:0-175:1
+    Visibility: public -/
+@[discriminant isize]
+inductive Bpf where
+| Arithmetic : Bool → Alu → Std.U8 → Arg → Bpf
+| Endian : Std.U8 → Std.U8 → Bool → Bpf
+| Branch : Bool → Pred → Std.U8 → Arg → Std.Usize → Bpf
+| Jump : Std.Usize → Bpf
+| Load : Std.U8 → Std.U8 → Std.I16 → Std.U8 → Bool → Bpf
+| Store : Std.U8 → Std.I16 → Std.U8 → Arg → Bpf
+| Atomic : Std.U8 → Std.I16 → Bool → Std.U8 → Rmw → Bool → Bpf
+| Immediate : Std.U8 → Std.I64 → Bpf
+| Slot : Std.U8 → Std.U32 → Bpf
+| Helper : Std.U32 → Bpf
+| Local : Std.Usize → Bpf
+| Exit : Bpf
+
+/-- [llvmbpf_compiler_core::V]
+    Source: 'compiler/core/src/lib.rs', lines 271:0-292:1
+    Visibility: public -/
+@[discriminant isize]
+inductive V where
+| X : V
+| Y : V
+| R : V
+| A : V
+| B : V
+| C : V
+| D : V
+| E : V
+| F : V
+| G : V
+| H : V
+| Q : V
+| Z : V
+| Zero : V
+| One : V
+| Minus : V
+| Min32 : V
+| Min64 : V
+| Mask32 : V
+| Mask64 : V
+
+/-- [llvmbpf_compiler_core::Bin]
+    Source: 'compiler/core/src/lib.rs', lines 293:0-307:1
+    Visibility: public -/
+@[discriminant isize]
+inductive Bin where
+| Add : Bin
+| Sub : Bin
+| Mul : Bin
+| And : Bin
+| Or : Bin
+| Xor : Bin
+| Shl : Bin
+| Lshr : Bin
+| Ashr : Bin
+| Udiv : Bin
+| Urem : Bin
+| Sdiv : Bin
+| Srem : Bin
+
+/-- [llvmbpf_compiler_core::IrOp]
+    Source: 'compiler/core/src/lib.rs', lines 308:0-344:1
+    Visibility: public -/
+@[discriminant isize]
+inductive IrOp where
+| Skip : IrOp
+| Read : V → Arg → IrOp
+| Constant : Std.I64 → IrOp
+| Write : Std.U8 → V → IrOp
+| Binary : V → Bin → Std.U8 → V → V → IrOp
+| Compare : V → Pred → Std.U8 → V → V → IrOp
+| Select : V → Std.U8 → V → V → V → IrOp
+| Trunc : V → Std.U8 → V → Std.U8 → IrOp
+| Extend : V → Bool → Std.U8 → V → Std.U8 → IrOp
+| Swap : Std.U8 → V → IrOp
+| Offset : Std.I16 → IrOp
+| Pointer : IrOp
+| LoadMem : Std.U8 → IrOp
+| StoreMem : Std.U8 → V → IrOp
+| AlignedMask : Std.U8 → IrOp
+| Guard : V → Std.U8 → IrOp
+| Label : Std.U8 → IrOp
+| AtomicRmw : Rmw → Std.U8 → V → IrOp
+| CmpXchg : Std.U8 → V → V → IrOp
+| Extract : Std.U8 → IrOp
+| EnvPresent : IrOp
+| Field : V → Std.U8 → IrOp
+| Count : IrOp
+| Table : IrOp
+| Bound : Std.U32 → IrOp
+| Present : V → V → IrOp
+| Element : Std.U32 → IrOp
+| Lookup : Bool → IrOp
+| Argument : Std.U8 → IrOp
+| Invoke : IrOp
+| Call : Std.Usize → IrOp
+| Return : V → IrOp
+| JumpTo : Std.Usize → IrOp
+| Next : Std.U8 → IrOp
+| BranchIf : V → Std.Usize → IrOp
+
+/-- [llvmbpf_compiler_core::IrPlan]
+    Source: 'compiler/core/src/lib.rs', lines 345:0-350:1
+    Visibility: public -/
+@[discriminant isize]
+inductive IrPlan where
+| Short : Array IrOp 3#usize → IrPlan
+| Calc :
+  Array IrOp 4#usize →
+  Array IrOp 8#usize →
+  Array IrOp 4#usize →
+  IrPlan
+| Block : Array IrOp 12#usize → IrPlan
+| Lookup : Array IrOp 13#usize → Array IrOp 12#usize → IrPlan
 
 /-- [llvmbpf_compiler_core::Module]
-    Source: 'compiler/core/src/lib.rs', lines 309:0-313:1
+    Source: 'compiler/core/src/lib.rs', lines 611:0-615:1
     Visibility: public -/
 structure Module where
-  ops : alloc.vec.Vec Ir
+  ops : alloc.vec.Vec (Std.Usize × Bpf)
   helpers : Std.U32
   slots : alloc.vec.Vec Std.Usize
 

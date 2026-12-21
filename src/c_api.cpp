@@ -10,7 +10,7 @@
 struct llvmbpf_handle {
 	bpftime::llvmbpf_vm vm;
 	std::vector<uint8_t> object;
-	bool linked = false;
+	bpftime::precompiled_ebpf_function entry = nullptr;
 };
 
 namespace
@@ -188,7 +188,7 @@ int llvmbpf_register_helper(llvmbpf_handle *h, uint32_t index, const char *name,
 	return boundary(error, [&] {
 		if (!h || !name || !helper)
 			return fail(error, -EINVAL, "Missing VM or helper");
-		if (h->linked)
+		if (h->entry)
 			return fail(error, -EBUSY, "Already linked");
 		int rc = h->vm.register_external_function(
 			index, name, reinterpret_cast<void *>(helper));
@@ -202,7 +202,7 @@ int llvmbpf_set_lddw_handlers(llvmbpf_handle *h, llvmbpf_lddw_handlers handlers,
 	return boundary(error, [&] {
 		if (!h)
 			return fail(error, -EINVAL, "Missing VM");
-		if (h->linked)
+		if (h->entry)
 			return fail(error, -EBUSY, "Already linked");
 		h->vm.set_lddw_helpers(handlers.map_by_fd, handlers.map_by_idx,
 				       handlers.map_val, handlers.var_addr,
@@ -217,7 +217,7 @@ int llvmbpf_load_code(llvmbpf_handle *h, const uint8_t *code, size_t len,
 	return boundary(error, [&] {
 		if (!h)
 			return fail(error, -EINVAL, "Missing VM");
-		if (h->linked)
+		if (h->entry)
 			return fail(error, -EBUSY, "Already linked");
 		if (int rc = validate(code, len, error))
 			return rc;
@@ -250,10 +250,9 @@ int llvmbpf_compile(llvmbpf_handle *h, llvmbpf_error *error)
 	return boundary(error, [&] {
 		if (!h)
 			return fail(error, -EINVAL, "Missing VM");
-		if (!h->linked && !h->vm.compile())
-			return vm_error(h, error);
-		h->linked = true;
-		return 0;
+		if (!h->entry)
+			h->entry = h->vm.compile().value_or(nullptr);
+		return h->entry ? 0 : vm_error(h, error);
 	});
 }
 
@@ -264,26 +263,32 @@ int llvmbpf_load_aot_object(llvmbpf_handle *h, const uint8_t *data, size_t len,
 		if (!h || !data || !len || len > PTRDIFF_MAX)
 			return fail(error, -EINVAL,
 				    "Missing VM or invalid object");
-		if (h->linked)
+		if (h->entry)
 			return fail(error, -EBUSY, "Already linked");
-		if (!h->vm.load_aot_object(
-			    std::vector<uint8_t>(data, data + len)))
-			return vm_error(h, error);
-		h->linked = true;
-		return 0;
+		auto fn = h->vm.load_aot_object(
+			std::vector<uint8_t>(data, data + len));
+		h->entry = fn.value_or(nullptr);
+		return h->entry ? 0 : vm_error(h, error);
 	});
 }
 
 int llvmbpf_exec(llvmbpf_handle *h, void *mem, size_t len, uint64_t *result,
-		 llvmbpf_error *error)
+		 llvmbpf_error *error) noexcept
 {
-	return boundary(error, [&] {
-		if (!result || (!mem && len))
-			return fail(error, -EINVAL, "Invalid execution buffer");
-		if (int rc = llvmbpf_compile(h, error))
-			return rc;
-		int rc = h->vm.exec(mem, len, *result);
-		return rc ? vm_error(h, error, rc) : 0;
-	});
+	if (!h || !result || (!mem && len)) {
+		if (error)
+			*error = { "Invalid execution argument" };
+		return -EINVAL;
+	}
+	const auto entry = h->entry;
+	if (!entry) {
+		if (error)
+			*error = { "VM is not linked" };
+		return -EINVAL;
+	}
+	if (error)
+		error->message[0] = '\0';
+	*result = entry(mem, len);
+	return 0;
 }
 }

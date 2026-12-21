@@ -46,6 +46,7 @@ fn local_call_at_pc_zero() -> Result<(), Error> {
     let mut vm = LlvmBpfVm::new()?;
     let call = [0x85, 0x10, 0, 0, 1, 0, 0, 0];
     vm.load_code(&[call, EXIT, RETURN_42, EXIT].concat())?;
+    vm.compile()?;
     // SAFETY: one local call, no memory access, returns a constant.
     assert_eq!(unsafe { vm.exec(&mut [])? }, 42);
     Ok(())
@@ -82,7 +83,62 @@ fn helper_symbol_is_resolved_by_the_loading_vm() -> Result<(), Error> {
     unsafe {
         runtime.load_aot_object(&object)?;
         assert_eq!(runtime.exec(&mut [])?, 43);
+        assert!(vm.exec(&mut []).is_err()); // Emitting an object does not link it.
+        vm.compile()?;
         assert_eq!(vm.exec(&mut [])?, 43);
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn exec_leaves_errno_to_helpers() -> Result<(), Error> {
+    unsafe extern "C" {
+        fn __errno_location() -> *mut i32;
+    }
+    const EAGAIN: i32 = 11;
+
+    extern "C" fn set_errno(_: u64, len: u64, _: u64, _: u64, _: u64) -> u64 {
+        if len != 0 {
+            // SAFETY: errno belongs to the calling thread.
+            unsafe { *__errno_location() = EAGAIN };
+        }
+        len
+    }
+
+    let mut code: Vec<_> = (3..=5).map(|reg| [0xb7, reg, 0, 0, 0, 0, 0, 0]).collect();
+    code.extend([[0x85, 0, 0, 0, 7, 0, 0, 0], EXIT]);
+    for aot in [false, true] {
+        let mut vm = LlvmBpfVm::new()?;
+        vm.register_external_function(HelperEntry {
+            index: 7,
+            name: c"set_errno",
+            function: set_errno,
+        })?;
+        vm.load_code(&code.concat())?;
+        // SAFETY: the program calls only set_errno, which reads the length
+        // without accessing memory. The errno pointer stays on this thread.
+        unsafe {
+            let errno = __errno_location();
+            *errno = 123;
+            let err = vm.exec(&mut []).unwrap_err();
+            assert_eq!(*errno, 123);
+            assert_eq!(err.code, -22); // -EINVAL
+            if aot {
+                let object = vm.compile_aot()?;
+                vm.load_aot_object(&object)?;
+            } else {
+                vm.compile()?;
+            }
+            *errno = 123;
+            let result = vm.exec(&mut [])?;
+            assert_eq!(*errno, 123);
+            assert_eq!(result, 0);
+            *errno = 123;
+            let result = vm.exec(&mut [0])?;
+            assert_eq!(*errno, EAGAIN);
+            assert_eq!(result, 1);
+        }
     }
     Ok(())
 }

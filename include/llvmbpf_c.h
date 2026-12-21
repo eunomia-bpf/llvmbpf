@@ -6,9 +6,13 @@
 
 #ifdef __cplusplus
 extern "C" {
+#define LLVMBPF_NOEXCEPT noexcept
+#else
+#define LLVMBPF_NOEXCEPT
 #endif
 
-/* Each call returns zero or a negative error code and preserves errno.
+/* Each call returns zero or a negative error code. Calls other than
+ * llvmbpf_exec preserve errno.
  * error is optional. Other pointers must refer to live, appropriately sized
  * storage. Use a VM exclusively and never reenter it from a callback. */
 typedef struct llvmbpf_handle llvmbpf_handle;
@@ -51,9 +55,15 @@ int llvmbpf_compile(llvmbpf_handle *vm, llvmbpf_error *error);
  * Execute only verified programs with valid memory and helper arguments. */
 int llvmbpf_load_aot_object(llvmbpf_handle *vm, const uint8_t *data, size_t len,
 			    llvmbpf_error *error);
-int llvmbpf_exec(llvmbpf_handle *vm, void *mem, size_t len, uint64_t *result,
-		 llvmbpf_error *error);
 
+/* Requires a successful llvmbpf_compile or llvmbpf_load_aot_object.
+ * Returns -EINVAL for an unlinked VM or invalid arguments. Execution never
+ * compiles or touches errno. Changes made by the program or helpers remain
+ * visible to the caller. */
+int llvmbpf_exec(llvmbpf_handle *vm, void *mem, size_t len, uint64_t *result,
+		 llvmbpf_error *error) LLVMBPF_NOEXCEPT;
+
+#undef LLVMBPF_NOEXCEPT
 #ifdef __cplusplus
 }
 #endif

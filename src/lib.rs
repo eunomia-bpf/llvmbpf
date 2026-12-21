@@ -151,7 +151,10 @@ impl LlvmBpfVm {
         })
     }
 
-    /// Execute the linked program, compiling first if needed.
+    /// Execute after a successful [`compile`](Self::compile) or
+    /// [`load_aot_object`](Self::load_aot_object). Otherwise returns `-EINVAL`.
+    /// This call never compiles or touches `errno`. Changes made by the
+    /// program or its helpers remain visible to the caller.
     ///
     /// # Safety
     /// Verify the program and callbacks for this exact memory region, including

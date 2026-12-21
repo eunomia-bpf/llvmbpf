@@ -12,6 +12,7 @@ endif()
 
 set(TEST_SOURCES
     bpf_prog_test.cpp
+    c_api_test.cpp
     vm_test.cpp
     ir_test.cpp
 )

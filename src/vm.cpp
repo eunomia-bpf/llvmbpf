@@ -1,5 +1,6 @@
 #include "spdlog/spdlog.h"
 #include <cerrno>
+#include <cstring>
 #include <cstdint>
 #include <memory>
 #include <ebpf_inst.h>
@@ -12,6 +13,16 @@
 using namespace bpftime;
 
 namespace {
+
+// Keep the public noexcept contract even if recording a diagnostic fails.
+void record_error(std::string &error, const char *message) noexcept
+{
+	try {
+		error = message;
+	} catch (...) {
+		error.clear();
+	}
+}
 
 std::optional<size_t>
 resolve_compiled_symbol_size(const std::vector<uint8_t> &object_code,
@@ -79,13 +90,17 @@ llvmbpf_vm::~llvmbpf_vm()
 
 std::string llvmbpf_vm::get_error_message() noexcept
 {
-	return error_msg;
+	try {
+		return error_msg;
+	} catch (...) {
+		return {};
+	}
 }
 
 int llvmbpf_vm::register_external_function(size_t index,
 					   const std::string &name,
 					   void *fn) noexcept
-{
+try {
 	if (index >= ext_funcs.size()) {
 		error_msg = "Index too large";
 		return -E2BIG;
@@ -96,6 +111,9 @@ int llvmbpf_vm::register_external_function(size_t index,
 	}
 	ext_funcs[index] = external_function{ .name = name, .fn = fn };
 	return 0;
+} catch (...) {
+	record_error(error_msg, "Unable to register helper");
+	return -ENOMEM;
 }
 
 int llvmbpf_vm::register_array_map(const array_map_descriptor &map) noexcept
@@ -127,14 +145,28 @@ int llvmbpf_vm::register_array_map(const array_map_descriptor &map) noexcept
 }
 
 int llvmbpf_vm::load_code(const void *code, size_t code_len) noexcept
-{
-	if (code_len % 8 != 0) {
+try {
+	static_assert(sizeof(ebpf_inst) == 8);
+	if (!code || !code_len) {
+		error_msg = "No instructions provided";
+		return -EINVAL;
+	}
+	if (code_len % sizeof(ebpf_inst)) {
 		error_msg = "Code len must be a multiple of 8";
 		return -EINVAL;
 	}
-	instructions.assign((ebpf_inst *)code,
-			    (ebpf_inst *)code + code_len / 8);
+	const size_t count = code_len / sizeof(ebpf_inst);
+	if (count >= UINT32_MAX) {
+		error_msg = "Too many instructions";
+		return -E2BIG;
+	}
+	// The source may be a byte buffer, with no ebpf_inst objects in it.
+	instructions.resize(count);
+	std::memcpy(instructions.data(), code, code_len);
 	return 0;
+} catch (...) {
+	record_error(error_msg, "Unable to allocate instructions");
+	return -ENOMEM;
 }
 
 void llvmbpf_vm::unload_code() noexcept
@@ -144,44 +176,29 @@ void llvmbpf_vm::unload_code() noexcept
 
 int llvmbpf_vm::exec(void *mem, size_t mem_len,
 		     uint64_t &bpf_return_value) noexcept
-{
-	if (jitted_function) {
-		SPDLOG_TRACE("llvm-jit: Called jitted function {:x}",
-			     (uintptr_t)jitted_function.value());
-		auto ret =
-			(*jitted_function)(mem, static_cast<uint64_t>(mem_len));
-		SPDLOG_TRACE(
-			"LLJIT: called from jitted function {:x} returned {}",
-			(uintptr_t)jitted_function.value(), ret);
-		bpf_return_value = ret;
-		return 0;
-	}
-	try {
-		auto func = compile();
-		if (!func) {
-			SPDLOG_ERROR("Unable to compile eBPF program");
-			return -1;
-		}
-		jitted_function = func;
-		// after compile, run
-		return exec(mem, mem_len, bpf_return_value);
-	} catch (const std::exception &e) {
-		error_msg = e.what();
+try {
+	if (!jitted_function && !compile())
 		return -1;
-	}
+	bpf_return_value = (*jitted_function)(mem, mem_len);
+	return 0;
+} catch (const std::exception &e) {
+	record_error(error_msg, e.what());
+	return -1;
+} catch (...) {
+	record_error(error_msg, "Execution failed");
+	return -1;
 }
 
 std::optional<bpftime::precompiled_ebpf_function> llvmbpf_vm::compile() noexcept
 {
 	if (jitted_function) {
-		error_msg = "Already compiled";
+		record_error(error_msg, "Already compiled");
 		return jitted_function;
 	}
 	try {
 		auto res = jit_ctx->do_jit_compile();
 		if (res) {
-			LLVMErrorRef llvmError = llvm::wrap(std::move(res));
-			error_msg = LLVMGetErrorMessage(llvmError);
+			error_msg = llvm::toString(std::move(res));
 			SPDLOG_ERROR("LLVM-JIT: failed to compile: {}",
 				     error_msg);
 			return {};
@@ -190,8 +207,10 @@ std::optional<bpftime::precompiled_ebpf_function> llvmbpf_vm::compile() noexcept
 		jitted_function = func;
 		return func;
 	} catch (const std::exception &e) {
-		error_msg = e.what();
-		jitted_function = std::nullopt;
+		record_error(error_msg, e.what());
+		return {};
+	} catch (...) {
+		record_error(error_msg, "Unknown compilation or linking error");
 		return {};
 	}
 }
@@ -321,7 +340,10 @@ llvmbpf_vm::do_aot_compile(bool print_ir) noexcept
 	try {
 		return jit_ctx->do_aot_compile(print_ir);
 	} catch (const std::exception &e) {
-		error_msg = e.what();
+		record_error(error_msg, e.what());
+		return {};
+	} catch (...) {
+		record_error(error_msg, "Unknown compilation or linking error");
 		return {};
 	}
 }
@@ -347,18 +369,20 @@ std::optional<bpftime::precompiled_ebpf_function>
 llvmbpf_vm::load_aot_object(const std::vector<uint8_t> &object) noexcept
 {
 	if (jitted_function) {
-		error_msg = "Already compiled";
+		record_error(error_msg, "Already compiled");
 		return {};
 	}
 	try {
 		if (auto res = this->jit_ctx->load_aot_object(object); res) {
-			LLVMErrorRef llvmError = llvm::wrap(std::move(res));
-			error_msg = LLVMGetErrorMessage(llvmError);
+			error_msg = llvm::toString(std::move(res));
 			return {};
 		}
 		jitted_function = this->jit_ctx->get_entry_address();
 	} catch (const std::exception &e) {
-		error_msg = e.what();
+		record_error(error_msg, e.what());
+		return {};
+	} catch (...) {
+		record_error(error_msg, "Unknown compilation or linking error");
 		return {};
 	}
 	return jitted_function;

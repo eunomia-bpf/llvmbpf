@@ -167,6 +167,7 @@
 #include <llvm/Transforms/IPO.h>
 #include <llvm/MC/TargetRegistry.h>
 #include <memory>
+#include <mutex>
 #include <pthread.h>
 #include <stdexcept>
 #include <sys/stat.h>
@@ -496,14 +497,11 @@ bool llvm_bpf_jit_context::inline_array_map_lookup_helpers(llvm::Module &module)
 extern "C" void __aeabi_unwind_cpp_pr1();
 #endif
 
-static int llvm_initialized = 0;
-
 llvm_bpf_jit_context::llvm_bpf_jit_context(llvmbpf_vm &vm) : vm(vm)
 {
 	using namespace llvm;
-	int zero = 0;
-	if (__atomic_compare_exchange_n(&llvm_initialized, &zero, 1, false,
-					__ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) {
+	static std::once_flag initialized;
+	std::call_once(initialized, [] {
 		SPDLOG_DEBUG("Initializing llvm");
 		// Only register the host backend (X86 / AArch64 / ... picked by
 		// LLVM_NATIVE_ARCH at LLVM build time) plus available NVPTX for
@@ -525,7 +523,7 @@ llvm_bpf_jit_context::llvm_bpf_jit_context(llvmbpf_vm &vm) : vm(vm)
 		LLVMInitializeSPIRVTargetMC();
 		LLVMInitializeSPIRVAsmPrinter();
 #endif
-	}
+	});
 	compiling = std::make_unique<pthread_spinlock_t>();
 	pthread_spin_init(compiling.get(), PTHREAD_PROCESS_PRIVATE);
 }
@@ -630,11 +628,7 @@ std::vector<uint8_t> llvm_bpf_jit_context::do_aot_compile(
 			return result;
 		});
 	} else {
-		std::string buf;
-		raw_string_ostream os(buf);
-		os << module.takeError();
-		SPDLOG_ERROR("Unable to generate module: {}", buf);
-		throw std::runtime_error("Unable to generate llvm module");
+		throw std::runtime_error(llvm::toString(module.takeError()));
 	}
 }
 
@@ -716,7 +710,7 @@ llvm_bpf_jit_context::load_aot_object(const std::vector<uint8_t> &buf)
 		throw std::runtime_error(
 			"Unable to load aot object: already compiled");
 	}
-	auto buffer = MemoryBuffer::getMemBuffer(
+	auto buffer = MemoryBuffer::getMemBufferCopy(
 		StringRef((const char *)buf.data(), buf.size()));
 	auto [jit, extFuncNames, definedLddwHelpers] =
 		create_and_initialize_lljit_instance();
@@ -730,15 +724,12 @@ llvm_bpf_jit_context::load_aot_object(const std::vector<uint8_t> &buf)
 		return err;
 	}
 	this->jit = std::move(jit);
-	// Test getting entry function
-	this->get_entry_address();
 	return llvm::Error::success();
 }
 std::tuple<std::unique_ptr<llvm::orc::LLJIT>, std::vector<std::string>,
 	   std::vector<std::string>>
 llvm_bpf_jit_context::create_and_initialize_lljit_instance()
 {
-	static ExitOnError exitOnErr;
 	// Create a JIT builder
 	SPDLOG_DEBUG("LLVM-JIT: Creating LLJIT instance");
 	// Register ORC runtime wrapper symbols so LLJIT can resolve them.
@@ -803,17 +794,13 @@ llvm_bpf_jit_context::create_and_initialize_lljit_instance()
 #endif
 	auto jtmb = create_host_jit_target_machine_builder(vm);
 	if (!jtmb) {
-		exitOnErr(jtmb.takeError());
-		return std::make_tuple(nullptr, std::vector<std::string>{},
-				       std::vector<std::string>{});
+		throw std::runtime_error(llvm::toString(jtmb.takeError()));
 	}
 	LLJITBuilder jit_builder;
 	jit_builder.setJITTargetMachineBuilder(std::move(*jtmb));
 	auto jit_err = jit_builder.create();
 	if (!jit_err) {
-		exitOnErr(jit_err.takeError());
-		return std::make_tuple(nullptr, std::vector<std::string>{},
-				       std::vector<std::string>{});
+		throw std::runtime_error(llvm::toString(jit_err.takeError()));
 	}
 	auto jit = std::move(*jit_err);
 
@@ -823,10 +810,11 @@ llvm_bpf_jit_context::create_and_initialize_lljit_instance()
 #if BPFTIME_HAVE_ORC_DYNLIB_SEARCH_GEN || BPFTIME_HAVE_ORC_EXECUTIONUTILS
 	{
 		auto &jd = jit->getMainJITDylib();
-		auto gen = llvm::cantFail(
-			llvm::orc::DynamicLibrarySearchGenerator::GetForCurrentProcess(
-				jit->getDataLayout().getGlobalPrefix()));
-		jd.addGenerator(std::move(gen));
+		auto gen = DynamicLibrarySearchGenerator::GetForCurrentProcess(
+			jit->getDataLayout().getGlobalPrefix());
+		if (!gen)
+			throw std::runtime_error(llvm::toString(gen.takeError()));
+		jd.addGenerator(std::move(*gen));
 	}
 #endif
 	auto &mainDylib = jit->getMainJITDylib();
@@ -860,15 +848,8 @@ llvm_bpf_jit_context::create_and_initialize_lljit_instance()
 		jit->getExecutionSession().intern("__aeabi_unwind_cpp_pr1"),
 		JITEvaluatedSymbol::fromPointer(__aeabi_unwind_cpp_pr1));
 #endif
-#ifdef BPFTIME_ENABLE_LLVM_PRELOAD
-	if (auto err = mainDylib.define(absoluteSymbols(extSymbols)); err) {
-		SPDLOG_DEBUG("LLVM-JIT: failed to define external symbols");
-	}
-#else
-	if (auto err = mainDylib.define(absoluteSymbols(extSymbols)); !err) {
-		SPDLOG_DEBUG("LLVM-JIT: failed to define external symbols");
-	}
-#endif
+	if (auto err = mainDylib.define(absoluteSymbols(extSymbols)))
+		throw std::runtime_error(llvm::toString(std::move(err)));
 	// Define lddw helpers
 	SymbolMap lddwSyms;
 	std::vector<std::string> definedLddwHelpers;
@@ -905,21 +886,8 @@ llvm_bpf_jit_context::create_and_initialize_lljit_instance()
 	// tryDefineLddwHelper(LDDW_HELPER_MAP_BY_IDX, (void *)vm.map_by_idx);
 	// tryDefineLddwHelper(LDDW_HELPER_CODE_ADDR, (void *)vm.code_addr);
 	// tryDefineLddwHelper(LDDW_HELPER_VAR_ADDR, (void *)vm.var_addr);
-#ifdef BPFTIME_ENABLE_LLVM_PRELOAD
-	bool lddwDefinedOK = true;
-	if (auto err = mainDylib.define(absoluteSymbols(lddwSyms)); err) {
-		SPDLOG_DEBUG(
-			"LLVM-JIT: failed to define lddw helpers symbols");
-		lddwDefinedOK = false;
-	}
-	if (!lddwDefinedOK) {
-		definedLddwHelpers.clear();
-	}
-#else
-	if (auto err = mainDylib.define(absoluteSymbols(lddwSyms)); !err) {
-		SPDLOG_DEBUG("LLVM-JIT: failed to define lddw helpers symbols");
-	}
-#endif
+	if (auto err = mainDylib.define(absoluteSymbols(lddwSyms)))
+		throw std::runtime_error(llvm::toString(std::move(err)));
 	return { std::move(jit), extFuncNames, definedLddwHelpers };
 }
 
@@ -974,7 +942,6 @@ llvm_bpf_jit_context::generate_ptx(bool main_with_arguments,
 				   const std::string &func_name,
 				   const char *target_cpu)
 {
-	static ExitOnError exitOnErr;
 	spin_lock_guard guard(compiling.get());
 	auto targetMachine = createNVPTXTargetMachine(target_cpu);
 	std::vector<std::string> extFuncNames;
@@ -1005,7 +972,7 @@ llvm_bpf_jit_context::generate_ptx(bool main_with_arguments,
 		generateModule(extFuncNames, definedLddwHelpers, true,
 			       main_with_arguments, func_name, true);
 	if (!bpfModuleOrErr) {
-		exitOnErr(bpfModuleOrErr.takeError());
+		vm.error_msg = llvm::toString(bpfModuleOrErr.takeError());
 		return {};
 	}
 
@@ -1072,7 +1039,6 @@ llvm_bpf_jit_context::generate_spirv(bool main_with_arguments,
 {
 	// target_env can specify SPIR-V environment (e.g., "opencl2.0", "vulkan1.2")
 	// Currently passed to LLVM target machine creation for future extensibility
-	static ExitOnError exitOnErr;
 	spin_lock_guard guard(compiling.get());
 	auto targetMachine = createSPIRVTargetMachine(target_env);
 	std::vector<std::string> extFuncNames;
@@ -1103,7 +1069,7 @@ llvm_bpf_jit_context::generate_spirv(bool main_with_arguments,
 		generateModule(extFuncNames, definedLddwHelpers, true,
 			       main_with_arguments, func_name, true);
 	if (!bpfModuleOrErr) {
-		exitOnErr(bpfModuleOrErr.takeError());
+		vm.error_msg = llvm::toString(bpfModuleOrErr.takeError());
 		return {};
 	}
 

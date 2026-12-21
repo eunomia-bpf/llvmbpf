@@ -5,11 +5,17 @@ request per change. Include the original request or a reproducible failure.
 Use the pull request template, describe the tradeoffs and keep unrelated
 formatting and generated artifacts out of the diff.
 
-Follow the build instructions in [README.md](README.md) for the C++ library.
-Run the relevant tests and report the LLVM version, OS and architecture.
-For Rust AOT changes follow [rust/README.md](rust/README.md). Keep the
-existing CMake build independent. Include regenerated definitions with any
-change to an extracted crate.
+Follow the [quickstart](README.md#quickstart) from the repository root.
+Use default rustfmt settings. Run `tests/native.sh` and the relevant
+[verification checks](README.md#reproduce-the-checks). Report the Rust
+and LLVM versions, OS and architecture.
+
+For changes to either extracted core, run
+`cargo hax into --output-dir "$out" lean` in `compiler/core` or `runtime/core`
+using a fresh absolute output directory and cargo-hax 0.5.1. Copy
+`Extraction.lean`, `Extraction/` and `Assumptions/` from the generated
+namespace into its counterpart in `verification/`. Commit the regenerated
+definitions with the change. Run `verification/check.sh` from the root.
 
 Explain changes to ABI, execution permissions, helper lifetimes, memory
 accesses and error handling. Measure hot-path changes under comparable

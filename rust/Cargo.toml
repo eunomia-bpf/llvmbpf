@@ -1,9 +1,0 @@
-[workspace]
-members = ["compiler", "compiler/core", "runtime", "runtime/core", "plugin"]
-resolver = "2"
-
-[profile.release]
-panic = "abort"
-
-[profile.dev]
-panic = "abort"

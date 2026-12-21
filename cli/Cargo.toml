@@ -1,0 +1,13 @@
+[package]
+name = "llvmbpf-cli"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+llvmbpf-compiler = { path = "../compiler" }
+llvmbpf-runtime = { path = "../runtime" }
+
+[[bin]]
+name = "llvmbpf"
+path = "src/main.rs"

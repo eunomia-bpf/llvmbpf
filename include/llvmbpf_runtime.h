@@ -2,9 +2,6 @@
 #define LLVMBPF_RUNTIME_H
 #include <stddef.h>
 #include <stdint.h>
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 typedef uint64_t (*llvmbpf_helper_fn)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 typedef struct llvmbpf_rt_env {
@@ -30,7 +27,4 @@ uint64_t llvmbpf_rt_exec(const llvmbpf_image *image, void *mem, size_t mem_len,
 /* Do not copy the handle. Unload once after the final execution returns. */
 void llvmbpf_rt_unload(llvmbpf_image *image);
 
-#ifdef __cplusplus
-}
-#endif
 #endif

@@ -120,4 +120,36 @@ theorem valid_at_sound {b : Slice Std.U8} {p n : Std.Usize}
   refine ⟨q, r, upper, hq, by exact lt_of_not_ge (by assumption), hr, hu, ?_⟩
   clear * - h
   split_ifs at h <;> simp_all
+set_option maxHeartbeats 1500000 in
+theorem control_flow_sound {b : Slice Std.U8} {p n : Std.Usize} {i : Insn}
+    (h : valid_at b p n = ok true) (dec : decode b p = ok i)
+    (cls : i.op &&& 7#u8 = 5#u8 ∨ i.op &&& 7#u8 = 6#u8)
+    (normal : i.op ≠ 24#u8) (jump : i.op ≠ 149#u8)
+    (external : i.op = 133#u8 → i.src ≠ 0#u8) :
+    ∃ t off opcode, target i p = ok t ∧ t ≥ 0#i64 ∧ t < UScalar.hcast .I64 n ∧
+      (IScalar.hcast .Usize t * 8#usize : RustM _) = ok off ∧
+      Slice.index_usize b off = ok opcode ∧ opcode ≠ 0#u8 := by
+  obtain ⟨j, hj, hv, _⟩ := valid_at_sound h
+  rw [dec] at hj
+  have := ok_injective hj
+  subst j
+  have exit : (i.op != 149#u8) = true := by simpa using jump
+  simp only [valid_at, dec, hv, bind_ok, ite_true, normal, ite_false, lift, exit] at h
+  rcases cls with h5 | h6 <;> simp only [*, show (6#u8 : Std.U8) ≠ 5#u8 by decide, ite_true, ite_false] at h
+  all_goals split at h
+  all_goals
+    try
+      rename_i call
+      simp only [external call, ite_false] at h
+    obtain ⟨t, ht, h⟩ := bind_success h
+    obtain ⟨v, hv, h⟩ := bind_success h
+    cases v
+    · simp at h
+    simp only [ite_true] at h
+    obtain ⟨off, hoff, h⟩ := bind_success h
+    obtain ⟨op, hop, h⟩ := bind_success h
+    obtain ⟨lo,hi⟩ := target_sound _ _ hv
+    refine ⟨t, off, op, ht, lo, hi, hoff, hop, ?_⟩
+    intro hz
+    simp [hz] at h
 end VerifiedBpf

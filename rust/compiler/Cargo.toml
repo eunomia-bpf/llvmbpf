@@ -1,0 +1,11 @@
+[package]
+name = "llvmbpf-compiler"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+llvmbpf-compiler-core = { path = "core" }
+
+[lib]
+crate-type = ["rlib", "cdylib"]

@@ -1,0 +1,11 @@
+[package]
+name = "llvmbpf-runtime"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+llvmbpf-runtime-core = { path = "core" }
+
+[features]
+standalone = []

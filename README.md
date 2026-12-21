@@ -121,6 +121,16 @@ safety. Rust requires `unsafe` for `load_aot_object` and `exec`. Only link
 intact, trusted native objects for this host and only execute programs
 verified for their memory, stack, helpers and relocations.
 
+### Verified Rust AOT Compiler and Minimal Loader (`rust/`)
+
+The root `llvmbpf` crate exposes the C++ VM and LLVM JIT to Rust applications.
+For ahead-of-time deployment, the separate [Rust workspace](rust/README.md)
+provides `llvmbpf-compiler`, which emits LLVM IR and invokes external tools,
+and `llvmbpf-runtime`, which loads trusted native images with only libc.
+Neither crate links LLVM. Both targets passed 312/312 v4 cases and matched
+Lean on 211 additional programs each. See the [verification scope](rust/docs/verification.md)
+for the checked properties and deployment assumptions.
+
 ### Use llvmbpf as a library
 
 See [example](example/main.cpp) of how to use the library as a vm:

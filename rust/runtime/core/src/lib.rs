@@ -103,6 +103,18 @@ mod tests {
         }
         assert!(parse(&b, 1, 4, 4096).is_none());
         assert!(parse(&b, 2, 3, 4096).is_none());
+        for i in [0, 4, 6, 24, 28] {
+            b[i] ^= 1;
+            assert!(parse(&b, 2, 4, 4096).is_none());
+            b[i] ^= 1;
+        }
+        for page in [0, 3] {
+            assert!(parse(&b, 2, 4, page).is_none());
+        }
+        assert!(!valid_range(0, 0, 32, 4, 1));
+        assert!(!valid_range(4, 4, 36, 4, 1));
+        assert!(!valid_range(4, 5, 36, 4, 1));
+        assert!(!valid_range(3, 0, 35, 4, 2));
         b[8] = 1;
         assert!(parse(&b, 2, 4, 4096).is_none());
         assert_eq!(page_aligned_size(usize::MAX, 4096), None);

@@ -62,3 +62,9 @@ jobs:
           MATHLIB_NO_CACHE_ON_UPDATE=1 lake update
           lake exe cache get $(grep -RhE '^(public |meta )*import Mathlib' .lake/packages/aeneas/backends/lean/Aeneas .lake/packages/hax/CoreModels | grep -oE 'Mathlib\.[A-Za-z0-9_.]+' | sort -u)
           ./check.sh
+      - name: Verify IR and compare both native targets with Lean
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm-18 lld-18 gcc-aarch64-linux-gnu qemu-user
+          rustup target add aarch64-unknown-linux-gnu
+          rust/tests/verify_e2e.sh

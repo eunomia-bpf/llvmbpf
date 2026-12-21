@@ -21,3 +21,7 @@ name = "LlvmbpfCompilerCore"
 
 [[lean_lib]]
 name = "LlvmbpfRuntimeCore"
+
+[[lean_exe]]
+name = "bpf-check"
+root = "BpfCheck"

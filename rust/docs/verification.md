@@ -5,17 +5,41 @@ It regenerates both cores in a fresh directory, compares every generated
 source and checks the Rust function names against the extracted definitions.
 It builds Lean and audits each handwritten theorem and extracted function.
 The allowed axioms are `propext`, `Classical.choice` and `Quot.sound`.
-Function coverage measures extraction. It does not imply that each function
+Lean 4.36.0 checks 66 handwritten theorems. Extraction covers 16/16 compiler
+functions and 7/7 runtime functions. Function coverage measures extraction. It does not imply that each function
 has a complete specification.
 
-## From a decoded instruction to a block
+## Raw bytes and lowering
 
-`decode_program` checks `valid_prog` and produces a sequence of PCs and
-typed `Bpf` instructions. Each invocation of `lower_insn` produces one
-fixed-capacity `IrPlan`. An `IrOp` describes one instruction or label.
-`Skip` is unused capacity. Temporary names are local to the block.
-`print_ir` emits the operations in order, with a common entry, stack setup,
-dispatch and failure return.
+[Rfc9669.lean](../verification/VerifiedBpf/Rfc9669.lean) specifies the
+little-endian v4 subset accepted by this compiler. It reads the byte slice
+at eight times the instruction index, splits register nibbles, assembles
+signed offsets and immediates, and reads the high immediate of LDDW from
+the next slot. The opcode table defines the register and immediate forms,
+memory widths, fetch flag, call kind and relative targets. It does not call
+the Rust decoder. It shares checked scalar operations and the instruction
+datatype with extraction. Its default cases are meaningful only after
+validation. Nonzero-source LDDW uses a relocation index supplied by the ABI.
+
+* `fields_exact` and `instruction_exact` prove equality of the two decoders
+  for any slice, PC and slot index. `raw_decode_sound` follows the extracted
+  loop, proving that every emitted entry agrees with a validated raw
+  instruction at that PC. The listing reconstructs the dense slot table in order. It proves soundness on success, not acceptance
+  of every possible RFC encoding.
+* [SsaWf.lean](../verification/VerifiedBpf/SsaWf.lean) checks definition
+  order, uniqueness, implicit address and call operands, widths, guard
+  successors, block termination and the call resume sequence. The proof
+  obtains the width restriction from validation. Arbitrary hand-built
+  `Bpf` values can contain invalid widths.
+* [CallFrames.lean](../verification/VerifiedBpf/CallFrames.lean) proves
+  that ordinary steps preserve r10. A local call installs a new frame.
+  Exit and a failed table guard can pop one. Induction on balanced
+  executions shows that a matching exit restores r6 through r10, the
+  caller PC plus one and the enclosing frames, and delivers r0.
+
+Each `IrPlan` is a fixed-capacity sequence of operations and labels.
+`Skip` is unused capacity. The printer emits blocks with a common entry,
+stack setup, dispatch and failure return.
 
 [Refinement.lean](../verification/VerifiedBpf/Refinement.lean) uses the
 extracted Rust function directly. Both sides start with the same decoded
@@ -62,15 +86,54 @@ and [Semantics.lean](https://github.com/opencompl/lean-mlir/blob/b8c4a771319a044
 The reference uses `PoisonOr` for wrapping arithmetic and oversized shifts.
 Its `udiv?`, `urem?`, `sdiv?` and `srem?` return poison on the invalid cases
 above at widths 32 and 64. We classify those cases as immediate UB following
-the LangRef. The digests pin the comparison sources. No upstream theorem
-or equivalence between the two interpreters is assumed.
+the LangRef.
+
+[LeanMlirRefinement.lean](../verification/VerifiedBpf/LeanMlirRefinement.lean)
+embeds the declarations. The audit also authenticates
+[ForStd.lean](https://github.com/opencompl/lean-mlir/blob/b8c4a771319a044854a4bbb49b8821381ef86ff8/SSA/Projects/InstCombine/ForStd.lean)
+and compares the reconstructed source block byte for byte.
+`binary_refines` proves equality after strengthening division and remainder
+poison to immediate UB. `compare_refines` covers ten predicates and the
+AND/NE expansion of JSET. `pinned_op_eq` substitutes these operations in
+the plan evaluator. `raw_bytes_end_to_end_refines` gives a wire-level
+trace to the same final state for every safe decoded trace length.
+
+## Publication and execution
+
+[WeakMemory.lean](../verification/VerifiedBpf/WeakMemory.lean) treats each
+byte as a separate coherence location and the mapping permissions as a
+descriptor. There is no bound on readers, processors or events. Under
+release/acquire handoff, exclusive ownership until quiescence and the
+specified ordering laws, a reader sees RX and every byte from the copy.
+An older source contradicts coherence. A later write would have to follow
+the fetch, contradicting the prohibition on reading from the future.
+
+For x86-64 the proof assumes coherent instruction visibility for ordered
+publication of fresh code. For AArch64 it uses per-line DC CVAU, DSB ISH,
+IC IVAU, DSB ISH and ISB, then a reader-side ISB after handoff. The host
+must publish the handle safely and ensure the executing core is synchronized,
+including across migration. Linux permission visibility, cache-line
+coverage and the architectural effects of barriers are assumptions.
+The graph proof does not derive these laws from hardware or kernel sources.
+[The combined theorem](../verification/VerifiedBpf/MasterNonDestruction.lean)
+connects the parsed payload bytes to the graph and includes the decoder,
+SSA, execution, frame and W^X results.
+
+## Differential evidence
+
+`tests/verify_e2e.sh` checks 211 distinct IR modules with LLVM 18
+`opt -passes=verify`. Each of the 211 return values from the Lean executable
+matches both x86-64 and AArch64 under QEMU (422 comparisons). The suite
+also exercises malformed programs, layout and lifecycle failures, and a
+real link with retained relocations. It compares return values, not complete
+memory traces. These tests exercise serialization and code generation
+outside the proof.
 
 ## Trust boundary
 
-* The decoder, register checks, jump checks and LDDW pairing are extracted.
-  The validator proofs establish structural properties. Correct interpretation
-  of raw opcode fields, target and slot numbering against the ISA still needs
-  independent review. The step proof begins with typed instructions.
+* The trusted base includes Lean's kernel, the translation from Rust,
+  scalar and collection primitives, and the interpretation of the selected
+  RFC and LLVM rules. The relocation values come from the host.
 * The semantics share little-endian byte operations, primitive comparisons,
   frame handling, atomic updates and the host oracle. Calls require fresh
   frames, stable tables, valid helper pointers and the specified helper
@@ -84,12 +147,8 @@ or equivalence between the two interpreters is assumed.
 * [RuntimeProofs.lean](../verification/VerifiedBpf/RuntimeProofs.lean) checks
   parse success, rejection outside the accepted layout, checked page rounding
   and W^X. Publication requires Map, Protect and Sync in order.
-  [MasterNonDestruction.lean](../verification/VerifiedBpf/MasterNonDestruction.lean)
-  combines the loader gates with the trace result. The unsafe shell, Rust and
-  C ABI, Linux mapping operations and hardware cache visibility remain trusted.
-  On AArch64 the shell cleans data lines to PoU, executes DSB, invalidates
-  instruction lines, then executes DSB and ISB. The abstract Sync event assumes
-  these effects and appropriate synchronization by the caller.
+  The unsafe shell, Rust and C ABI, Linux mapping operations and hardware
+  remain trusted.
 * The execution wrapper checks the image and phase and calls the entry.
   The ABI test checks that a helper can change errno. The shared library
   check rejects an errno accessor import. These checks exercise the shell

@@ -68,7 +68,7 @@ impl Image {
         unsafe {
             let layout = parse(bytes, arch, max, getpagesize() as usize)?;
             let base = mmap(ptr::null_mut(), layout.mapped, 3, 0x22, -1, 0);
-            if base as usize == usize::MAX {
+            if base as usize == usize::MAX || base.is_null() {
                 return None;
             }
             let mut image = Image {
@@ -78,9 +78,6 @@ impl Image {
                 phase: Phase::Unmapped,
             };
             image.advance(Event::Map)?;
-            if base.is_null() {
-                return None;
-            }
             ptr::copy_nonoverlapping(bytes.as_ptr().add(32), base, layout.size);
             if mprotect(base, layout.mapped, 5) != 0 {
                 return None;
@@ -125,7 +122,7 @@ pub unsafe extern "C" fn llvmbpf_rt_load(
 }
 
 /// # Safety
-/// Use a live, trusted image. All memory accesses, helper calls and table
+/// Use initialized image storage. Only live images execute. All memory accesses, helper calls and table
 /// entries used by the program must be valid for the entire invocation.
 #[no_mangle]
 pub unsafe extern "C" fn llvmbpf_rt_exec(
@@ -142,6 +139,8 @@ pub unsafe extern "C" fn llvmbpf_rt_exec(
     }
     let entry: unsafe extern "C" fn(*mut c_void, usize, *const Env) -> u64 =
         mem::transmute(image.base.add(image.entry));
+    #[cfg(target_arch = "aarch64")]
+    core::arch::asm!("isb");
     entry(data, len, env)
 }
 
@@ -150,6 +149,11 @@ pub unsafe extern "C" fn llvmbpf_rt_exec(
 #[no_mangle]
 pub unsafe extern "C" fn llvmbpf_rt_unload(image: *mut Image) {
     if !image.is_null() {
-        ptr::drop_in_place(image);
+        drop(image.replace(Image {
+            base: ptr::null_mut(),
+            mapped: 0,
+            entry: 0,
+            phase: Phase::Unmapped,
+        }));
     }
 }

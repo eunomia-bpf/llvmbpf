@@ -20,7 +20,9 @@ int main(void)
         0x95, 0, 0, 0, 0, 0, 0, 0,
     };
     llvmbpf_buffer b;
-    llvmbpf_image image;
+    llvmbpf_image image = {0};
+    assert(!llvmbpf_rt_exec(NULL, NULL, 0, NULL));
+    assert(!llvmbpf_rt_exec(&image, NULL, 0, NULL));
     assert(llvmbpf_emit_llvm_ir(program, 8, &b) != 0);
     assert(!llvmbpf_emit_llvm_ir(program, sizeof(program), &b));
     assert(b.len > 0);
@@ -52,4 +54,5 @@ int main(void)
     double ns = 1e3 * (clock() - start) / CLOCKS_PER_SEC;
     printf("%.2f ns/exec (process CPU time)\n", ns);
     llvmbpf_rt_unload(&image);
+    assert(!llvmbpf_rt_exec(&image, NULL, 0, NULL));
 }

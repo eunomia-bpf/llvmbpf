@@ -1,0 +1,43 @@
+name: Rust crate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      LLVM_DIR: /usr/lib/llvm-18/lib/cmake/llvm
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm-18-dev libzstd-dev libspdlog-dev pkg-config
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+
+      - name: Check formatting and lints
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --locked --offline -- -D warnings
+
+      - name: Test standalone build
+        run: cargo test --release --locked --offline
+
+      - name: Build static library
+        run: |
+          cmake -S . -B build -DLLVM_DIR="$LLVM_DIR" \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=ALWAYS \
+            -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+          cmake --build build --target llvmbpf_vm --parallel
+
+      - name: Test with prebuilt library
+        env:
+          LLVMBPF_LIB_DIR: ${{ github.workspace }}
+        run: cargo test --release --locked --offline

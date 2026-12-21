@@ -6,7 +6,7 @@ source and checks the Rust function names against the extracted definitions.
 It builds Lean and audits each handwritten theorem and extracted function.
 The allowed axioms are `propext`, `Classical.choice` and `Quot.sound`.
 Lean 4.36.0 checks the generated definitions and the handwritten proofs.
-Extraction covers 69/69 compiler and 24/24 runtime functions. The counts
+Extraction covers 70/70 compiler and 25/25 runtime functions. The counts
 include the same validator source in both cores. Coverage measures translation
 and freshness. It does not imply a complete specification for each function.
 
@@ -22,9 +22,12 @@ use locked CMPXCHG on x86-64 and LDAXR/STLXR with DMB ISH on AArch64.
 [NativeValidatorProofs.lean](../verification/VerifiedBpf/NativeValidatorProofs.lean)
 proves a scan from offset zero to the exact end of the slice. Each successful
 step advances by a positive decoded length without passing the end.
-For each direct target returned by the branch decoder, a second scan from
-zero reaches that target exactly, within the payload. The rescans trade
-worst-case quadratic validation time for constant storage. The two
+A decoded unit must fit entirely within one 256-byte region. The
+`restart_boundary` theorem establishes that every region starts at a
+boundary reachable from offset zero. For each direct branch the validator
+rescans only the target region, reaching the exact destination inside the
+payload. This bounds the work per branch and keeps total validation time
+linear in the payload size with constant auxiliary storage. The two
 `verify_native_no_priv` theorems exclude the named exception opcodes at
 decoded unit heads. Fixed internal skips and the indirect call in table
 lookups are checked by matching the entire dispatch sequence. The proof
@@ -40,12 +43,17 @@ on the private mapping before granting execute permission.
 
 [NativeX86.lean](../verification/VerifiedBpf/NativeX86.lean) and
 [NativeArm64.lean](../verification/VerifiedBpf/NativeArm64.lean) establish
-the exact arithmetic bytes for ADD64 and the resulting BPF register update
-for arbitrary inputs. They use integer result rules from
+the result of the extracted 32-bit and 64-bit arithmetic fragments for
+arbitrary operands. This covers the guarded x86 division sequences, AArch64
+division and multiply-subtract, masked shifts, moves and sign extension.
+These proofs use restricted instruction semantics defined in those files.
+Separate ADD64 lemmas use integer result rules from
 [x86lean](https://github.com/jyh/x86lean/tree/a27d5c2c185610c1b7aba965b9c9bb9c23b08512/X86)
 and [LNSym](https://github.com/leanprover/LNSym/blob/9dbef107d4ffc5d1e9b0816c5b3f70d97c4de57e/Arm/Insts/Common.lean).
 The audit verifies SHA-256 digests and verbatim source excerpts. Operand
 loads, register writeback and PC advance in these lemmas use BPF operations.
+The arithmetic results do not establish CPU semantics for endian conversion,
+branches, memory accesses, atomics, table lookups, calls or returns.
 
 The native composition theorem `zero_llvm_end_to_end_refines` is conditional
 on `BlockSimulation`. It lifts single-block simulation to arbitrary safe

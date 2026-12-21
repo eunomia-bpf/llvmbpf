@@ -1048,6 +1048,7 @@ def validator.x86_size
   then validator.x86_lookup code pos
   else
     match op with
+    | 144#uscalar => ok 1#usize
     | 85#uscalar => ok 1#usize
     | 93#uscalar => ok 1#usize
     | 195#uscalar => ok 1#usize
@@ -2014,10 +2015,13 @@ def validator.size
       if insn = 4181733289#u32
       then validator.arm_lookup code pos
       else
-        let b ← validator.arm_allowed insn
-        if b
+        if insn = 3573751839#u32
         then ok 4#usize
-        else ok 0#usize
+        else
+          let b ← validator.arm_allowed insn
+          if b
+          then ok 4#usize
+          else ok 0#usize
 
 /-- [llvmbpf_compiler_core::validator::branch]:
     Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 357:0-377:1 -/
@@ -2121,8 +2125,14 @@ def validator.branch
           ok (core.option.Option.Some i7)
         else ok core.option.Option.None
 
+/-- [llvmbpf_compiler_core::validator::anchor]:
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 381:0-383:1 -/
+def validator.anchor (pos : Std.Usize) : RustM Std.Usize := do
+  let i ← pos / 256#usize
+  i * 256#usize
+
 /-- [llvmbpf_compiler_core::validator::boundary]: loop body 0:
-    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 384:4-392:1 -/
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 390:4-398:1 -/
 @[rust_loop_body]
 def validator.boundary_loop.body
   (arch : Std.U32) (code : Slice Std.U8) (target1 : Std.I64) (pos : Std.Usize)
@@ -2141,7 +2151,7 @@ def validator.boundary_loop.body
        ok (done (pos = i1))
 
 /-- [llvmbpf_compiler_core::validator::boundary]: loop 0:
-    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 384:4-392:1 -/
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 390:4-398:1 -/
 @[rust_loop]
 def validator.boundary_loop
   (arch : Std.U32) (code : Slice Std.U8) (target1 : Std.I64) (pos : Std.Usize)
@@ -2153,7 +2163,7 @@ def validator.boundary_loop
     pos
 
 /-- [llvmbpf_compiler_core::validator::boundary]:
-    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 379:0-392:1 -/
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 385:0-398:1 -/
 def validator.boundary
   (arch : Std.U32) (code : Slice Std.U8) (target1 : Std.I64) : RustM Bool := do
   if target1 < 0#i64
@@ -2163,10 +2173,13 @@ def validator.boundary
     let i1 ← lift (UScalar.hcast .I64 i)
     if target1 >= i1
     then ok false
-    else validator.boundary_loop arch code target1 0#usize
+    else
+      let i2 ← lift (IScalar.hcast .Usize target1)
+      let pos ← validator.anchor i2
+      validator.boundary_loop arch code target1 pos
 
 /-- [llvmbpf_compiler_core::validator::terminal]:
-    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 394:0-401:1 -/
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 400:0-407:1 -/
 def validator.terminal
   (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) : RustM Bool := do
   if arch = 1#u32
@@ -2185,7 +2198,7 @@ def validator.terminal
          ok (i = 5#u32)
 
 /-- [llvmbpf_compiler_core::validator::user_opcode]:
-    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 405:0-419:1 -/
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 411:0-425:1 -/
 def validator.user_opcode
   (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) : RustM Bool := do
   if arch = 2#u32
@@ -2224,7 +2237,7 @@ def validator.user_opcode
       else ok false
 
 /-- [llvmbpf_compiler_core::validator::valid_step]:
-    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 421:0-432:1 -/
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 427:0-438:1 -/
 def validator.valid_step
   (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize)
   («end» : Std.Usize) :
@@ -2242,8 +2255,29 @@ def validator.valid_step
         let b ← validator.terminal arch code pos
         if b
         then
-          let b1 ← validator.user_opcode arch code pos
-          if b1
+          let i1 ← validator.anchor pos
+          let i2 ← i1 + 256#usize
+          if «end» > i2
+          then ok false
+          else
+            let b1 ← validator.user_opcode arch code pos
+            if b1
+            then
+              let o ← validator.branch arch code pos «end»
+              match o with
+              | core.option.Option.None => ok true
+              | core.option.Option.Some target1 =>
+                validator.boundary arch code target1
+            else ok false
+        else ok false
+      else
+        let i1 ← validator.anchor pos
+        let i2 ← i1 + 256#usize
+        if «end» > i2
+        then ok false
+        else
+          let b ← validator.user_opcode arch code pos
+          if b
           then
             let o ← validator.branch arch code pos «end»
             match o with
@@ -2251,20 +2285,9 @@ def validator.valid_step
             | core.option.Option.Some target1 =>
               validator.boundary arch code target1
           else ok false
-        else ok false
-      else
-        let b ← validator.user_opcode arch code pos
-        if b
-        then
-          let o ← validator.branch arch code pos «end»
-          match o with
-          | core.option.Option.None => ok true
-          | core.option.Option.Some target1 =>
-            validator.boundary arch code target1
-        else ok false
 
 /-- [llvmbpf_compiler_core::validator::scan]: loop body 0:
-    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 444:4-448:5 -/
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 450:4-454:5 -/
 @[rust_loop_body]
 def validator.scan_loop.body
   (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) (valid1 : Bool) :
@@ -2283,7 +2306,7 @@ def validator.scan_loop.body
   else ok (done valid1)
 
 /-- [llvmbpf_compiler_core::validator::scan]: loop 0:
-    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 444:4-448:5 -/
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 450:4-454:5 -/
 @[rust_loop]
 def validator.scan_loop
   (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) (valid1 : Bool) :
@@ -2294,13 +2317,13 @@ def validator.scan_loop
     (pos, valid1)
 
 /-- [llvmbpf_compiler_core::validator::scan]:
-    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 441:0-450:1 -/
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 447:0-456:1 -/
 @[reducible]
 def validator.scan (arch : Std.U32) (code : Slice Std.U8) : RustM Bool := do
   validator.scan_loop arch code 0#usize true
 
 /-- [llvmbpf_compiler_core::validator::verify_native]:
-    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 434:0-439:1
+    Source: 'compiler/core/src/../../../runtime/core/src/validator.rs', lines 440:0-445:1
     Visibility: public -/
 def validator.verify_native
   (arch : Std.U32) (code : Slice Std.U8) (entry : Std.Usize) : RustM Bool := do
@@ -4510,7 +4533,7 @@ def x86_64.guard
   x86_64.leave code1
 
 /-- [llvmbpf_compiler_core::x86_64::lookup]:
-    Source: 'compiler/core/src/x86_64.rs', lines 201:0-237:1 -/
+    Source: 'compiler/core/src/x86_64.rs', lines 197:0-233:1 -/
 def x86_64.lookup
   (code : alloc.vec.Vec Std.U8) (id : Std.U32) (helper : Bool) :
   RustM (alloc.vec.Vec Std.U8)
@@ -4682,7 +4705,7 @@ def x86_64.write
   native.bytes code s
 
 /-- [llvmbpf_compiler_core::x86_64::atomic]:
-    Source: 'compiler/core/src/x86_64.rs', lines 163:0-199:1 -/
+    Source: 'compiler/core/src/x86_64.rs', lines 159:0-195:1 -/
 def x86_64.atomic
   (code : alloc.vec.Vec Std.U8) (wide : Bool) (src : Std.U8) (op : Rmw)
   (fetch : Bool) :
@@ -4837,7 +4860,7 @@ def x86_64.atomic
       else ok code12
 
 /-- [llvmbpf_compiler_core::x86_64::address]:
-    Source: 'compiler/core/src/x86_64.rs', lines 158:0-161:1 -/
+    Source: 'compiler/core/src/x86_64.rs', lines 154:0-157:1 -/
 def x86_64.address
   (code : alloc.vec.Vec Std.U8) (base : Std.U8) (off : Std.I16) :
   RustM (alloc.vec.Vec Std.U8)
@@ -4851,7 +4874,7 @@ def x86_64.address
   native.word code1 i1
 
 /-- [llvmbpf_compiler_core::x86_64::relative]:
-    Source: 'compiler/core/src/x86_64.rs', lines 153:0-156:1 -/
+    Source: 'compiler/core/src/x86_64.rs', lines 149:0-152:1 -/
 def x86_64.relative
   (code : alloc.vec.Vec Std.U8) (dest : Std.Usize) :
   RustM (alloc.vec.Vec Std.U8)
@@ -4865,7 +4888,7 @@ def x86_64.relative
   native.word code i4
 
 /-- [llvmbpf_compiler_core::x86_64::condition]:
-    Source: 'compiler/core/src/x86_64.rs', lines 138:0-151:1 -/
+    Source: 'compiler/core/src/x86_64.rs', lines 134:0-147:1 -/
 def x86_64.condition (pred : Pred) : RustM Std.U8 := do
   match pred with
   | Pred.Eq => ok 132#u8
@@ -4881,11 +4904,30 @@ def x86_64.condition (pred : Pred) : RustM Std.U8 := do
   | Pred.Set => ok 133#u8
 
 /-- [llvmbpf_compiler_core::x86_64::division]:
-    Source: 'compiler/core/src/x86_64.rs', lines 67:0-111:1 -/
+    Source: 'compiler/core/src/x86_64.rs', lines 67:0-107:1 -/
 def x86_64.division
   (code : alloc.vec.Vec Std.U8) (wide : Bool) (signed : Bool) (rem : Bool) :
   RustM (alloc.vec.Vec Std.U8)
   := do
+  let rex ← if wide
+              then ok 1#u8
+              else ok 0#u8
+  let transfer ← if rem
+                   then 2#u8 + rex
+                   else ok 0#u8
+  let divide ←
+    if signed
+    then do
+         let i ← 2#u8 * rex
+         3#u8 + i
+    else 4#u8 + rex
+  let ordinary ← divide + transfer
+  let overflow_guard ←
+    if signed
+    then do
+         let i ← 2#u8 * rex
+         9#u8 + i
+    else ok 0#u8
   let code1 ← x86_64.width code wide
   if rem
   then
@@ -4910,22 +4952,19 @@ def x86_64.division
           let s1 ←
             core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 192#u8 ])
           native.bytes code2 s1
-      let s1 ←
-        core.array.Array.as_slice (Array.make 2#usize [ 235#u8, 0#u8 ])
+      let i ← overflow_guard + ordinary
+      let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 235#u8, i ])
       let code4 ← native.bytes code3 s1
-      let i ← alloc.vec.Vec.len code4
-      let zero ← i - 1#usize
       let code5 ←
         if signed
         then
           do
           let code6 ← x86_64.width code4 wide
+          let i1 ← 4#u8 + rex
           let s2 ←
             core.array.Array.as_slice
-              (Array.make 5#usize [ 131#u8, 249#u8, 255#u8, 117#u8, 0#u8 ])
+              (Array.make 5#usize [ 131#u8, 249#u8, 255#u8, 117#u8, i1 ])
           let code7 ← native.bytes code6 s2
-          let i1 ← alloc.vec.Vec.len code7
-          let ordinary ← i1 - 1#usize
           let code8 ← x86_64.width code7 wide
           let code9 ←
             if rem
@@ -4941,65 +4980,40 @@ def x86_64.division
                 core.array.Array.as_slice
                   (Array.make 2#usize [ 247#u8, 216#u8 ])
               native.bytes code8 s3
-          let code10 ← native.bytes code9 s1
-          let i2 ← alloc.vec.Vec.len code10
-          let minus_one ← i2 - 1#usize
-          let i3 ← minus_one - ordinary
-          let (_, index_mut_back) ←
-            alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-              (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code10
-              ordinary
-          let i4 ← lift (UScalar.cast .U8 i3)
-          let code11 := index_mut_back i4
-          let code12 ← x86_64.width code11 wide
-          let code13 ← alloc.vec.Vec.push code12 153#u8
-          let code14 ← x86_64.width code13 wide
           let s3 ←
-            core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 249#u8 ])
-          let code15 ← native.bytes code14 s3
-          let code16 ←
-            if rem
-            then
-              do
-              let code17 ← x86_64.width code15 wide
-              let s4 ←
-                core.array.Array.as_slice
-                  (Array.make 2#usize [ 137#u8, 208#u8 ])
-              native.bytes code17 s4
-            else ok code15
-          let i5 ← alloc.vec.Vec.len code16
-          let i6 ← i5 - minus_one
-          let i7 ← i6 - 1#usize
-          let (_, index_mut_back1) ←
-            alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-              (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code16
-              minus_one
-          let i8 ← lift (UScalar.cast .U8 i7)
-          ok (index_mut_back1 i8)
+            core.array.Array.as_slice (Array.make 2#usize [ 235#u8, ordinary ])
+          let code10 ← native.bytes code9 s3
+          let code11 ← x86_64.width code10 wide
+          alloc.vec.Vec.push code11 153#u8
         else
           do
           let s2 ←
             core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 210#u8 ])
-          let code6 ← native.bytes code4 s2
-          let code7 ← x86_64.width code6 wide
+          native.bytes code4 s2
+      let code6 ← x86_64.width code5 wide
+      if signed
+      then
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 249#u8 ])
+        let code7 ← native.bytes code6 s2
+        if rem
+        then
+          let code8 ← x86_64.width code7 wide
           let s3 ←
-            core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 241#u8 ])
-          let code8 ← native.bytes code7 s3
-          if rem
-          then
-            let code9 ← x86_64.width code8 wide
-            let s4 ←
-              core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
-            native.bytes code9 s4
-          else ok code8
-      let i1 ← alloc.vec.Vec.len code5
-      let i2 ← i1 - zero
-      let i3 ← i2 - 1#usize
-      let (_, index_mut_back) ←
-        alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code5 zero
-      let i4 ← lift (UScalar.cast .U8 i3)
-      ok (index_mut_back i4)
+            core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
+          native.bytes code8 s3
+        else ok code7
+      else
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 241#u8 ])
+        let code7 ← native.bytes code6 s2
+        if rem
+        then
+          let code8 ← x86_64.width code7 wide
+          let s3 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
+          native.bytes code8 s3
+        else ok code7
     else
       let s ←
         core.array.Array.as_slice
@@ -5020,22 +5034,19 @@ def x86_64.division
           let s1 ←
             core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 192#u8 ])
           native.bytes code2 s1
-      let s1 ←
-        core.array.Array.as_slice (Array.make 2#usize [ 235#u8, 0#u8 ])
+      let i ← overflow_guard + ordinary
+      let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 235#u8, i ])
       let code4 ← native.bytes code3 s1
-      let i ← alloc.vec.Vec.len code4
-      let zero ← i - 1#usize
       let code5 ←
         if signed
         then
           do
           let code6 ← x86_64.width code4 wide
+          let i1 ← 4#u8 + rex
           let s2 ←
             core.array.Array.as_slice
-              (Array.make 5#usize [ 131#u8, 249#u8, 255#u8, 117#u8, 0#u8 ])
+              (Array.make 5#usize [ 131#u8, 249#u8, 255#u8, 117#u8, i1 ])
           let code7 ← native.bytes code6 s2
-          let i1 ← alloc.vec.Vec.len code7
-          let ordinary ← i1 - 1#usize
           let code8 ← x86_64.width code7 wide
           let code9 ←
             if rem
@@ -5051,65 +5062,40 @@ def x86_64.division
                 core.array.Array.as_slice
                   (Array.make 2#usize [ 247#u8, 216#u8 ])
               native.bytes code8 s3
-          let code10 ← native.bytes code9 s1
-          let i2 ← alloc.vec.Vec.len code10
-          let minus_one ← i2 - 1#usize
-          let i3 ← minus_one - ordinary
-          let (_, index_mut_back) ←
-            alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-              (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code10
-              ordinary
-          let i4 ← lift (UScalar.cast .U8 i3)
-          let code11 := index_mut_back i4
-          let code12 ← x86_64.width code11 wide
-          let code13 ← alloc.vec.Vec.push code12 153#u8
-          let code14 ← x86_64.width code13 wide
           let s3 ←
-            core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 249#u8 ])
-          let code15 ← native.bytes code14 s3
-          let code16 ←
-            if rem
-            then
-              do
-              let code17 ← x86_64.width code15 wide
-              let s4 ←
-                core.array.Array.as_slice
-                  (Array.make 2#usize [ 137#u8, 208#u8 ])
-              native.bytes code17 s4
-            else ok code15
-          let i5 ← alloc.vec.Vec.len code16
-          let i6 ← i5 - minus_one
-          let i7 ← i6 - 1#usize
-          let (_, index_mut_back1) ←
-            alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-              (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code16
-              minus_one
-          let i8 ← lift (UScalar.cast .U8 i7)
-          ok (index_mut_back1 i8)
+            core.array.Array.as_slice (Array.make 2#usize [ 235#u8, ordinary ])
+          let code10 ← native.bytes code9 s3
+          let code11 ← x86_64.width code10 wide
+          alloc.vec.Vec.push code11 153#u8
         else
           do
           let s2 ←
             core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 210#u8 ])
-          let code6 ← native.bytes code4 s2
-          let code7 ← x86_64.width code6 wide
+          native.bytes code4 s2
+      let code6 ← x86_64.width code5 wide
+      if signed
+      then
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 249#u8 ])
+        let code7 ← native.bytes code6 s2
+        if rem
+        then
+          let code8 ← x86_64.width code7 wide
           let s3 ←
-            core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 241#u8 ])
-          let code8 ← native.bytes code7 s3
-          if rem
-          then
-            let code9 ← x86_64.width code8 wide
-            let s4 ←
-              core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
-            native.bytes code9 s4
-          else ok code8
-      let i1 ← alloc.vec.Vec.len code5
-      let i2 ← i1 - zero
-      let i3 ← i2 - 1#usize
-      let (_, index_mut_back) ←
-        alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code5 zero
-      let i4 ← lift (UScalar.cast .U8 i3)
-      ok (index_mut_back i4)
+            core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
+          native.bytes code8 s3
+        else ok code7
+      else
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 241#u8 ])
+        let code7 ← native.bytes code6 s2
+        if rem
+        then
+          let code8 ← x86_64.width code7 wide
+          let s3 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
+          native.bytes code8 s3
+        else ok code7
   else
     let s ←
       core.array.Array.as_slice
@@ -5130,21 +5116,19 @@ def x86_64.division
         let s1 ←
           core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 192#u8 ])
         native.bytes code2 s1
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 235#u8, 0#u8 ])
+    let i ← overflow_guard + ordinary
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 235#u8, i ])
     let code4 ← native.bytes code3 s1
-    let i ← alloc.vec.Vec.len code4
-    let zero ← i - 1#usize
     let code5 ←
       if signed
       then
         do
         let code6 ← x86_64.width code4 wide
+        let i1 ← 4#u8 + rex
         let s2 ←
           core.array.Array.as_slice
-            (Array.make 5#usize [ 131#u8, 249#u8, 255#u8, 117#u8, 0#u8 ])
+            (Array.make 5#usize [ 131#u8, 249#u8, 255#u8, 117#u8, i1 ])
         let code7 ← native.bytes code6 s2
-        let i1 ← alloc.vec.Vec.len code7
-        let ordinary ← i1 - 1#usize
         let code8 ← x86_64.width code7 wide
         let code9 ←
           if rem
@@ -5158,67 +5142,43 @@ def x86_64.division
             let s3 ←
               core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 216#u8 ])
             native.bytes code8 s3
-        let code10 ← native.bytes code9 s1
-        let i2 ← alloc.vec.Vec.len code10
-        let minus_one ← i2 - 1#usize
-        let i3 ← minus_one - ordinary
-        let (_, index_mut_back) ←
-          alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-            (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code10
-            ordinary
-        let i4 ← lift (UScalar.cast .U8 i3)
-        let code11 := index_mut_back i4
-        let code12 ← x86_64.width code11 wide
-        let code13 ← alloc.vec.Vec.push code12 153#u8
-        let code14 ← x86_64.width code13 wide
         let s3 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 249#u8 ])
-        let code15 ← native.bytes code14 s3
-        let code16 ←
-          if rem
-          then
-            do
-            let code17 ← x86_64.width code15 wide
-            let s4 ←
-              core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
-            native.bytes code17 s4
-          else ok code15
-        let i5 ← alloc.vec.Vec.len code16
-        let i6 ← i5 - minus_one
-        let i7 ← i6 - 1#usize
-        let (_, index_mut_back1) ←
-          alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-            (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code16
-            minus_one
-        let i8 ← lift (UScalar.cast .U8 i7)
-        ok (index_mut_back1 i8)
+          core.array.Array.as_slice (Array.make 2#usize [ 235#u8, ordinary ])
+        let code10 ← native.bytes code9 s3
+        let code11 ← x86_64.width code10 wide
+        alloc.vec.Vec.push code11 153#u8
       else
         do
         let s2 ←
           core.array.Array.as_slice (Array.make 2#usize [ 49#u8, 210#u8 ])
-        let code6 ← native.bytes code4 s2
-        let code7 ← x86_64.width code6 wide
+        native.bytes code4 s2
+    let code6 ← x86_64.width code5 wide
+    if signed
+    then
+      let s2 ←
+        core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 249#u8 ])
+      let code7 ← native.bytes code6 s2
+      if rem
+      then
+        let code8 ← x86_64.width code7 wide
         let s3 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 241#u8 ])
-        let code8 ← native.bytes code7 s3
-        if rem
-        then
-          let code9 ← x86_64.width code8 wide
-          let s4 ←
-            core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
-          native.bytes code9 s4
-        else ok code8
-    let i1 ← alloc.vec.Vec.len code5
-    let i2 ← i1 - zero
-    let i3 ← i2 - 1#usize
-    let (_, index_mut_back) ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.U8) code5 zero
-    let i4 ← lift (UScalar.cast .U8 i3)
-    ok (index_mut_back i4)
+          core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
+        native.bytes code8 s3
+      else ok code7
+    else
+      let s2 ←
+        core.array.Array.as_slice (Array.make 2#usize [ 247#u8, 241#u8 ])
+      let code7 ← native.bytes code6 s2
+      if rem
+      then
+        let code8 ← x86_64.width code7 wide
+        let s3 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 137#u8, 208#u8 ])
+        native.bytes code8 s3
+      else ok code7
 
 /-- [llvmbpf_compiler_core::x86_64::arithmetic]:
-    Source: 'compiler/core/src/x86_64.rs', lines 113:0-136:1 -/
+    Source: 'compiler/core/src/x86_64.rs', lines 109:0-132:1 -/
 def x86_64.arithmetic
   (code : alloc.vec.Vec Std.U8) (wide : Bool) (op : Alu) :
   RustM (alloc.vec.Vec Std.U8)
@@ -5380,7 +5340,7 @@ def x86_64.frame
   native.bytes code5 s3
 
 /-- [llvmbpf_compiler_core::x86_64::emit]:
-    Source: 'compiler/core/src/x86_64.rs', lines 239:0-335:1 -/
+    Source: 'compiler/core/src/x86_64.rs', lines 235:0-331:1 -/
 def x86_64.emit
   (code : alloc.vec.Vec Std.U8) (op : Bpf) (dest : Std.Usize) :
   RustM (alloc.vec.Vec Std.U8)
@@ -5572,42 +5532,104 @@ def x86_64.emit
                 x86_64.leave code1
 
 /-- [llvmbpf_compiler_core::native::emit]: loop body 1:
-    Source: 'compiler/core/src/native.rs', lines 28:12-30:13 -/
+    Source: 'compiler/core/src/native.rs', lines 58:12-60:13 -/
 @[rust_loop_body]
 def native.emit_loop0_loop0.body
-  (code : alloc.vec.Vec Std.U8) (pc : Std.Usize)
+  (padding : Std.Usize) (pc : Std.Usize) (start : Std.Usize)
   (offsets : alloc.vec.Vec Std.Usize) :
   RustM (ControlFlow (alloc.vec.Vec Std.Usize) (alloc.vec.Vec Std.Usize))
   := do
   let i ← alloc.vec.Vec.len offsets
   if i <= pc
   then
-    let i1 ← alloc.vec.Vec.len code
+    let i1 ← start + padding
     let offsets1 ← alloc.vec.Vec.push offsets i1
     ok (cont offsets1)
   else ok (done offsets)
 
 /-- [llvmbpf_compiler_core::native::emit]: loop 1:
-    Source: 'compiler/core/src/native.rs', lines 28:12-30:13 -/
+    Source: 'compiler/core/src/native.rs', lines 58:12-60:13 -/
 @[rust_loop]
 def native.emit_loop0_loop0
-  (offsets : alloc.vec.Vec Std.Usize) (code : alloc.vec.Vec Std.U8)
-  (pc : Std.Usize) :
+  (offsets : alloc.vec.Vec Std.Usize) (padding : Std.Usize) (pc : Std.Usize)
+  (start : Std.Usize) :
   RustM (alloc.vec.Vec Std.Usize)
   := do
   loop
-    (fun offsets1 => native.emit_loop0_loop0.body code pc offsets1)
+    (fun offsets1 => native.emit_loop0_loop0.body padding pc start offsets1)
+    offsets
+
+/-- [llvmbpf_compiler_core::native::emit]: loop body 2:
+    Source: 'compiler/core/src/native.rs', lines 32:12-38:13 -/
+@[rust_loop_body]
+def native.emit_loop0_loop1.body
+  (arch : Std.U32) (offsets : alloc.vec.Vec Std.Usize) (pc : Std.Usize)
+  (code : alloc.vec.Vec Std.U8) :
+  RustM (ControlFlow (alloc.vec.Vec Std.U8) (alloc.vec.Vec Std.U8))
+  := do
+  let i ← alloc.vec.Vec.len code
+  let i1 ←
+    alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+      (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) offsets pc
+  if i < i1
+  then
+    if arch = 1#u32
+    then let code1 ← alloc.vec.Vec.push code 144#u8
+         ok (cont code1)
+    else let code1 ← native.word code 3573751839#u32
+         ok (cont code1)
+  else ok (done code)
+
+/-- [llvmbpf_compiler_core::native::emit]: loop 2:
+    Source: 'compiler/core/src/native.rs', lines 32:12-38:13 -/
+@[rust_loop]
+def native.emit_loop0_loop1
+  (arch : Std.U32) (offsets : alloc.vec.Vec Std.Usize)
+  (code : alloc.vec.Vec Std.U8) (pc : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun code1 => native.emit_loop0_loop1.body arch offsets pc code1)
+    code
+
+/-- [llvmbpf_compiler_core::native::emit]: loop body 3:
+    Source: 'compiler/core/src/native.rs', lines 58:12-60:13 -/
+@[rust_loop_body]
+def native.emit_loop0_loop2.body
+  (padding : Std.Usize) (pc : Std.Usize) (start : Std.Usize)
+  (offsets : alloc.vec.Vec Std.Usize) :
+  RustM (ControlFlow (alloc.vec.Vec Std.Usize) (alloc.vec.Vec Std.Usize))
+  := do
+  let i ← alloc.vec.Vec.len offsets
+  if i <= pc
+  then
+    let i1 ← start + padding
+    let offsets1 ← alloc.vec.Vec.push offsets i1
+    ok (cont offsets1)
+  else ok (done offsets)
+
+/-- [llvmbpf_compiler_core::native::emit]: loop 3:
+    Source: 'compiler/core/src/native.rs', lines 58:12-60:13 -/
+@[rust_loop]
+def native.emit_loop0_loop2
+  (offsets : alloc.vec.Vec Std.Usize) (padding : Std.Usize) (pc : Std.Usize)
+  (start : Std.Usize) :
+  RustM (alloc.vec.Vec Std.Usize)
+  := do
+  loop
+    (fun offsets1 => native.emit_loop0_loop2.body padding pc start offsets1)
     offsets
 
 /-- [llvmbpf_compiler_core::native::emit]: loop body 0:
-    Source: 'compiler/core/src/native.rs', lines 25:4-46:5 -/
+    Source: 'compiler/core/src/native.rs', lines 26:4-63:5 -/
 @[rust_loop_body]
 def native.emit_loop0.body
   (program : Module) (arch : Std.U32) (layout : Bool)
   (offsets : alloc.vec.Vec Std.Usize) (code : alloc.vec.Vec Std.U8)
-  (index : Std.Usize) :
+  (padding : Std.Usize) (index : Std.Usize) :
   RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × (alloc.vec.Vec Std.U8) ×
-    Std.Usize) ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.Usize)))
+    Std.Usize × Std.Usize) ((alloc.vec.Vec Std.Usize) × (alloc.vec.Vec
+    Std.U8) × Std.Usize))
   := do
   let i ← alloc.vec.Vec.len program.ops
   if index < i
@@ -5616,12 +5638,12 @@ def native.emit_loop0.body
       alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
         (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize × Bpf))
         program.ops index
+    let start ← alloc.vec.Vec.len code
     if layout
     then
-      let offsets1 ← native.emit_loop0_loop0 offsets code pc
-      let (op1, dest) ←
+      let (pc1, op1, dest) ←
         if layout
-        then ok (op, 0#usize)
+        then ok (pc, op, 0#usize)
         else
           do
           let i1 ←
@@ -5631,11 +5653,11 @@ def native.emit_loop0.body
             | Bpf.Branch _ _ _ _ t =>
               alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
                 (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize)
-                offsets1 t
+                offsets t
             | Bpf.Jump t =>
               alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
                 (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize)
-                offsets1 t
+                offsets t
             | Bpf.Load _ _ _ _ _ => ok 0#usize
             | Bpf.Store _ _ _ _ => ok 0#usize
             | Bpf.Atomic _ _ _ _ _ _ => ok 0#usize
@@ -5645,19 +5667,34 @@ def native.emit_loop0.body
             | Bpf.Local t =>
               alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
                 (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize)
-                offsets1 t
+                offsets t
             | Bpf.Exit => ok 0#usize
-          ok (op, i1)
+          ok (pc, op, i1)
       let code1 ←
         if arch = 1#u32
         then x86_64.emit code op1 dest
         else aarch64.emit code op1 dest
-      let index1 ← index + 1#usize
-      ok (cont (offsets1, code1, index1))
+      if layout
+      then
+        let i1 ← start + padding
+        let i2 ← validator.anchor i1
+        let next ← i2 + 256#usize
+        let i3 ← alloc.vec.Vec.len code1
+        let i4 ← i3 + padding
+        let padding1 ← if i4 > next
+                         then next - start
+                         else ok padding
+        let offsets1 ← native.emit_loop0_loop0 offsets padding1 pc1 start
+        let index1 ← index + 1#usize
+        ok (cont (offsets1, code1, padding1, index1))
+      else
+        let index1 ← index + 1#usize
+        ok (cont (offsets, code1, padding, index1))
     else
-      let (op1, dest) ←
+      let code1 ← native.emit_loop0_loop1 arch offsets code pc
+      let (pc1, op1, dest) ←
         if layout
-        then ok (op, 0#usize)
+        then ok (pc, op, 0#usize)
         else
           do
           let i1 ←
@@ -5683,44 +5720,61 @@ def native.emit_loop0.body
                 (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize)
                 offsets t
             | Bpf.Exit => ok 0#usize
-          ok (op, i1)
-      let code1 ←
+          ok (pc, op, i1)
+      let code2 ←
         if arch = 1#u32
-        then x86_64.emit code op1 dest
-        else aarch64.emit code op1 dest
-      let index1 ← index + 1#usize
-      ok (cont (offsets, code1, index1))
-  else ok (done (code, offsets))
+        then x86_64.emit code1 op1 dest
+        else aarch64.emit code1 op1 dest
+      if layout
+      then
+        let i1 ← start + padding
+        let i2 ← validator.anchor i1
+        let next ← i2 + 256#usize
+        let i3 ← alloc.vec.Vec.len code2
+        let i4 ← i3 + padding
+        let padding1 ← if i4 > next
+                         then next - start
+                         else ok padding
+        let offsets1 ← native.emit_loop0_loop2 offsets padding1 pc1 start
+        let index1 ← index + 1#usize
+        ok (cont (offsets1, code2, padding1, index1))
+      else
+        let index1 ← index + 1#usize
+        ok (cont (offsets, code2, padding, index1))
+  else ok (done (offsets, code, padding))
 
 /-- [llvmbpf_compiler_core::native::emit]: loop 0:
-    Source: 'compiler/core/src/native.rs', lines 25:4-46:5 -/
+    Source: 'compiler/core/src/native.rs', lines 26:4-63:5 -/
 @[rust_loop]
 def native.emit_loop0
   (program : Module) (arch : Std.U32) (offsets : alloc.vec.Vec Std.Usize)
-  (layout : Bool) (code : alloc.vec.Vec Std.U8) (index : Std.Usize) :
-  RustM ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.Usize))
+  (layout : Bool) (code : alloc.vec.Vec Std.U8) (padding : Std.Usize)
+  (index : Std.Usize) :
+  RustM ((alloc.vec.Vec Std.Usize) × (alloc.vec.Vec Std.U8) × Std.Usize)
   := do
   loop
-    (fun (offsets1, code1, index1) => native.emit_loop0.body program arch
-      layout offsets1 code1 index1)
-    (offsets, code, index)
+    (fun (offsets1, code1, padding1, index1) => native.emit_loop0.body program
+      arch layout offsets1 code1 padding1 index1)
+    (offsets, code, padding, index)
 
 /-- [llvmbpf_compiler_core::native::emit]:
-    Source: 'compiler/core/src/native.rs', lines 17:0-48:1 -/
+    Source: 'compiler/core/src/native.rs', lines 17:0-65:1 -/
 def native.emit
   (program : Module) (arch : Std.U32) (offsets : alloc.vec.Vec Std.Usize)
   (layout : Bool) :
-  RustM ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.Usize))
+  RustM (((alloc.vec.Vec Std.U8) × Std.Usize) × (alloc.vec.Vec Std.Usize))
   := do
   let code ← alloc.vec.Vec.new Std.U8
   let code1 ←
     if arch = 1#u32
     then x86_64.frame code false
     else aarch64.frame code false
-  native.emit_loop0 program arch offsets layout code1 0#usize
+  let (offsets1, code2, padding) ←
+    native.emit_loop0 program arch offsets layout code1 0#usize 0#usize
+  ok ((code2, padding), offsets1)
 
 /-- [llvmbpf_compiler_core::native::checked_image]:
-    Source: 'compiler/core/src/native.rs', lines 50:0-56:1 -/
+    Source: 'compiler/core/src/native.rs', lines 67:0-73:1 -/
 def native.checked_image
   (arch : Std.U32) (image : alloc.vec.Vec Std.U8) :
   RustM (core.option.Option (alloc.vec.Vec Std.U8))
@@ -5735,7 +5789,7 @@ def native.checked_image
   else ok core.option.Option.None
 
 /-- [llvmbpf_compiler_core::native::compile]:
-    Source: 'compiler/core/src/native.rs', lines 58:0-78:1 -/
+    Source: 'compiler/core/src/native.rs', lines 75:0-98:1 -/
 def native.compile
   (bytecode : Slice Std.U8) (arch : Std.U32) :
   RustM (core.option.Option (alloc.vec.Vec Std.U8))
@@ -5745,25 +5799,26 @@ def native.compile
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
     let offsets ← alloc.vec.Vec.new Std.Usize
-    let (v, offsets1) ← native.emit val arch offsets true
-    let size ← alloc.vec.Vec.len v
-    let i ← 1#usize <<< 27#i32
-    if size >= i
+    let ((layout, padding), offsets1) ← native.emit val arch offsets true
+    let i ← alloc.vec.Vec.len layout
+    let size ← i + padding
+    let i1 ← 1#usize <<< 27#i32
+    if size >= i1
     then ok core.option.Option.None
     else
-      let (code, _) ← native.emit val arch offsets1 false
+      let ((code, _), _) ← native.emit val arch offsets1 false
       let image ← alloc.vec.Vec.new Std.U8
       let image1 ← native.word image 1179664982#u32
-      let i1 ← arch <<< 16#i32
-      let i2 ← 1#u32 + i1
-      let image2 ← native.word image1 i2
+      let i2 ← arch <<< 16#i32
+      let i3 ← 1#u32 + i2
+      let image2 ← native.word image1 i3
       let image3 ← native.word image2 0#u32
-      let i3 ← lift (UScalar.cast .U32 size)
-      let image4 ← native.word image3 i3
+      let i4 ← lift (UScalar.cast .U32 size)
+      let image4 ← native.word image3 i4
       let image5 ← native.word image4 val.helpers
-      let i4 ← alloc.vec.Vec.len val.slots
-      let i5 ← lift (UScalar.cast .U32 i4)
-      let image6 ← native.word image5 i5
+      let i5 ← alloc.vec.Vec.len val.slots
+      let i6 ← lift (UScalar.cast .U32 i5)
+      let image6 ← native.word image5 i6
       let image7 ← native.word image6 0#u32
       let image8 ← native.word image7 0#u32
       let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref code
@@ -5774,7 +5829,7 @@ def native.compile
       (alloc.vec.Vec Std.U8) residual
 
 /-- [llvmbpf_compiler_core::native::compile_native_x86_64]:
-    Source: 'compiler/core/src/native.rs', lines 80:0-82:1
+    Source: 'compiler/core/src/native.rs', lines 100:0-102:1
     Visibility: public -/
 def native.compile_native_x86_64
   (bytecode : Slice Std.U8) :
@@ -5783,7 +5838,7 @@ def native.compile_native_x86_64
   native.compile bytecode 1#u32
 
 /-- [llvmbpf_compiler_core::native::compile_native_aarch64]:
-    Source: 'compiler/core/src/native.rs', lines 84:0-86:1
+    Source: 'compiler/core/src/native.rs', lines 104:0-106:1
     Visibility: public -/
 def native.compile_native_aarch64
   (bytecode : Slice Std.U8) :

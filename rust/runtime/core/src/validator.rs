@@ -100,7 +100,7 @@ fn x86_size(code: &[u8], pos: usize) -> usize {
         return x86_lookup(code, pos);
     }
     match op {
-        0x55 | 0x5d | 0xc3 => 1,
+        0x90 | 0x55 | 0x5d | 0xc3 => 1,
         0xe8 | 0xe9 | 0xb9 => 5,
         0xeb | 0x74 | 0x75 => 2,
         0x0f if left >= 2 && matches!(code[pos+1], 0x82..=0x87 | 0x8c..=0x8f) => 6,
@@ -345,7 +345,7 @@ fn size(arch: u32, code: &[u8], pos: usize) -> usize {
     let insn = little(code, pos);
     if insn == 0xf9402fa9 {
         arm_lookup(code, pos)
-    } else if arm_allowed(insn) {
+    } else if insn == 0xd503201f || arm_allowed(insn) {
         4
     } else {
         0
@@ -376,11 +376,17 @@ fn branch(arch: u32, code: &[u8], pos: usize, end: usize) -> Option<i64> {
     }
 }
 
+// Every 256-byte boundary is a decoder restart point. The complete
+// sequential pass rejects any instruction or dispatch crossing one.
+pub(crate) fn anchor(pos: usize) -> usize {
+    pos / 256 * 256
+}
+
 fn boundary(arch: u32, code: &[u8], target: i64) -> bool {
     if target < 0 || target >= code.len() as i64 {
         return false;
     }
-    let mut pos = 0;
+    let mut pos = anchor(target as usize);
     while pos < target as usize {
         let len = size(arch, code, pos);
         if len == 0 {
@@ -422,7 +428,7 @@ fn valid_step(arch: u32, code: &[u8], pos: usize, end: usize) -> bool {
     if end <= pos || end > code.len() || (end == code.len() && !terminal(arch, code, pos)) {
         return false;
     }
-    if !user_opcode(arch, code, pos) {
+    if end > anchor(pos) + 256 || !user_opcode(arch, code, pos) {
         return false;
     }
     match branch(arch, code, pos, end) {

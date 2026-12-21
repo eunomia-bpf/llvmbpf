@@ -158,3 +158,11 @@ for code in sorted(programs):
             assert result == lean, (arch, backend, code.hex(), result, lean)
 print(f"{len(programs)} verified IR modules, {len(programs) * 2} matching returns per backend, "
       f"{len(bad)} rejected programs, residual relocations rejected")
+
+# Each branch points at the next instruction. This used to trigger a new
+# full-prefix decode for every destination in the compiler and loader.
+heavy = ins(0x15, dst=1) * 32_000 + end
+for arch, cmd in targets:
+    image = emit(heavy, arch)
+    assert image and sp.check_output(cmd, input=image) == b"0\n"
+print("Compiled, loaded and executed 32,000 branches on both targets")

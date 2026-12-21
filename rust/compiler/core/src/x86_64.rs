@@ -65,49 +65,45 @@ fn width(code: &mut Vec<u8>, wide: bool) {
 }
 
 fn division(code: &mut Vec<u8>, wide: bool, signed: bool, rem: bool) {
-    // Zero divisor: retain the dividend for remainder, clear it for quotient.
+    // Each REX.W prefix adds one byte. Account for all short jumps before
+    // writing anything so no displacement needs a mutable backpatch.
+    let rex = if wide { 1 } else { 0 };
+    let transfer = if rem { 2 + rex } else { 0 };
+    let divide = if signed { 3 + 2 * rex } else { 4 + rex };
+    let ordinary = divide + transfer;
+    let overflow_guard = if signed { 9 + 2 * rex } else { 0 };
+
     width(code, wide);
     bytes(code, &[0x85, 0xc9, 0x75, if rem && wide { 2 } else { 4 }]);
+    // Zero divisor: retain the dividend for remainder, clear it for quotient.
     if !rem {
         bytes(code, &[0x31, 0xc0]);
     } else if !wide {
         bytes(code, &[0x89, 0xc0]);
     }
-    bytes(code, &[0xeb, 0]);
-    let zero = code.len() - 1;
+    bytes(code, &[0xeb, overflow_guard + ordinary]);
     if signed {
         // Negation wraps, including MIN / -1, and never raises #DE.
         width(code, wide);
-        bytes(code, &[0x83, 0xf9, 0xff, 0x75, 0]);
-        let ordinary = code.len() - 1;
+        bytes(code, &[0x83, 0xf9, 0xff, 0x75, 4 + rex]);
         width(code, wide);
         if rem {
             bytes(code, &[0x31, 0xc0]);
         } else {
             bytes(code, &[0xf7, 0xd8]);
         }
-        bytes(code, &[0xeb, 0]);
-        let minus_one = code.len() - 1;
-        code[ordinary] = (minus_one - ordinary) as u8;
+        bytes(code, &[0xeb, ordinary]);
         width(code, wide);
         code.push(0x99);
-        width(code, wide);
-        bytes(code, &[0xf7, 0xf9]);
-        if rem {
-            width(code, wide);
-            bytes(code, &[0x89, 0xd0]);
-        }
-        code[minus_one] = (code.len() - minus_one - 1) as u8;
     } else {
         bytes(code, &[0x31, 0xd2]);
-        width(code, wide);
-        bytes(code, &[0xf7, 0xf1]);
-        if rem {
-            width(code, wide);
-            bytes(code, &[0x89, 0xd0]);
-        }
     }
-    code[zero] = (code.len() - zero - 1) as u8;
+    width(code, wide);
+    bytes(code, &[0xf7, if signed { 0xf9 } else { 0xf1 }]);
+    if rem {
+        width(code, wide);
+        bytes(code, &[0x89, 0xd0]);
+    }
 }
 
 fn arithmetic(code: &mut Vec<u8>, wide: bool, op: &Alu) {

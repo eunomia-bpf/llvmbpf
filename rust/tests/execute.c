@@ -11,7 +11,7 @@ static uint64_t sum(uint64_t a, uint64_t b, uint64_t c, uint64_t d, uint64_t e)
 
 int main(int argc, char **argv)
 {
-    uint8_t code[65536];
+    static uint8_t code[1 << 20];
     size_t n = fread(code, 1, sizeof(code), stdin);
     assert(n && feof(stdin));
     llvmbpf_image image = {0};

@@ -13,3 +13,15 @@ fn distinguish_immediates_from_instructions() {
     assert!(!verify_native(2, &ret, 1));
     assert!(!verify_native(3, &ret, 0));
 }
+
+#[test]
+fn restart_points_cannot_split_an_instruction() {
+    let mut code = [0x90; 266];
+    code[255] = 0x48;
+    code[256] = 0xb8;
+    code[265] = 0xc3;
+    assert!(!verify_native(1, &code, 0));
+    code[255] = 0x90;
+    code[256] = 0x90;
+    assert!(verify_native(1, &code, 0));
+}

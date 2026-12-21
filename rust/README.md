@@ -24,7 +24,9 @@ minimum helper table length, LDDW count, flags and reserved. Architecture 1
 is x86-64 and 2 is AArch64. Flags and reserved must be zero. Direct images
 have entry offset zero and contain only instructions. The compiler records
 byte offsets in a layout pass and emits fixed-length relative branches
-in a second pass. Code size is limited to less than 128 MiB for the AArch64
+in a second pass. It inserts NOPs as needed so that no decoded unit crosses
+a 256-byte boundary. Each branch destination can then be checked by scanning
+at most one such region. Code size is limited to less than 128 MiB for the AArch64
 branch range. The loader copies it onto fresh
 writable pages, switches them to read-execute and synchronizes AArch64 caches.
 

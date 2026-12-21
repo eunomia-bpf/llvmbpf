@@ -1226,6 +1226,7 @@ def validator.x86_size
   then validator.x86_lookup code pos
   else
     match op with
+    | 144#uscalar => ok 1#usize
     | 85#uscalar => ok 1#usize
     | 93#uscalar => ok 1#usize
     | 195#uscalar => ok 1#usize
@@ -2192,10 +2193,13 @@ def validator.size
       if insn = 4181733289#u32
       then validator.arm_lookup code pos
       else
-        let b ← validator.arm_allowed insn
-        if b
+        if insn = 3573751839#u32
         then ok 4#usize
-        else ok 0#usize
+        else
+          let b ← validator.arm_allowed insn
+          if b
+          then ok 4#usize
+          else ok 0#usize
 
 /-- [llvmbpf_runtime_core::validator::branch]:
     Source: 'runtime/core/src/validator.rs', lines 357:0-377:1 -/
@@ -2299,8 +2303,14 @@ def validator.branch
           ok (core.option.Option.Some i7)
         else ok core.option.Option.None
 
+/-- [llvmbpf_runtime_core::validator::anchor]:
+    Source: 'runtime/core/src/validator.rs', lines 381:0-383:1 -/
+def validator.anchor (pos : Std.Usize) : RustM Std.Usize := do
+  let i ← pos / 256#usize
+  i * 256#usize
+
 /-- [llvmbpf_runtime_core::validator::boundary]: loop body 0:
-    Source: 'runtime/core/src/validator.rs', lines 384:4-392:1 -/
+    Source: 'runtime/core/src/validator.rs', lines 390:4-398:1 -/
 @[rust_loop_body]
 def validator.boundary_loop.body
   (arch : Std.U32) (code : Slice Std.U8) (target : Std.I64) (pos : Std.Usize) :
@@ -2318,7 +2328,7 @@ def validator.boundary_loop.body
        ok (done (pos = i1))
 
 /-- [llvmbpf_runtime_core::validator::boundary]: loop 0:
-    Source: 'runtime/core/src/validator.rs', lines 384:4-392:1 -/
+    Source: 'runtime/core/src/validator.rs', lines 390:4-398:1 -/
 @[rust_loop]
 def validator.boundary_loop
   (arch : Std.U32) (code : Slice Std.U8) (target : Std.I64) (pos : Std.Usize) :
@@ -2329,7 +2339,7 @@ def validator.boundary_loop
     pos
 
 /-- [llvmbpf_runtime_core::validator::boundary]:
-    Source: 'runtime/core/src/validator.rs', lines 379:0-392:1 -/
+    Source: 'runtime/core/src/validator.rs', lines 385:0-398:1 -/
 def validator.boundary
   (arch : Std.U32) (code : Slice Std.U8) (target : Std.I64) : RustM Bool := do
   if target < 0#i64
@@ -2339,10 +2349,13 @@ def validator.boundary
     let i1 ← lift (UScalar.hcast .I64 i)
     if target >= i1
     then ok false
-    else validator.boundary_loop arch code target 0#usize
+    else
+      let i2 ← lift (IScalar.hcast .Usize target)
+      let pos ← validator.anchor i2
+      validator.boundary_loop arch code target pos
 
 /-- [llvmbpf_runtime_core::validator::terminal]:
-    Source: 'runtime/core/src/validator.rs', lines 394:0-401:1 -/
+    Source: 'runtime/core/src/validator.rs', lines 400:0-407:1 -/
 def validator.terminal
   (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) : RustM Bool := do
   if arch = 1#u32
@@ -2361,7 +2374,7 @@ def validator.terminal
          ok (i = 5#u32)
 
 /-- [llvmbpf_runtime_core::validator::user_opcode]:
-    Source: 'runtime/core/src/validator.rs', lines 405:0-419:1 -/
+    Source: 'runtime/core/src/validator.rs', lines 411:0-425:1 -/
 def validator.user_opcode
   (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) : RustM Bool := do
   if arch = 2#u32
@@ -2400,7 +2413,7 @@ def validator.user_opcode
       else ok false
 
 /-- [llvmbpf_runtime_core::validator::valid_step]:
-    Source: 'runtime/core/src/validator.rs', lines 421:0-432:1 -/
+    Source: 'runtime/core/src/validator.rs', lines 427:0-438:1 -/
 def validator.valid_step
   (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize)
   («end» : Std.Usize) :
@@ -2418,8 +2431,29 @@ def validator.valid_step
         let b ← validator.terminal arch code pos
         if b
         then
-          let b1 ← validator.user_opcode arch code pos
-          if b1
+          let i1 ← validator.anchor pos
+          let i2 ← i1 + 256#usize
+          if «end» > i2
+          then ok false
+          else
+            let b1 ← validator.user_opcode arch code pos
+            if b1
+            then
+              let o ← validator.branch arch code pos «end»
+              match o with
+              | core.option.Option.None => ok true
+              | core.option.Option.Some target =>
+                validator.boundary arch code target
+            else ok false
+        else ok false
+      else
+        let i1 ← validator.anchor pos
+        let i2 ← i1 + 256#usize
+        if «end» > i2
+        then ok false
+        else
+          let b ← validator.user_opcode arch code pos
+          if b
           then
             let o ← validator.branch arch code pos «end»
             match o with
@@ -2427,20 +2461,9 @@ def validator.valid_step
             | core.option.Option.Some target =>
               validator.boundary arch code target
           else ok false
-        else ok false
-      else
-        let b ← validator.user_opcode arch code pos
-        if b
-        then
-          let o ← validator.branch arch code pos «end»
-          match o with
-          | core.option.Option.None => ok true
-          | core.option.Option.Some target =>
-            validator.boundary arch code target
-        else ok false
 
 /-- [llvmbpf_runtime_core::validator::scan]: loop body 0:
-    Source: 'runtime/core/src/validator.rs', lines 444:4-448:5 -/
+    Source: 'runtime/core/src/validator.rs', lines 450:4-454:5 -/
 @[rust_loop_body]
 def validator.scan_loop.body
   (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) (valid : Bool) :
@@ -2459,7 +2482,7 @@ def validator.scan_loop.body
   else ok (done valid)
 
 /-- [llvmbpf_runtime_core::validator::scan]: loop 0:
-    Source: 'runtime/core/src/validator.rs', lines 444:4-448:5 -/
+    Source: 'runtime/core/src/validator.rs', lines 450:4-454:5 -/
 @[rust_loop]
 def validator.scan_loop
   (arch : Std.U32) (code : Slice Std.U8) (pos : Std.Usize) (valid : Bool) :
@@ -2470,13 +2493,13 @@ def validator.scan_loop
     (pos, valid)
 
 /-- [llvmbpf_runtime_core::validator::scan]:
-    Source: 'runtime/core/src/validator.rs', lines 441:0-450:1 -/
+    Source: 'runtime/core/src/validator.rs', lines 447:0-456:1 -/
 @[reducible]
 def validator.scan (arch : Std.U32) (code : Slice Std.U8) : RustM Bool := do
   validator.scan_loop arch code 0#usize true
 
 /-- [llvmbpf_runtime_core::validator::verify_native]:
-    Source: 'runtime/core/src/validator.rs', lines 434:0-439:1
+    Source: 'runtime/core/src/validator.rs', lines 440:0-445:1
     Visibility: public -/
 def validator.verify_native
   (arch : Std.U32) (code : Slice Std.U8) (entry : Std.Usize) : RustM Bool := do

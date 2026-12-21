@@ -14,19 +14,27 @@ pub(crate) fn word(code: &mut Vec<u8>, value: u32) {
 
 // The first pass records offsets indexed by wire PC (including LDDW holes).
 // All branches have fixed lengths, so the second pass needs no relocations.
-fn emit(program: &Module, arch: u32, offsets: &mut Vec<usize>, layout: bool) -> Vec<u8> {
+fn emit(program: &Module, arch: u32, offsets: &mut Vec<usize>, layout: bool) -> (Vec<u8>, usize) {
     let mut code = Vec::new();
     if arch == 1 {
         x86_64::frame(&mut code, false);
     } else {
         aarch64::frame(&mut code, false);
     }
+    let mut padding = 0;
     let mut index = 0;
     while index < program.ops.len() {
         let (pc, op) = &program.ops[index];
-        if layout {
-            while offsets.len() <= *pc {
-                offsets.push(code.len());
+        // The layout pass counts padding without materializing it. The
+        // second pass fills gaps before emitting PC-relative instructions.
+        let start = code.len();
+        if !layout {
+            while code.len() < offsets[*pc] {
+                if arch == 1 {
+                    code.push(0x90);
+                } else {
+                    word(&mut code, 0xd503201f);
+                }
             }
         }
         let dest = if layout {
@@ -42,9 +50,18 @@ fn emit(program: &Module, arch: u32, offsets: &mut Vec<usize>, layout: bool) -> 
         } else {
             aarch64::emit(&mut code, op, dest);
         }
+        if layout {
+            let next = validator::anchor(start + padding) + 256;
+            if code.len() + padding > next {
+                padding = next - start;
+            }
+            while offsets.len() <= *pc {
+                offsets.push(start + padding);
+            }
+        }
         index += 1;
     }
-    code
+    (code, padding)
 }
 
 fn checked_image(arch: u32, image: Vec<u8>) -> Option<Vec<u8>> {
@@ -58,12 +75,15 @@ fn checked_image(arch: u32, image: Vec<u8>) -> Option<Vec<u8>> {
 fn compile(bytecode: &[u8], arch: u32) -> Option<Vec<u8>> {
     let program = decode_program(bytecode)?;
     let mut offsets = Vec::new();
-    let size = emit(&program, arch, &mut offsets, true).len();
+    let size = {
+        let (layout, padding) = emit(&program, arch, &mut offsets, true);
+        layout.len() + padding
+    };
     // AArch64 B has a signed 26-bit displacement in words.
     if size >= 1 << 27 {
         return None;
     }
-    let code = emit(&program, arch, &mut offsets, false);
+    let (code, _) = emit(&program, arch, &mut offsets, false);
     let mut image = Vec::new();
     word(&mut image, 0x46504256);
     word(&mut image, 1 + (arch << 16));

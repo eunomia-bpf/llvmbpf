@@ -41,6 +41,38 @@ decreasing_by
   have hp : p.val < (IScalar.hcast .Usize target).val := by assumption
   omega
 
+
+theorem anchor_exact {p a : Std.Usize} (h : anchor p = ok a) :
+    a.val = p.val / 256 * 256 := by
+  unfold anchor at h
+  obtain ⟨i, div, mul⟩ := bind_success h
+  have eq := UScalar.tryMk_eq .Usize (i.val * (256#usize).val)
+  change UScalar.tryMk .Usize (i.val * (256#usize).val) = ok a at mul
+  rw [mul] at eq
+  simp at eq
+  have dv := UScalar.div_spec p (y := 256#usize) (by decide)
+  rw [div] at dv
+  simp at dv
+  omega
+
+theorem target_cast {t : Std.I64} {length : Std.Usize}
+    (lo : 0#i64 ≤ t) (hi : t < UScalar.hcast .I64 length) :
+    (IScalar.hcast .Usize t).val < length.val := by
+  change (0 : Int) ≤ t.val at lo
+  change t.val < (UScalar.hcast .I64 length).val at hi
+  rw [IScalar.hcast_val_eq]
+  rw [UScalar.hcast_val_eq] at hi
+  change t.val < Int.bmod length.val 18446744073709551616 at hi
+  simp only [Int.bmod] at hi
+  have bound : t.val < length.val := by norm_num at hi; split_ifs at hi <;> omega
+  obtain ⟨n, hn⟩ := Int.eq_ofNat_of_zero_le lo
+  have cast : (2 : Int) ^ UScalarTy.Usize.numBits = ((2 ^ UScalarTy.Usize.numBits : Nat) : Int) := by rw [Nat.cast_pow, Nat.cast_ofNat]
+  rw [hn, cast, ← Int.natCast_emod, Int.toNat_natCast]
+  exact lt_of_le_of_lt (Nat.mod_le _ _) (by omega)
+
+def Restarts (arch : Std.U32) (code : Slice Std.U8) (length : Std.Usize) : Prop :=
+  ∀ a : Std.Usize, a.val % 256 = 0 → a.val ≤ length.val → NativeBoundary arch code a
+
 def Landing (arch : Std.U32) (code : Slice Std.U8) (length : Std.Usize)
     (target : Std.I64) : Prop :=
   0#i64 ≤ target ∧ target < UScalar.hcast .I64 length ∧
@@ -48,14 +80,18 @@ def Landing (arch : Std.U32) (code : Slice Std.U8) (length : Std.Usize)
 
 theorem branch_lands {arch : Std.U32} {code : Slice Std.U8} {length : Std.Usize}
     (hl : core.slice.Slice.len code = ok length) (t : Std.I64)
-    (run : boundary arch code t = ok true) : Landing arch code length t := by
+    (starts : Restarts arch code length) (run : boundary arch code t = ok true) : Landing arch code length t := by
   simp only [boundary, hl, lift, bind_ok] at run
   split at run
   · simp at run
   split at run
   · simp at run
-  exact ⟨le_of_not_gt (by assumption), lt_of_not_ge (by assumption),
-    landing_scan arch code t _ .start run⟩
+  obtain ⟨a, block, run⟩ := bind_success run
+  have lo : 0#i64 ≤ t := le_of_not_gt (by assumption)
+  have hi : t < UScalar.hcast .I64 length := lt_of_not_ge (by assumption)
+  have bound := target_cast lo hi
+  have eq := anchor_exact block
+  exact ⟨lo, hi, landing_scan arch code t a (starts a (by omega) (by omega)) run⟩
 
 def Targets (arch : Std.U32) (code : Slice Std.U8) (length p q : Std.Usize) : Prop :=
   ∀ t, branch arch code p q = ok (.Some t) → Landing arch code length t
@@ -65,13 +101,16 @@ inductive NativeScan (arch : Std.U32) (code : Slice Std.U8) (length : Std.Usize)
   | done : NativeScan arch code length length
   | step {p n q} : size arch code p = ok n → (p + n : RustM _) = ok q →
       p < q → q ≤ length → user_opcode arch code p = ok true →
-      Targets arch code length p q → NativeScan arch code length q →
+      q.val ≤ p.val / 256 * 256 + 256 →
+      (Restarts arch code length → Targets arch code length p q) → NativeScan arch code length q →
       NativeScan arch code length p
 
 theorem native_step_sound {arch : Std.U32} {code : Slice Std.U8} {length p q : Std.Usize}
     (hl : core.slice.Slice.len code = ok length)
     (h : valid_step arch code p q = ok true) :
-    p < q ∧ q ≤ length ∧ user_opcode arch code p = ok true ∧ Targets arch code length p q := by
+    p < q ∧ q ≤ length ∧ user_opcode arch code p = ok true ∧
+      q.val ≤ p.val / 256 * 256 + 256 ∧
+      (Restarts arch code length → Targets arch code length p q) := by
   simp only [valid_step, hl, bind_ok] at h
   split at h
   · simp at h
@@ -79,23 +118,24 @@ theorem native_step_sound {arch : Std.U32} {code : Slice Std.U8} {length p q : S
   · simp at h
   refine ⟨lt_of_not_ge (by assumption), le_of_not_gt (by assumption), ?_⟩
   split at h
-  · obtain ⟨b, _, h⟩ := bind_success h
+  case' isTrue =>
+    obtain ⟨b, _, h⟩ := bind_success h
     cases b
+    · simp at h
+  all_goals
+    obtain ⟨a, start, h⟩ := bind_success h
+    obtain ⟨limit, add, h⟩ := bind_success h
+    split at h
     · simp at h
     obtain ⟨pass, hp, h⟩ := bind_success h
     cases pass
     · simp at h
-    refine ⟨hp, ?_⟩
-    intro t ht
+    have bound : q.val ≤ limit.val := le_of_not_gt (by assumption)
+    rw [add_value add, anchor_exact start] at bound
+    refine ⟨hp, by simpa using bound, ?_⟩
+    intro starts t ht
     simp only [ht, bind_ok] at h
-    exact branch_lands hl t h
-  · obtain ⟨pass, hp, h⟩ := bind_success h
-    cases pass
-    · simp at h
-    refine ⟨hp, ?_⟩
-    intro t ht
-    simp only [ht, bind_ok] at h
-    exact branch_lands hl t h
+    exact branch_lands hl t starts h
 
 theorem scan_sound (arch : Std.U32) (code : Slice Std.U8) (length p : Std.Usize)
     (hl : core.slice.Slice.len code = ok length) (hp : p ≤ length)
@@ -115,8 +155,8 @@ theorem scan_sound (arch : Std.U32) (code : Slice Std.U8) (length p : Std.Usize)
     · unfold scan_loop at rest
       rw [loop.eq_def] at rest
       simp [scan_loop.body] at rest
-    obtain ⟨inc, bound, user, landing⟩ := native_step_sound hl good
-    exact .step hs plus inc bound user landing (scan_sound arch code length q hl bound rest)
+    obtain ⟨inc, bound, user, fits, landing⟩ := native_step_sound hl good
+    exact .step hs plus inc bound user fits landing (scan_sound arch code length q hl bound rest)
   · have eq := le_antisymm hp (le_of_not_gt (by assumption))
     rw [eq]
     exact .done
@@ -167,17 +207,40 @@ inductive AllHeads (arch : Std.U32) (code : Slice Std.U8) (length : Std.Usize)
       p < q → q ≤ length → user p → Targets arch code length p q →
       AllHeads arch code length user q → AllHeads arch code length user p
 
+-- No decoded unit can cover a restart point in its interior. Consequently
+-- a scan from the nearest restart is a suffix of the scan from the entry.
+theorem restart_boundary {arch : Std.U32} {code : Slice Std.U8} {length p : Std.Usize}
+    (scanned : NativeScan arch code length p) (a : Std.Usize)
+    (aligned : a.val % 256 = 0) (last : a.val ≤ length.val)
+    (before : p.val ≤ a.val) (atPc : NativeBoundary arch code p) :
+    NativeBoundary arch code a := by
+  induction scanned with
+  | done =>
+    have eq : length = a := by scalar_tac
+    exact eq ▸ atPc
+  | @step p n q hs plus inc _ _ fits _ _ ih =>
+    by_cases eq : p = a
+    · exact eq ▸ atPc
+    have lt : p.val < a.val := by scalar_tac
+    have next : q.val ≤ a.val := by omega
+    have pos : n ≠ 0#usize := by
+      have := add_value plus
+      scalar_tac
+    exact ih next (.next atPc hs pos plus)
+
 theorem checked_heads {arch : Std.U32} {code : Slice Std.U8} {entry : Std.Usize}
     (run : verify_native arch code entry = ok true) (user : Std.Usize → Prop)
     (spec : ∀ p, user_opcode arch code p = ok true → user p) :
     ∃ length, core.slice.Slice.len code = ok length ∧ AllHeads arch code length user 0#usize := by
   obtain ⟨length, hl, scanned⟩ := native_scan_complete _ _ _ run
   refine ⟨length, hl, ?_⟩
+  have starts : Restarts arch code length := fun a aligned last =>
+    restart_boundary scanned a aligned last (by scalar_tac) .start
   generalize eq : 0#usize = startPc at scanned ⊢
   clear eq
   induction scanned with
   | done => exact .done
-  | step hs add lt le guard targets _ ih => exact .step hs add lt le (spec _ guard) targets ih
+  | step hs add lt le guard _ targets _ ih => exact .step hs add lt le (spec _ guard) (targets starts) ih
 
 theorem verify_native_no_priv_arm64 (code : Slice Std.U8) (entry : Std.Usize)
     (run : verify_native 2#u32 code entry = ok true) :
@@ -233,9 +296,10 @@ theorem compiled_checked (source : Slice Std.U8) (arch : Std.U32) (image : Slice
     obtain ⟨⟨_, _⟩, _, compiled⟩ := bind_success compiled
     obtain ⟨_, _, compiled⟩ := bind_success compiled
     obtain ⟨_, _, compiled⟩ := bind_success compiled
+    obtain ⟨_, _, compiled⟩ := bind_success compiled
     split at compiled
     · simp at compiled
-    obtain ⟨⟨_, _⟩, _, compiled⟩ := bind_success compiled
+    obtain ⟨⟨⟨_, _⟩, _⟩, _, compiled⟩ := bind_success compiled
     iterate 16
       obtain ⟨_, _, compiled⟩ := bind_success compiled
     unfold native.checked_image at compiled
@@ -282,4 +346,22 @@ decreasing_by
   have bound : i.val < length.val := by assumption
   simp at eq
   omega
+
+def directArithmetic (wide : Bool) (op : Alu) : Prop :=
+  match op with
+  | .Div .. => False
+  | .Sx bits => bits = 8#u8 ∨ bits = 16#u8 ∨ (wide = true ∧ bits = 32#u8)
+  | _ => True
+
+
+-- These are the legal sign-extension widths. Division uses a multi-instruction
+-- sequence with its own proof on each target.
+def legalArithmetic (wide : Bool) (op : Alu) : Prop :=
+  match op with
+  | .Div .. => True
+  | _ => directArithmetic wide op
+
+def arithmeticWriteback (s : State) (dst : Std.U8) (result : Option (BitVec 64)) :=
+  result.map (writeReg (advance s) dst.val)
+
 end VerifiedBpf

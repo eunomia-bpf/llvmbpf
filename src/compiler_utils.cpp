@@ -196,37 +196,19 @@ emitJmpLoadSrcAndDstAndZero(const ebpf_inst &inst, llvm::Value **regs,
 
 llvm::Expected<llvm::BasicBlock *>
 loadJmpDstBlock(uint32_t pc, const ebpf_inst &inst,
-		const std::map<uint32_t, llvm::BasicBlock *> &instBlocks,
-		bool useOffset)
+		const std::map<uint32_t, llvm::BasicBlock *> &instBlocks)
 {
-	SPDLOG_TRACE("pc {} request jump to {}", pc,
-		     (int64_t)pc + 1 + (useOffset ? inst.offset : inst.imm));
-	uint32_t dstBlkId = pc + 1 + (useOffset ? inst.offset : inst.imm);
-	if (auto itr = instBlocks.find(dstBlkId); itr != instBlocks.end()) {
-		return itr->second;
-	} else {
-		return llvm::make_error<llvm::StringError>(
-			"Instruction at pc=" + std::to_string(pc) +
-				" is going to jump to an illegal position " +
-				std::to_string(dstBlkId),
-			llvm::inconvertibleErrorCode());
+	const auto dstBlkId = branch_target(pc, inst);
+	if (dstBlkId >= 0 && dstBlkId <= UINT32_MAX) {
+		auto itr = instBlocks.find(static_cast<uint32_t>(dstBlkId));
+		if (itr != instBlocks.end())
+			return itr->second;
 	}
-}
-
-llvm::Expected<llvm::BasicBlock *>
-loadCallDstBlock(uint32_t pc, const ebpf_inst &inst,
-		 const std::map<uint32_t, llvm::BasicBlock *> &instBlocks)
-{
-	uint32_t dstBlkId = pc + 1 + inst.imm;
-	if (auto itr = instBlocks.find(dstBlkId); itr != instBlocks.end()) {
-		return itr->second;
-	} else {
-		return llvm::make_error<llvm::StringError>(
-			"Instruction at pc=" + std::to_string(pc) +
-				" is going to jump to an illegal position " +
-				std::to_string(dstBlkId),
-			llvm::inconvertibleErrorCode());
-	}
+	return llvm::make_error<llvm::StringError>(
+		"Instruction at pc=" + std::to_string(pc) +
+			" is going to jump to an illegal position " +
+			std::to_string(dstBlkId),
+		llvm::inconvertibleErrorCode());
 }
 
 llvm::Expected<llvm::BasicBlock *>
@@ -249,7 +231,7 @@ llvm::Expected<std::pair<llvm::BasicBlock *, llvm::BasicBlock *> >
 localJmpDstAndNextBlk(uint32_t pc, const ebpf_inst &inst,
 		      const std::map<uint32_t, llvm::BasicBlock *> &instBlocks)
 {
-	if (auto dst = loadJmpDstBlock(pc, inst, instBlocks, true); dst) {
+	if (auto dst = loadJmpDstBlock(pc, inst, instBlocks); dst) {
 		if (auto next = loadJmpNextBlock(pc, inst, instBlocks); next) {
 			return std::make_pair(dst.get(), next.get());
 		} else {

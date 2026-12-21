@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
+#include <cerrno>
 #include <cstdint>
 #include <iostream>
 #include <vector>
@@ -164,6 +165,12 @@ TEST_CASE("Test AOT compilation and loading")
 
 		auto func = vm.load_aot_object(object_code);
 		REQUIRE(func.has_value());
+
+		// A loader without source instructions cannot re-emit the object for sizing.
+		bpftime::llvmbpf_vm loader;
+		REQUIRE(loader.load_aot_object(object_code));
+		REQUIRE_FALSE(loader.get_compiled_code());
+		REQUIRE(loader.get_error_message() == "No instructions provided");
 	}
 
 	SECTION("Load AOT object after JIT compilation")
@@ -634,3 +641,89 @@ TEST_CASE("Nested local calls preserve each BPF stack frame", "[stack]")
 	REQUIRE(result == 83);
 }
 #endif
+
+TEST_CASE("VM rejects invalid sizes and can reload after repeated unload")
+{
+	bpftime::llvmbpf_vm vm;
+	const ebpf_inst code[] = { { EBPF_OP_MOV64_IMM, 0, 0, 0, 42 },
+				   { EBPF_OP_EXIT } };
+	REQUIRE(vm.load_code(nullptr, sizeof(code)) == -EINVAL);
+	REQUIRE(vm.load_code(code, 0) == -EINVAL);
+	REQUIRE(vm.get_error_message() == "No instructions provided");
+	if constexpr (SIZE_MAX / sizeof(ebpf_inst) >= UINT32_MAX) {
+		REQUIRE(vm.load_code(code,
+				     size_t(UINT32_MAX) * sizeof(ebpf_inst)) ==
+			-E2BIG);
+		REQUIRE(vm.get_error_message() == "Too many instructions");
+	}
+
+	REQUIRE(vm.load_code(code, sizeof(code)) == 0);
+	vm.unload_code();
+	vm.unload_code();
+	uint64_t result = 123;
+	REQUIRE(vm.exec(nullptr, 0, result) == -1);
+	REQUIRE(result == 123);
+	REQUIRE_FALSE(vm.do_aot_compile());
+	REQUIRE(vm.get_error_message() == "No instructions provided");
+	REQUIRE(vm.load_code(code, sizeof(code)) == 0);
+	REQUIRE(vm.exec(nullptr, 0, result) == 0);
+	REQUIRE(result == 42);
+}
+
+TEST_CASE("VM validates array map dimensions before reserving a handle")
+{
+	bpftime::llvmbpf_vm vm;
+	bpftime::array_map_descriptor map{};
+	map.key_size = 8;
+	REQUIRE(vm.register_array_map(map) == -EINVAL);
+	REQUIRE(vm.get_error_message() == "Array map key_size must be 4 bytes");
+	map.key_size = 4;
+	REQUIRE(vm.register_array_map(map) == -EINVAL);
+	REQUIRE(vm.get_error_message() ==
+		"Array map max_entries must be non-zero");
+	map.max_entries = 1;
+	REQUIRE(vm.register_array_map(map) == -EINVAL);
+	REQUIRE(vm.get_error_message() ==
+		"Array map value_size/value_stride must be non-zero");
+	map.value_stride = 8;
+	REQUIRE(vm.register_array_map(map) == 0);
+	REQUIRE(vm.register_array_map(map) == -EEXIST);
+	REQUIRE(vm.get_error_message() == "Array map already defined");
+}
+
+TEST_CASE("VM freezes configuration and exposes the compiled entry")
+{
+	bpftime::llvmbpf_vm vm;
+	REQUIRE_FALSE(vm.get_compiled_code());
+	REQUIRE(vm.get_error_message() == "Not compiled");
+	REQUIRE(vm.set_optimization_level(-1) == -EINVAL);
+	REQUIRE(vm.set_optimization_level(4) == -EINVAL);
+	REQUIRE(vm.set_optimization_level(0) == 0);
+	REQUIRE(vm.set_target_cpu("generic") == 0);
+	REQUIRE(vm.set_target_features("") == 0);
+	const std::vector<std::string> disabled{ "LoopUnrollPass" };
+	REQUIRE(vm.set_disabled_passes(disabled) == 0);
+	REQUIRE(vm.set_log_passes(false) == 0);
+
+	const ebpf_inst code[] = { { EBPF_OP_MOV64_IMM, 0, 0, 0, 42 },
+				   { EBPF_OP_EXIT } };
+	REQUIRE(vm.load_code(code, sizeof(code)) == 0);
+	auto entry = vm.compile();
+	REQUIRE(entry);
+	REQUIRE(vm.compile() == entry);
+	REQUIRE(vm.get_error_message() == "Already compiled");
+	REQUIRE(vm.set_optimization_level(3) == -EBUSY);
+	REQUIRE(vm.set_target_cpu("other") == -EBUSY);
+	REQUIRE(vm.set_target_features("+other") == -EBUSY);
+	REQUIRE(vm.set_disabled_passes({}) == -1);
+	REQUIRE(vm.set_log_passes(true) == -1);
+	REQUIRE(vm.register_array_map({}) == -EBUSY);
+	REQUIRE(vm.get_target_cpu() == "generic");
+	REQUIRE(vm.get_target_features().empty());
+	REQUIRE(vm.get_disabled_passes() == disabled);
+
+	auto compiled = vm.get_compiled_code();
+	REQUIRE(compiled);
+	REQUIRE(compiled->data == reinterpret_cast<const uint8_t *>(*entry));
+	REQUIRE(compiled->size > 0);
+}

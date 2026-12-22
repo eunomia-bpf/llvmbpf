@@ -6,6 +6,8 @@ use std::ffi::{c_char, CStr};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::{fmt::Write, fs, io, process::Command, slice};
 
+mod object;
+
 macro_rules! name {
     ($v:expr, $t:ident, $($x:ident),+) => {
         match $v { $($t::$x => stringify!($x)),+ }.to_ascii_lowercase()
@@ -276,12 +278,18 @@ pub fn compile_aot(bytes: &[u8], arch: u16) -> io::Result<Vec<u8>> {
 }
 fn compile(bytes: &[u8], arch: u16, options: Option<&Options>) -> io::Result<Vec<u8>> {
     let triple = match arch {
-        1 => "-mtriple=x86_64-linux-gnu",
-        2 => "-mtriple=aarch64-linux-gnu",
-        ARCH_RISCV64 if options.is_some() => "-mtriple=riscv64-linux-gnu",
+        1 => c"x86_64-linux-gnu",
+        2 => c"aarch64-linux-gnu",
+        ARCH_RISCV64 if options.is_some() => c"riscv64-linux-gnu",
         _ => return Err(io::Error::other("bad arch")),
     };
     let m = decode_program(bytes).ok_or_else(|| io::Error::other("invalid bytecode"))?;
+    let (helpers, slots) = (m.helpers, m.slots.len() as u32);
+    let ir = print_ir(m, bytes, options, true)
+        .ok_or_else(|| io::Error::other("invalid standalone program or symbol"))?;
+    if options.is_some() {
+        return object::emit(&ir, triple, arch == 1);
+    }
     static ID: AtomicU64 = AtomicU64::new(0);
     let id = ID.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("vbpf-{}-{id}", std::process::id()));
@@ -300,20 +308,11 @@ fn compile(bytes: &[u8], arch: u16, options: Option<&Options>) -> io::Result<Vec
         Ok(o.stdout)
     };
     let result = (|| {
-        let (helpers, slots) = (m.helpers, m.slots.len() as u32);
-        let ir = print_ir(m, bytes, options, true)
-            .ok_or_else(|| io::Error::other("invalid standalone program or symbol"))?;
         fs::write(dir.join("in.ll"), ir)?;
-        let flags = match (options, arch) {
-            (None, _) => "-relocation-model=pic",
-            (Some(_), 1) => "-relocation-model=static -code-model=large",
-            _ => "-relocation-model=static",
-        };
-        let args = format!("-O3 {triple} {flags} -filetype=obj in.ll -o in.o");
+        let triple = triple.to_string_lossy();
+        let args =
+            format!("-O3 -mtriple={triple} -relocation-model=pic -filetype=obj in.ll -o in.o");
         run("llc", &args)?;
-        if options.is_some() {
-            return fs::read(dir.join("in.o"));
-        }
         fs::write(dir.join("link.ld"),"SECTIONS { . = 0; .text : { *(.text.bpf_main) *(.text*) *(.rodata*) } /DISCARD/ : { *(.eh_frame*) *(.note*) *(.comment*) } } ASSERT(bpf_main == 0, \"entry offset\")")?;
         let link = "-static --no-undefined -e bpf_main -T link.ld in.o -o out";
         run("ld.lld", link)?;

@@ -2,8 +2,16 @@
 #include "llvmbpf_runtime.h"
 #include <assert.h>
 #include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <time.h>
+
+static volatile sig_atomic_t child_exited;
+
+static void on_child_exit(int signo)
+{
+    child_exited = signo;
+}
 
 static uint64_t add(uint64_t a, uint64_t b, uint64_t c, uint64_t d, uint64_t e)
 {
@@ -27,6 +35,13 @@ int main(void)
     assert(!llvmbpf_emit_llvm_ir(program, sizeof(program), &b));
     assert(b.len > 0);
     llvmbpf_compiler_free(b);
+    llvmbpf_options opts = {0};
+    void (*previous)(int) = signal(SIGCHLD, on_child_exit);
+    assert(previous != SIG_ERR);
+    assert(!llvmbpf_emit_with_options(program, sizeof(program), 1, &opts, &b));
+    llvmbpf_compiler_free(b);
+    assert(!child_exited);
+    assert(signal(SIGCHLD, previous) != SIG_ERR);
     assert(!llvmbpf_compile_aot(program, sizeof(program), 1, &b));
     assert(b.data[16] == 2 && b.data[20] == 1);
     assert(llvmbpf_rt_load(b.data, b.len - 1, b.len, &image) != 0);

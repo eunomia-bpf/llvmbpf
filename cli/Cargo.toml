@@ -2,11 +2,17 @@
 name = "llvmbpf-cli"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+description = "Command-line eBPF AOT compiler and native image runner"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
-llvmbpf-compiler = { path = "../compiler" }
-llvmbpf-runtime = { path = "../runtime" }
+llvmbpf-compiler = { version = "0.1.0", path = "../compiler" }
+llvmbpf-runtime = { version = "0.1.0", path = "../runtime" }
 
 [[bin]]
 name = "llvmbpf"

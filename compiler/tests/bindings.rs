@@ -131,3 +131,27 @@ fn rejects_invalid_bindings_and_bytecode() {
     assert!(emit_llvm_ir(&local).is_some());
     assert!(emit_llvm_ir_with_options(&local, &Options::default()).is_none());
 }
+
+#[test]
+fn direct_stack_bounds_on_all_emission_paths() {
+    for (op, regs, off, valid) in [
+        (0x7a, 0x0a, -520i16, false),
+        (0x61, 0xa0, -2, false),
+        (0xdb, 0x0a, 0, false),
+        (0x7a, 0x0a, -512, true),
+        (0x72, 0x0a, -1, true),
+    ] {
+        let mut b = [0u8; 16];
+        b[0] = op;
+        b[1] = regs;
+        b[2..4].copy_from_slice(&off.to_le_bytes());
+        b[8] = 0x95;
+        let options = Options::default();
+        assert_eq!(emit_llvm_ir(&b).is_some(), valid);
+        assert_eq!(emit_llvm_ir_with_options(&b, &options).is_some(), valid);
+        for arch in [1, 2] {
+            assert_eq!(compile_aot(&b, arch).is_ok(), valid);
+            assert_eq!(compile_aot_object(&b, arch, &options).is_ok(), valid);
+        }
+    }
+}

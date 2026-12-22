@@ -689,103 +689,104 @@ def target_ok (t : Std.I64) (n : Std.Usize) : RustM Bool := do
        ok (t < i)
   else ok false
 
+/-- [llvmbpf_compiler_core::stack_bounds]:
+    Source: 'compiler/core/src/lib.rs', lines 89:0-91:1 -/
+def stack_bounds (off : Std.I16) (size : Std.I32) : RustM Bool := do
+  let i ← lift (IScalar.cast .I32 off)
+  if i >= (-512)#i32
+  then
+    let i1 ← lift (IScalar.cast .I32 off)
+    let i2 ← i1 + size
+    ok (i2 <= 0#i32)
+  else ok false
+
+/-- [llvmbpf_compiler_core::stack_access_ok]:
+    Source: 'compiler/core/src/lib.rs', lines 95:0-108:1 -/
+def stack_access_ok (i : Insn) : RustM Bool := do
+  match i.op with
+  | 113#uscalar => if i.src != 10#u8
+                   then ok true
+                   else stack_bounds i.off 1#i32
+  | 145#uscalar => if i.src != 10#u8
+                   then ok true
+                   else stack_bounds i.off 1#i32
+  | 105#uscalar => if i.src != 10#u8
+                   then ok true
+                   else stack_bounds i.off 2#i32
+  | 137#uscalar => if i.src != 10#u8
+                   then ok true
+                   else stack_bounds i.off 2#i32
+  | 97#uscalar => if i.src != 10#u8
+                  then ok true
+                  else stack_bounds i.off 4#i32
+  | 129#uscalar => if i.src != 10#u8
+                   then ok true
+                   else stack_bounds i.off 4#i32
+  | 121#uscalar => if i.src != 10#u8
+                   then ok true
+                   else stack_bounds i.off 8#i32
+  | 114#uscalar => if i.dst != 10#u8
+                   then ok true
+                   else stack_bounds i.off 1#i32
+  | 115#uscalar => if i.dst != 10#u8
+                   then ok true
+                   else stack_bounds i.off 1#i32
+  | 106#uscalar => if i.dst != 10#u8
+                   then ok true
+                   else stack_bounds i.off 2#i32
+  | 107#uscalar => if i.dst != 10#u8
+                   then ok true
+                   else stack_bounds i.off 2#i32
+  | 98#uscalar => if i.dst != 10#u8
+                  then ok true
+                  else stack_bounds i.off 4#i32
+  | 99#uscalar => if i.dst != 10#u8
+                  then ok true
+                  else stack_bounds i.off 4#i32
+  | 195#uscalar => if i.dst != 10#u8
+                   then ok true
+                   else stack_bounds i.off 4#i32
+  | 122#uscalar => if i.dst != 10#u8
+                   then ok true
+                   else stack_bounds i.off 8#i32
+  | 123#uscalar => if i.dst != 10#u8
+                   then ok true
+                   else stack_bounds i.off 8#i32
+  | 219#uscalar => if i.dst != 10#u8
+                   then ok true
+                   else stack_bounds i.off 8#i32
+  | _ => ok true
+
 /-- [llvmbpf_compiler_core::valid_at]:
-    Source: 'compiler/core/src/lib.rs', lines 89:0-109:1 -/
+    Source: 'compiler/core/src/lib.rs', lines 110:0-133:1 -/
 def valid_at
   (b : Slice Std.U8) (pc : Std.Usize) (n : Std.Usize) : RustM Bool := do
   let i ← decode b pc
   let b1 ← valid i
   if b1
   then
-    if i.op = 24#u8
+    let b2 ← stack_access_ok i
+    if b2
     then
-      let i1 ← pc + 2#usize
-      if i1 >= n
-      then ok false
-      else
-        let i2 ← pc + 1#usize
-        let hi ← decode b i2
-        if hi.op = 0#u8
-        then
-          if hi.dst = 0#u8
-          then if hi.src = 0#u8
-               then ok (hi.off = 0#i16)
-               else ok false
-          else ok false
-        else ok false
-    else
-      let c ← lift (i.op &&& 7#u8)
-      if c = 5#u8
+      if i.op = 24#u8
       then
-        if i.op != 149#u8
-        then
-          if i.op = 133#u8
-          then
-            if i.src = 0#u8
-            then
-              let i1 ← pc + 1#usize
-              if i1 < n
-              then ok true
-              else
-                if i.op = 149#u8
-                then ok true
-                else if i.op = 5#u8
-                     then ok true
-                     else ok (i.op = 6#u8)
-            else
-              let t ← target i pc
-              let b2 ← target_ok t n
-              if b2
-              then
-                let i1 ← lift (IScalar.hcast .Usize t)
-                let i2 ← i1 * 8#usize
-                let i3 ← Slice.index_usize b i2
-                if i3 = 0#u8
-                then ok false
-                else
-                  let i4 ← pc + 1#usize
-                  if i4 < n
-                  then ok true
-                  else
-                    if i.op = 149#u8
-                    then ok true
-                    else if i.op = 5#u8
-                         then ok true
-                         else ok (i.op = 6#u8)
-              else ok false
-          else
-            let t ← target i pc
-            let b2 ← target_ok t n
-            if b2
-            then
-              let i1 ← lift (IScalar.hcast .Usize t)
-              let i2 ← i1 * 8#usize
-              let i3 ← Slice.index_usize b i2
-              if i3 = 0#u8
-              then ok false
-              else
-                let i4 ← pc + 1#usize
-                if i4 < n
-                then ok true
-                else
-                  if i.op = 149#u8
-                  then ok true
-                  else if i.op = 5#u8
-                       then ok true
-                       else ok (i.op = 6#u8)
-            else ok false
+        let i1 ← pc + 2#usize
+        if i1 >= n
+        then ok false
         else
-          let i1 ← pc + 1#usize
-          if i1 < n
-          then ok true
-          else
-            if i.op = 149#u8
-            then ok true
-            else if i.op = 5#u8
-                 then ok true
-                 else ok (i.op = 6#u8)
+          let i2 ← pc + 1#usize
+          let hi ← decode b i2
+          if hi.op = 0#u8
+          then
+            if hi.dst = 0#u8
+            then if hi.src = 0#u8
+                 then ok (hi.off = 0#i16)
+                 else ok false
+            else ok false
+          else ok false
       else
-        if c = 6#u8
+        let c ← lift (i.op &&& 7#u8)
+        if c = 5#u8
         then
           if i.op != 149#u8
           then
@@ -804,8 +805,8 @@ def valid_at
                        else ok (i.op = 6#u8)
               else
                 let t ← target i pc
-                let b2 ← target_ok t n
-                if b2
+                let b3 ← target_ok t n
+                if b3
                 then
                   let i1 ← lift (IScalar.hcast .Usize t)
                   let i2 ← i1 * 8#usize
@@ -825,8 +826,8 @@ def valid_at
                 else ok false
             else
               let t ← target i pc
-              let b2 ← target_ok t n
-              if b2
+              let b3 ← target_ok t n
+              if b3
               then
                 let i1 ← lift (IScalar.hcast .Usize t)
                 let i2 ← i1 * 8#usize
@@ -855,19 +856,90 @@ def valid_at
                    then ok true
                    else ok (i.op = 6#u8)
         else
-          let i1 ← pc + 1#usize
-          if i1 < n
-          then ok true
+          if c = 6#u8
+          then
+            if i.op != 149#u8
+            then
+              if i.op = 133#u8
+              then
+                if i.src = 0#u8
+                then
+                  let i1 ← pc + 1#usize
+                  if i1 < n
+                  then ok true
+                  else
+                    if i.op = 149#u8
+                    then ok true
+                    else if i.op = 5#u8
+                         then ok true
+                         else ok (i.op = 6#u8)
+                else
+                  let t ← target i pc
+                  let b3 ← target_ok t n
+                  if b3
+                  then
+                    let i1 ← lift (IScalar.hcast .Usize t)
+                    let i2 ← i1 * 8#usize
+                    let i3 ← Slice.index_usize b i2
+                    if i3 = 0#u8
+                    then ok false
+                    else
+                      let i4 ← pc + 1#usize
+                      if i4 < n
+                      then ok true
+                      else
+                        if i.op = 149#u8
+                        then ok true
+                        else if i.op = 5#u8
+                             then ok true
+                             else ok (i.op = 6#u8)
+                  else ok false
+              else
+                let t ← target i pc
+                let b3 ← target_ok t n
+                if b3
+                then
+                  let i1 ← lift (IScalar.hcast .Usize t)
+                  let i2 ← i1 * 8#usize
+                  let i3 ← Slice.index_usize b i2
+                  if i3 = 0#u8
+                  then ok false
+                  else
+                    let i4 ← pc + 1#usize
+                    if i4 < n
+                    then ok true
+                    else
+                      if i.op = 149#u8
+                      then ok true
+                      else if i.op = 5#u8
+                           then ok true
+                           else ok (i.op = 6#u8)
+                else ok false
+            else
+              let i1 ← pc + 1#usize
+              if i1 < n
+              then ok true
+              else
+                if i.op = 149#u8
+                then ok true
+                else if i.op = 5#u8
+                     then ok true
+                     else ok (i.op = 6#u8)
           else
-            if i.op = 149#u8
+            let i1 ← pc + 1#usize
+            if i1 < n
             then ok true
-            else if i.op = 5#u8
-                 then ok true
-                 else ok (i.op = 6#u8)
+            else
+              if i.op = 149#u8
+              then ok true
+              else if i.op = 5#u8
+                   then ok true
+                   else ok (i.op = 6#u8)
+    else ok false
   else ok false
 
 /-- [llvmbpf_compiler_core::valid_prog]: loop body 0:
-    Source: 'compiler/core/src/lib.rs', lines 1:0-118:5
+    Source: 'compiler/core/src/lib.rs', lines 1:0-142:5
     Visibility: public -/
 @[rust_loop_body]
 def valid_prog_loop.body
@@ -890,7 +962,7 @@ def valid_prog_loop.body
   else ok (done ok1)
 
 /-- [llvmbpf_compiler_core::valid_prog]: loop 0:
-    Source: 'compiler/core/src/lib.rs', lines 1:0-118:5
+    Source: 'compiler/core/src/lib.rs', lines 1:0-142:5
     Visibility: public -/
 @[rust_loop]
 def valid_prog_loop
@@ -902,7 +974,7 @@ def valid_prog_loop
     (ok1, pc)
 
 /-- [llvmbpf_compiler_core::valid_prog]:
-    Source: 'compiler/core/src/lib.rs', lines 111:0-120:1
+    Source: 'compiler/core/src/lib.rs', lines 135:0-144:1
     Visibility: public -/
 def valid_prog (b : Slice Std.U8) : RustM Bool := do
   let i ← core.slice.Slice.len b
@@ -917,7 +989,7 @@ def valid_prog (b : Slice Std.U8) : RustM Bool := do
   valid_prog_loop b n ok1 0#usize
 
 /-- [llvmbpf_compiler_core::instruction]:
-    Source: 'compiler/core/src/lib.rs', lines 176:0-268:1 -/
+    Source: 'compiler/core/src/lib.rs', lines 200:0-292:1 -/
 def instruction
   (b : Slice Std.U8) (pc : Std.Usize) (slot : Std.U32) : RustM Bpf := do
   let i ← decode b pc
@@ -1078,7 +1150,7 @@ def instruction
       ok (Bpf.Branch (c = 5#u8) pred i.dst x i3)
 
 /-- [llvmbpf_compiler_core::inputs]:
-    Source: 'compiler/core/src/lib.rs', lines 354:0-365:1 -/
+    Source: 'compiler/core/src/lib.rs', lines 378:0-389:1 -/
 def inputs
   (wide : Bool) (d : Std.U8) (x : Arg) : RustM (Array IrOp 4#usize) := do
   if wide
@@ -1095,7 +1167,7 @@ def inputs
         ])
 
 /-- [llvmbpf_compiler_core::result]:
-    Source: 'compiler/core/src/lib.rs', lines 366:0-372:1 -/
+    Source: 'compiler/core/src/lib.rs', lines 390:0-396:1 -/
 def result
   (d : Std.U8) (w : Std.U8) (v : V) (sign : Bool) (step : Std.U8) :
   RustM (Array IrOp 4#usize)
@@ -1114,7 +1186,7 @@ def result
         ])
 
 /-- [llvmbpf_compiler_core::calculation]:
-    Source: 'compiler/core/src/lib.rs', lines 373:0-433:1 -/
+    Source: 'compiler/core/src/lib.rs', lines 397:0-457:1 -/
 def calculation (op : Alu) (w : Std.U8) : RustM (Array IrOp 8#usize) := do
   let mask ← if w = 64#u8
                then ok V.Mask64
@@ -1240,7 +1312,7 @@ def calculation (op : Alu) (w : Std.U8) : RustM (Array IrOp 8#usize) := do
         ])
 
 /-- [llvmbpf_compiler_core::table]:
-    Source: 'compiler/core/src/lib.rs', lines 434:0-450:1 -/
+    Source: 'compiler/core/src/lib.rs', lines 458:0-474:1 -/
 def table (helper : Bool) (k : Std.U32) : RustM (Array IrOp 13#usize) := do
   let i ← if helper
             then ok 1#u8
@@ -1264,7 +1336,7 @@ def table (helper : Bool) (k : Std.U32) : RustM (Array IrOp 13#usize) := do
         ])
 
 /-- [llvmbpf_compiler_core::lower_insn]:
-    Source: 'compiler/core/src/lib.rs', lines 451:0-610:1
+    Source: 'compiler/core/src/lib.rs', lines 475:0-634:1
     Visibility: public -/
 def lower_insn (i : Bpf) : RustM IrPlan := do
   match i with
@@ -1471,7 +1543,7 @@ def lower_insn (i : Bpf) : RustM IrPlan := do
         ]))
 
 /-- [llvmbpf_compiler_core::decode_program]: loop body 0:
-    Source: 'compiler/core/src/lib.rs', lines 624:4-642:5
+    Source: 'compiler/core/src/lib.rs', lines 648:4-666:5
     Visibility: public -/
 @[rust_loop_body]
 def decode_program_loop.body
@@ -1516,7 +1588,7 @@ def decode_program_loop.body
   else ok (done (ops, slots, helpers))
 
 /-- [llvmbpf_compiler_core::decode_program]: loop 0:
-    Source: 'compiler/core/src/lib.rs', lines 624:4-642:5
+    Source: 'compiler/core/src/lib.rs', lines 648:4-666:5
     Visibility: public -/
 @[rust_loop]
 def decode_program_loop
@@ -1531,7 +1603,7 @@ def decode_program_loop
     (ops, slots, helpers, pc)
 
 /-- [llvmbpf_compiler_core::decode_program]:
-    Source: 'compiler/core/src/lib.rs', lines 616:0-648:1
+    Source: 'compiler/core/src/lib.rs', lines 640:0-672:1
     Visibility: public -/
 def decode_program (b : Slice Std.U8) : RustM (core.option.Option Module) := do
   let b1 ← valid_prog b

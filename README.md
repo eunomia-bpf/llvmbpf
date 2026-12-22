@@ -42,7 +42,10 @@ an empty buffer by default and no helpers or relocation values.
 * [`llvmbpf-compiler`](compiler/) exposes `emit_llvm_ir` and `compile_aot`.
   The AOT backend runs `llc` and `ld.lld`, checks for remaining relocations
   with `llvm-readelf` and extracts the payload with `llvm-objcopy`.
-  The compiler totals 978 lines, including 674 in the core.
+  For standalone programs, `emit_llvm_ir_with_options(bytes, &options)`
+  emits target-independent IR and `compile_aot_object(bytes, arch, &options)`
+  returns relocatable ELF. C callers pass `llvmbpf_options` to
+  `llvmbpf_emit_with_options` with arch 0 for IR, 1 for x86-64 or 2 for AArch64.
 * [`llvmbpf-runtime`](runtime/) loads a trusted image with `Image::load`.
   The 283-line `no_std` loader needs no allocator or LLVM. Its standalone
   shared library depends only on `libc.so.6`.
@@ -50,6 +53,23 @@ an empty buffer by default and no helpers or relocation values.
   [compiler header](include/llvmbpf_compiler.h), [runtime header](include/llvmbpf_runtime.h)
   and [C11 example](tests/abi.c). See [tests/native.sh](tests/native.sh)
   for the standalone build. Rust callers use the default runtime features.
+
+### Standalone bindings
+
+`Options::default()` exports `bpf_main(ptr, i64) -> i64`. Set `entry` to rename
+it and `context_only` to omit the length and start r2 at zero. Each referenced
+helper takes five i64 arguments and returns i64. `helper_name(id)` may override
+`_bpf_helper_ext_NNNN`. Use distinct ASCII C identifiers for entries and helpers.
+Standalone emission rejects local subprogram calls. The original APIs retain
+their environment tables, local calls and flat image format.
+
+IR represents pseudo LDDW addresses as external byte globals prefixed with
+`__llvmbpf_pseudo_`, such as `map_fd_00000007` and `map_value_fd_00000007_off_fffffffe`.
+Set `symbolic_constants` to expose ordinary LDDW literals as `const64_<hex>` too.
+For ELF, map FDs are handles and map values call `__lddw_helper_map_val(i64)`
+before adding the signed offset. Other pseudo symbols require a matching linker.
+For either output, `resolve_lddw(src_reg, id)` can bind all six pseudo kinds at
+compile time. Return the base for kinds 2 and 6, as emission adds the offset.
 
 ## Verification
 
@@ -92,7 +112,7 @@ The legacy C++/CMake/GPU implementation is preserved at [`legacy-cpp-v0.1`](http
 Keep [bpftime](https://github.com/eunomia-bpf/bpftime)'s `vm/llvm-jit`
 submodule on its existing revision until its consumers migrate. Advancing
 it to this workspace removes the `llvmbpf_vm` build target, `llvmbpf.hpp`
-and the root `llvmbpf` Cargo package. CPU AOT callers must adapt to the
-`compiler/` and `runtime/` crates and the flat image format. CUDA and ROCm
-attach still need separate replacements for PTX generation and device IR.
+and the root `llvmbpf` Cargo package. CPU AOT callers can use relocatable
+objects with their own loader. Device callers can bind the standalone IR
+symbols and apply their own target layout, address spaces and lowering.
 This workspace has no PTX, SPIR-V or AMDGPU backend.

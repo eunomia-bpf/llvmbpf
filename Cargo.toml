@@ -8,7 +8,7 @@ repository = "https://github.com/eunomia-bpf/llvmbpf"
 homepage = "https://github.com/eunomia-bpf/llvmbpf"
 readme = "README.md"
 keywords = ["ebpf", "llvm", "aot", "verification"]
-categories = ["compilers", "development-tools", "no-std"]
+categories = ["compilers", "development-tools"]
 
 [profile.release]
 panic = "abort"

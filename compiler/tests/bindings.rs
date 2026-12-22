@@ -1,4 +1,6 @@
-use llvmbpf_compiler::{compile_aot_object, emit_llvm_ir, emit_llvm_ir_with_options, Options};
+use llvmbpf_compiler::{
+    compile_aot, compile_aot_object, emit_llvm_ir, emit_llvm_ir_with_options, Options, ARCH_RISCV64,
+};
 
 fn program(src: u64) -> Vec<u8> {
     // r1 = lddw(7, -2), call helper 14 twice, exit.
@@ -64,7 +66,7 @@ fn lddw_symbols_and_relocatable_objects() {
         let ir = emit_llvm_ir_with_options(&b, &opts).unwrap();
         assert!(ir.contains(&format!("@{name} = external global i8")));
         assert!(ir.contains(&format!("ptrtoint (ptr @{name} to i64)")));
-        for (arch, machine) in [(1, 62), (2, 183)] {
+        for (arch, machine) in [(1, 62), (2, 183), (ARCH_RISCV64, 243)] {
             let obj = compile_aot_object(&b, arch, &opts).unwrap();
             assert_eq!(&obj[..6], b"\x7fELF\x02\x01");
             assert_eq!(&obj[16..20], &[1, 0, machine, 0]);
@@ -120,6 +122,7 @@ fn rejects_invalid_bindings_and_bytecode() {
         ..Default::default()
     };
     assert!(compile_aot_object(&b, 1, &opts).is_err());
+    assert!(compile_aot(&b, ARCH_RISCV64).is_err());
     assert!(compile_aot_object(&b, 0, &Options::default()).is_err());
     assert!(emit_llvm_ir_with_options(&b[..8], &Options::default()).is_none());
     let local = [0x0000_0001_0000_1085u64, 0x95, 0x95]

@@ -265,20 +265,20 @@ pub fn emit_llvm_ir_with_options(bytes: &[u8], options: &Options) -> Option<Stri
     print_ir(decode_program(bytes)?, bytes, Some(options), false)
 }
 
+pub const ARCH_RISCV64: u16 = 3;
 /// Emit relocatable ELF. Unresolved map fds are handles and map values call
 /// __lddw_helper_map_val. Other unresolved pseudo addresses remain external.
 pub fn compile_aot_object(bytes: &[u8], arch: u16, options: &Options) -> io::Result<Vec<u8>> {
     compile(bytes, arch, Some(options))
 }
-
 pub fn compile_aot(bytes: &[u8], arch: u16) -> io::Result<Vec<u8>> {
     compile(bytes, arch, None)
 }
-
 fn compile(bytes: &[u8], arch: u16, options: Option<&Options>) -> io::Result<Vec<u8>> {
     let triple = match arch {
         1 => "-mtriple=x86_64-linux-gnu",
         2 => "-mtriple=aarch64-linux-gnu",
+        ARCH_RISCV64 if options.is_some() => "-mtriple=riscv64-linux-gnu",
         _ => return Err(io::Error::other("bad arch")),
     };
     let m = decode_program(bytes).ok_or_else(|| io::Error::other("invalid bytecode"))?;

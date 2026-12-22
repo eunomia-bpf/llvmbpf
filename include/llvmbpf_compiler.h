@@ -26,8 +26,9 @@ typedef struct llvmbpf_options {
     bool symbolic_constants;
 } llvmbpf_options;
 
-/* arch 0 emits IR, 1 or 2 emits relocatable ELF. Passing NULL for options
- * selects the original environment ABI and flat image format instead. */
+/* arch 0 emits IR. With options, arch 1 (x86-64), 2 (AArch64) or 3 (RISC-V64)
+ * emits relocatable ELF. NULL options select the original environment ABI
+ * and flat image format for arch 1 or 2 only. */
 int llvmbpf_emit_with_options(const uint8_t *program, size_t len, uint16_t arch,
                               const llvmbpf_options *options, llvmbpf_buffer *out);
 void llvmbpf_compiler_free(llvmbpf_buffer buffer);

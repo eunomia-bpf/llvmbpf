@@ -30,6 +30,8 @@ jobs:
       - if: matrix.arch == 'x86_64'
         run: tests/native.sh
       - run: tests/conformance.sh ${{ matrix.arch }}
+      - if: matrix.arch == 'x86_64'
+        run: tests/package.sh
 
   miri:
     runs-on: ubuntu-24.04

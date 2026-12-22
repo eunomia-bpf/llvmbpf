@@ -36,7 +36,7 @@ structure Insn where
   imm : Std.I32
 
 /-- [llvmbpf_compiler_core::Arg]
-    Source: 'compiler/core/src/lib.rs', lines 122:0-125:1
+    Source: 'compiler/core/src/lib.rs', lines 146:0-149:1
     Visibility: public -/
 @[discriminant isize]
 inductive Arg where
@@ -44,7 +44,7 @@ inductive Arg where
 | Imm : Std.I32 → Arg
 
 /-- [llvmbpf_compiler_core::Alu]
-    Source: 'compiler/core/src/lib.rs', lines 126:0-140:1
+    Source: 'compiler/core/src/lib.rs', lines 150:0-164:1
     Visibility: public -/
 @[discriminant isize]
 inductive Alu where
@@ -63,7 +63,7 @@ inductive Alu where
 | Arsh : Alu
 
 /-- [llvmbpf_compiler_core::Pred]
-    Source: 'compiler/core/src/lib.rs', lines 141:0-153:1
+    Source: 'compiler/core/src/lib.rs', lines 165:0-177:1
     Visibility: public -/
 @[discriminant isize]
 inductive Pred where
@@ -80,7 +80,7 @@ inductive Pred where
 | Set : Pred
 
 /-- [llvmbpf_compiler_core::Rmw]
-    Source: 'compiler/core/src/lib.rs', lines 154:0-161:1
+    Source: 'compiler/core/src/lib.rs', lines 178:0-185:1
     Visibility: public -/
 @[discriminant isize]
 inductive Rmw where
@@ -92,7 +92,7 @@ inductive Rmw where
 | Cmp : Rmw
 
 /-- [llvmbpf_compiler_core::Bpf]
-    Source: 'compiler/core/src/lib.rs', lines 162:0-175:1
+    Source: 'compiler/core/src/lib.rs', lines 186:0-199:1
     Visibility: public -/
 @[discriminant isize]
 inductive Bpf where
@@ -110,7 +110,7 @@ inductive Bpf where
 | Exit : Bpf
 
 /-- [llvmbpf_compiler_core::V]
-    Source: 'compiler/core/src/lib.rs', lines 271:0-292:1
+    Source: 'compiler/core/src/lib.rs', lines 295:0-316:1
     Visibility: public -/
 @[discriminant isize]
 inductive V where
@@ -136,7 +136,7 @@ inductive V where
 | Mask64 : V
 
 /-- [llvmbpf_compiler_core::Bin]
-    Source: 'compiler/core/src/lib.rs', lines 293:0-307:1
+    Source: 'compiler/core/src/lib.rs', lines 317:0-331:1
     Visibility: public -/
 @[discriminant isize]
 inductive Bin where
@@ -155,7 +155,7 @@ inductive Bin where
 | Srem : Bin
 
 /-- [llvmbpf_compiler_core::IrOp]
-    Source: 'compiler/core/src/lib.rs', lines 308:0-344:1
+    Source: 'compiler/core/src/lib.rs', lines 332:0-368:1
     Visibility: public -/
 @[discriminant isize]
 inductive IrOp where
@@ -196,7 +196,7 @@ inductive IrOp where
 | BranchIf : V → Std.Usize → IrOp
 
 /-- [llvmbpf_compiler_core::IrPlan]
-    Source: 'compiler/core/src/lib.rs', lines 345:0-350:1
+    Source: 'compiler/core/src/lib.rs', lines 369:0-374:1
     Visibility: public -/
 @[discriminant isize]
 inductive IrPlan where
@@ -210,7 +210,7 @@ inductive IrPlan where
 | Lookup : Array IrOp 13#usize → Array IrOp 12#usize → IrPlan
 
 /-- [llvmbpf_compiler_core::Module]
-    Source: 'compiler/core/src/lib.rs', lines 611:0-615:1
+    Source: 'compiler/core/src/lib.rs', lines 635:0-639:1
     Visibility: public -/
 structure Module where
   ops : alloc.vec.Vec (Std.Usize × Bpf)

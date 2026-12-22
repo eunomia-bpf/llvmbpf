@@ -1,0 +1,110 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and verify without publishing crates or a release
+        type: boolean
+        default: true
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sdk:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm-18 lld-18
+          rustup toolchain install 1.98.1 --profile minimal
+          rustup default 1.98.1
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+      - name: Build and test SDK
+        run: packaging/sdk.sh ${{ matrix.arch }} "$RUNNER_TEMP/sdk"
+      - name: Attest SDK provenance
+        if: github.event_name == 'push' || !inputs.dry_run
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: ${{ runner.temp }}/sdk/*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-${{ matrix.arch }}
+          path: ${{ runner.temp }}/sdk/*
+          if-no-files-found: error
+
+  publish:
+    needs: sdk
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      FALLBACK_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm-18 lld-18
+          rustup toolchain install 1.98.1 --profile minimal
+          rustup default 1.98.1
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+      - name: Verify packages in isolation
+        run: tests/package.sh
+      - name: Verify release tag and crate versions
+        if: github.event_name == 'push' || !inputs.dry_run
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, subprocess
+          meta = json.loads(subprocess.check_output(['cargo', 'metadata', '--no-deps', '--format-version', '1']))
+          versions = {p['version'] for p in meta['packages'] if p['publish'] != []}
+          assert len(versions) == 1
+          assert os.environ['GITHUB_REF'] == 'refs/tags/v' + versions.pop()
+          PYTHON
+      - name: Authenticate with crates.io
+        id: auth
+        if: (github.event_name == 'push' || !inputs.dry_run) && env.FALLBACK_TOKEN == ''
+        uses: rust-lang/crates-io-auth-action@v1
+      - name: Publish crates in dependency order
+        if: github.event_name == 'push' || !inputs.dry_run
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token || secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          for crate in llvmbpf-compiler-core llvmbpf-runtime-core llvmbpf-compiler llvmbpf-runtime llvmbpf-cli; do
+            cargo publish --locked -p "$crate"
+          done
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sdk-*
+          path: sdk
+          merge-multiple: true
+      - name: Create GitHub release
+        if: github.event_name == 'push' || !inputs.dry_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd sdk
+          sha256sum *.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes ./*.tar.gz ./*.sha256 SHA256SUMS

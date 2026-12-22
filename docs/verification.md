@@ -6,9 +6,26 @@ It regenerates both cores in a fresh directory, compares every generated
 source and checks the Rust function names against the extracted definitions.
 It builds Lean and audits each handwritten theorem and extracted function.
 The allowed axioms are `propext`, `Classical.choice` and `Quot.sound`.
-Lean 4.36.0 checks 66 handwritten theorems. Extraction covers 16/16 compiler
+Lean 4.36.0 checks 70 handwritten theorems. Extraction covers 18/18 compiler
 functions and 7/7 runtime functions. Function coverage measures extraction. It does not imply that each function
 has a complete specification.
+
+## Direct frame-pointer bounds
+
+[StackBounds.lean](../verification/VerifiedBpf/StackBounds.lean) proves the
+extracted `stack_bounds` and `stack_access_ok` checks, which `valid_at` applies
+to every validated instruction. `directAccess` enumerates the exact byte sizes
+of all accepted direct memory opcodes, including signed loads, register and
+immediate stores, and 32/64-bit atomics. `validated_stack_frame_sound` lifts
+validation to every instruction boundary and every accessed byte: its index
+relative to the allocation start is at least zero and less than 512.
+The check widens the signed offset to i32 before adding the access size.
+
+Only loads with source r10 and stores/atomics with destination r10 receive
+this bound. Other pointer bases and aliases retain their existing semantics.
+This is a proof of frame-range containment, not a complete pointer or permission
+verifier; alignment, aliases, external memory and helper behavior remain host
+obligations.
 
 ## Raw bytes and lowering
 
@@ -64,8 +81,8 @@ natural alignment and read/write permission. Structural validation alone
 cannot supply these hypotheses. For example, a doubleword load through
 an initially zero r3 followed by exit passes the structural scan.
 `invalid_read_ub` proves the result for a denied null load on the extracted
-plan. The embedding eBPF verifier must establish pointer validity, stack
-depth and absence of conflicting accesses.
+plan. The embedding eBPF verifier must establish pointer validity for aliases and
+other bases, call depth and absence of conflicting accesses.
 
 ## Integer semantics and provenance
 

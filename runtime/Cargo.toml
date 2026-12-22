@@ -2,10 +2,16 @@
 name = "llvmbpf-runtime"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+description = "Linux loader and C ABI for trusted llvmbpf native images"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
-llvmbpf-runtime-core = { path = "core" }
+llvmbpf-runtime-core = { version = "0.1.0", path = "core" }
 
 [features]
 standalone = []

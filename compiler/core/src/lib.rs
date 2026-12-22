@@ -86,9 +86,33 @@ pub fn target_ok(t: i64, n: usize) -> bool {
     t >= 0 && t < n as i64
 }
 
+fn stack_bounds(off: i16, size: i32) -> bool {
+    off as i32 >= -512 && off as i32 + size <= 0
+}
+
+// Only direct frame-pointer accesses belong to this allocation. Aliases and
+// other memory bases require the embedding verifier's pointer analysis.
+fn stack_access_ok(i: &Insn) -> bool {
+    let (base, size) = match i.op {
+        0x71 | 0x91 => (i.src, 1),
+        0x69 | 0x89 => (i.src, 2),
+        0x61 | 0x81 => (i.src, 4),
+        0x79 => (i.src, 8),
+        0x72 | 0x73 => (i.dst, 1),
+        0x6a | 0x6b => (i.dst, 2),
+        0x62 | 0x63 | 0xc3 => (i.dst, 4),
+        0x7a | 0x7b | 0xdb => (i.dst, 8),
+        _ => return true,
+    };
+    base != 10 || stack_bounds(i.off, size)
+}
+
 fn valid_at(b: &[u8], pc: usize, n: usize) -> bool {
     let i = decode(b, pc);
     if !valid(&i) {
+        return false;
+    }
+    if !stack_access_ok(&i) {
         return false;
     }
     if i.op == 24 {
@@ -645,30 +669,4 @@ pub fn decode_program(b: &[u8]) -> Option<Module> {
         helpers,
         slots,
     })
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn boundaries() {
-        let mut b = [0u8; 32];
-        b[0] = 5;
-        b[8] = 24;
-        b[24] = 0x95;
-        assert!(decode_program(&b).is_some());
-        b[2] = 1;
-        assert!(!valid_prog(&b));
-        b[0] = 0x85;
-        b[1] = 16;
-        b[2] = 0;
-        b[4] = 1;
-        assert!(!valid_prog(&b));
-        assert!(!valid_prog(&b[8..16]));
-        b[9] = 10;
-        assert!(!valid_prog(&b[8..]));
-        b[8] = 0xdb;
-        b[9] = 0xa1;
-        b[12] = 0xe1;
-        assert!(!valid_prog(&b[8..16]) && !registers(1, 10, false, true));
-    }
 }

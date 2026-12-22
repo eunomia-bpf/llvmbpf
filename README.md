@@ -2,12 +2,30 @@
 
 Compile raw, little-endian eBPF instructions to LLVM IR or a flat native
 image for Linux x86-64 and AArch64. The compiler, loader and command-line
-tool are pure Rust. Cargo builds the workspace without C++ or CMake.
+tool are pure Rust: zero C++ sources, zero CMake build files. Relocatable ELF
+emission runs in process through dynamically loaded `libLLVM`. The flat image
+backend uses LLVM command-line tools.
 
-**Run trusted code only.** The compiler checks instruction structure and
-control flow. The loader checks the image layout. Neither establishes memory
+**Run trusted code only.** The compiler checks instruction structure,
+control flow and the full byte range of direct r10 accesses to its 512-byte frame. The loader checks the image layout. Neither establishes memory
 safety or authenticates native code. Independently verify programs and
 supply valid memory for every access before execution.
+
+## Install
+
+Once the first version is published, Rust applications can use:
+
+```bash
+cargo add llvmbpf-compiler llvmbpf-runtime
+cargo install llvmbpf-cli --locked
+```
+
+For C libraries and the CLI, download the matching Linux x86-64 or AArch64 SDK
+from [GitHub Releases](https://github.com/eunomia-bpf/llvmbpf/releases), verify
+`SHA256SUMS`, extract it and add its `bin` directory to PATH. Install LLVM 18
+and lld 18; see [release instructions](docs/releasing.md) for dependencies,
+static linking and provenance verification. These installation channels are
+prepared for the first release; source builds work today.
 
 ## Quickstart
 
@@ -44,10 +62,10 @@ an empty buffer by default and no helpers or relocation values.
   with `llvm-readelf` and extracts the payload with `llvm-objcopy`.
   For standalone programs, `emit_llvm_ir_with_options(bytes, &options)`
   emits target-independent IR and `compile_aot_object(bytes, arch, &options)`
-  returns relocatable ELF. C callers pass `llvmbpf_options` to
+  returns relocatable ELF through in-process `libLLVM`, without child processes. C callers pass `llvmbpf_options` to
   `llvmbpf_emit_with_options` with arch 0 for IR, 1 for x86-64 or 2 for AArch64.
 * [`llvmbpf-runtime`](runtime/) loads a trusted image with `Image::load`.
-  The 283-line `no_std` loader needs no allocator or LLVM. Its standalone
+  The `no_std` loader needs no allocator or LLVM. Its standalone
   shared library depends only on `libc.so.6`.
 * [`llvmbpf-cli`](cli/) combines both libraries. C callers can use the
   [compiler header](include/llvmbpf_compiler.h), [runtime header](include/llvmbpf_runtime.h)
@@ -74,15 +92,18 @@ compile time. Return the base for kinds 2 and 6, as emission adds the offset.
 ## Verification
 
 [Proof scope and assumptions](docs/verification.md) describes the Lean 4.36.0
-proofs of decoding, lowering, call frames and code publication. The proofs
-assume permitted memory accesses and host behavior. The Rust-to-Lean translation,
+proofs of decoding, lowering, call frames, 512-byte stack-frame bounds and code publication. Direct r10 loads, stores and atomics must satisfy `offset >= -512` and
+`offset + access_size <= 0` for access sizes 1, 2, 4 or 8. Lean proves every
+accessed byte lies inside that allocation. Aliases and other pointer bases
+still require an embedding verifier; the proofs assume permitted memory
+accesses and host behavior. The Rust-to-Lean translation,
 IR printer, LLVM backend, image packaging, unsafe loader code, OS and hardware
 remain trusted. Native execution is checked separately.
 
 | Check | Result |
 | --- | --- |
-| Lean kernel | 66 theorems using only `propext`, `Classical.choice` and `Quot.sound` |
-| Fresh extraction | 16/16 compiler and 7/7 runtime functions, byte-exact sources and pinned lean-mlir snippets |
+| Lean kernel | 70 theorems using only `propext`, `Classical.choice` and `Quot.sound` |
+| Fresh extraction | 18/18 compiler and 7/7 runtime functions, byte-exact sources and pinned lean-mlir snippets |
 | [bpf_conformance](https://github.com/Alan-Jowett/bpf_conformance) v4 | 312/312 on x86-64 and 312/312 on AArch64 under QEMU, no exclusions |
 | Differential suite | 211/211 verified IR modules and 422/422 return values matching Lean, plus rejection tests |
 
@@ -100,6 +121,7 @@ rustup toolchain install nightly-2026-11-25 --profile minimal --component miri,r
 tests/native.sh
 tests/conformance.sh x86_64
 tests/conformance.sh aarch64
+tests/package.sh
 cargo +nightly-2026-11-25 miri test -p llvmbpf-compiler-core -p llvmbpf-runtime-core
 verification/check.sh
 tests/verify_e2e.sh

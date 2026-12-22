@@ -2,10 +2,16 @@
 name = "llvmbpf-compiler"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+description = "Pure Rust eBPF to LLVM IR and native object compiler"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
-llvmbpf-compiler-core = { path = "core" }
+llvmbpf-compiler-core = { version = "0.1.0", path = "core" }
 
 [lib]
-crate-type = ["rlib", "cdylib"]
+crate-type = ["rlib", "cdylib", "staticlib"]

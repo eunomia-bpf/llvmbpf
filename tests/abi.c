@@ -19,8 +19,39 @@ static uint64_t add(uint64_t a, uint64_t b, uint64_t c, uint64_t d, uint64_t e)
     return a + b + c + d + e;
 }
 
+static void stack_bounds(void)
+{
+    const struct { uint8_t op, regs; int16_t off; int valid; } cases[] = {
+        {0x7a, 0x0a, -520, 0}, {0x61, 0xa0, -2, 0}, {0xdb, 0x0a, 0, 0},
+        {0x7a, 0x0a, -512, 1}, {0x72, 0x0a, -1, 1},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        uint16_t off = (uint16_t)cases[i].off;
+        const uint8_t code[] = {cases[i].op, cases[i].regs, off & 255, off >> 8,
+                               42, 0, 0, 0, 0x95, 0, 0, 0, 0, 0, 0, 0};
+        /* Loads and atomics require a zero immediate. */
+        uint8_t program[sizeof(code)];
+        for (size_t j = 0; j < sizeof(code); ++j) program[j] = code[j];
+        if (cases[i].op == 0x61 || cases[i].op == 0xdb) program[4] = 0;
+        llvmbpf_buffer b = {0};
+        llvmbpf_options opts = {0};
+        int rc = llvmbpf_emit_llvm_ir(program, sizeof(program), &b);
+        assert((rc == 0) == cases[i].valid);
+        if (!rc) llvmbpf_compiler_free(b);
+        for (uint16_t arch = 1; arch <= 2; ++arch) {
+            rc = llvmbpf_emit_with_options(program, sizeof(program), arch, &opts, &b);
+            assert((rc == 0) == cases[i].valid);
+            if (!rc) llvmbpf_compiler_free(b);
+            rc = llvmbpf_compile_aot(program, sizeof(program), arch, &b);
+            assert((rc == 0) == cases[i].valid);
+            if (!rc) llvmbpf_compiler_free(b);
+        }
+    }
+}
+
 int main(void)
 {
+    stack_bounds();
     const uint8_t program[] = {
         0x18, 0x11, 0, 0, 7, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,

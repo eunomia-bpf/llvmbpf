@@ -8,3 +8,6 @@ publish = false
 [dependencies]
 llvmbpf-compiler = { path = "../compiler" }
 llvmbpf-runtime = { path = "../runtime" }
+
+[lints]
+workspace = true

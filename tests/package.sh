@@ -26,7 +26,7 @@ for package in packages:
     # A separate clean tree must build using packaged dependencies only.
     with tarfile.open(archive) as tar:
         tar.extractall(tmp / 'clean', filter='data')
-assert len(list((tmp / 'clean').iterdir())) == 5
+assert len(list((tmp / 'clean').iterdir())) == 3
 for root in (tmp / 'clean').iterdir():
     manifest = tomllib.loads((root / 'Cargo.toml').read_text())
     assert manifest['package']['readme'] == 'README.md'
@@ -43,4 +43,4 @@ export CARGO_TARGET_DIR="$tmp/target"
 for crate in "$tmp/clean"/*; do
     (cd "$crate" && cargo build --locked --offline && cargo test --locked --offline)
 done
-echo 'Packaged, unpacked and built/tested all 5 crates offline'
+echo 'Packaged, unpacked and built/tested all 3 crates offline'

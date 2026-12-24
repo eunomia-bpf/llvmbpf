@@ -14,7 +14,8 @@ mkdir -p "$dest"
 dest=$(realpath "$dest")
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-cargo build --locked --release -p llvmbpf-compiler -p llvmbpf-runtime -p llvmbpf-cli
+cargo build --locked --release -p llvmbpf-runtime -p llvmbpf-cli
+cargo rustc --locked --release -p llvmbpf-compiler --crate-type staticlib
 mkdir -p "$stage/$name"/{lib,bin,include}
 cp "$out/release/libllvmbpf_compiler.a" "$stage/$name/lib/"
 # A std wrapper supplies the same panic runtime as the compiler static archive.

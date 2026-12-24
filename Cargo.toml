@@ -1,11 +1,10 @@
 [workspace]
-members = ["compiler", "compiler/core", "runtime", "runtime/core", "plugin", "cli"]
+members = ["compiler", "runtime", "plugin", "cli"]
 resolver = "2"
 
 [workspace.package]
 license = "MIT"
 repository = "https://github.com/eunomia-bpf/llvmbpf"
-homepage = "https://github.com/eunomia-bpf/llvmbpf"
 readme = "README.md"
 keywords = ["ebpf", "llvm", "aot", "verification"]
 categories = ["compilers", "development-tools"]
@@ -15,3 +14,6 @@ panic = "abort"
 
 [profile.dev]
 panic = "abort"
+
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(charon)'] }

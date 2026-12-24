@@ -17,10 +17,16 @@ git = "https://github.com/cryspen/hax-lean"
 rev = "v0.3.46"
 
 [[lean_lib]]
-name = "LlvmbpfCompilerCore"
+name = "LlvmbpfCompiler"
 
 [[lean_lib]]
-name = "LlvmbpfRuntimeCore"
+name = "LlvmbpfRuntime"
+
+[[lean_lib]]
+name = "LlvmbpfCli"
+
+[[lean_lib]]
+name = "LlvmbpfConformancePlugin"
 
 [[lean_exe]]
 name = "bpf-check"

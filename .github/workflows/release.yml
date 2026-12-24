@@ -92,7 +92,7 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token || secrets.CARGO_REGISTRY_TOKEN }}
         run: |
-          for crate in llvmbpf-compiler-core llvmbpf-runtime-core llvmbpf-compiler llvmbpf-runtime llvmbpf-cli; do
+          for crate in llvmbpf-compiler llvmbpf-runtime llvmbpf-cli; do
             cargo publish --locked -p "$crate"
           done
       - uses: actions/download-artifact@v4

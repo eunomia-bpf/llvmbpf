@@ -1,6 +1,6 @@
 import VerifiedBpf.Refinement
 import VerifiedBpf.LeanMlirRefinement
-open CoreModels Aeneas Aeneas.Std RustM llvmbpf_compiler_core
+open CoreModels Aeneas Aeneas.Std RustM llvmbpf_compiler llvmbpf_compiler.core
 open Aeneas.Std hiding namespace core alloc
 namespace VerifiedBpf
 set_option maxRecDepth 4096
@@ -149,7 +149,7 @@ theorem fields_exact (b : Slice Std.U8) (p : Std.Usize) : decode b p = fields b 
 
 theorem instruction_exact (b : Slice Std.U8) (p : Std.Usize) (slot : Std.U32) :
     instruction b p slot = specAt b p slot := by
-  simp only [instruction, specAt, opcode, fields_exact, llvmbpf_compiler_core.target, destination,
+  simp only [instruction, specAt, opcode, fields_exact, llvmbpf_compiler.core.target, destination,
     argument, arithmetic, condition, atomicOp, size, lift, bind_ok]
   rfl
 
@@ -290,7 +290,7 @@ decreasing_by
   rw [← Nat.sub_sub]
   exact Nat.sub_lt (Nat.sub_pos_of_lt hp) pos
 
-theorem raw_decode_sound (b : Slice Std.U8) (m : llvmbpf_compiler_core.Module)
+theorem raw_decode_sound (b : Slice Std.U8) (m : llvmbpf_compiler.core.Module)
     (hv : valid_prog b = ok true) (hd : decode_program b = ok (some m)) :
     Listing b m.ops.val m.slots.val ∧ ∀ e ∈ m.ops.val, RawEntry b e := by
   obtain ⟨len,n,hl,hn,_,_,_,vat⟩ := validator_sound b hv
@@ -357,7 +357,7 @@ inductive RawTrace (b : Slice Std.U8) (o : Oracle) : State → Nat → State →
       RawTrace b o (EbpfSem.step o s i) n t → RawTrace b o s (n+1) t
 
 theorem raw_bytes_end_to_end_refines (o : Oracle) (s : State) (b : Slice Std.U8)
-    (m : llvmbpf_compiler_core.Module) (hd : decode_program b = ok (some m))
+    (m : llvmbpf_compiler.core.Module) (hd : decode_program b = ok (some m))
     (n : Nat) (safe : safeTrace o m s n) :
     valid_prog b = ok true ∧ RawTrace b o s n (ebpfSteps o m s n) ∧
     runProgram o b s n = ok (.value (ebpfSteps o m s n)) ∧

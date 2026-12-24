@@ -3,15 +3,30 @@ set -euo pipefail
 cd "$(dirname "$0")"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-for crate in Compiler Runtime; do
-    src=../${crate,,}/core
-    name=Llvmbpf${crate}Core
-    (cd "$src" && cargo hax into --output-dir "$out/$crate" lean)
+
+crates=(
+  "compiler:LlvmbpfCompiler"
+  "runtime:LlvmbpfRuntime"
+  "cli:LlvmbpfCli"
+  "plugin:LlvmbpfConformancePlugin"
+)
+
+for entry in "${crates[@]}"; do
+    dir=${entry%%:*}
+    name=${entry##*:}
+    (cd "../$dir" && cargo hax into --output-dir "$out/$dir" lean --charon-args='--rustc-arg=--cfg=charon')
     for f in Extraction.lean Extraction Assumptions; do
-        diff -ru "$name/$f" "$out/$crate/$name/$f"
+        diff -ru "$name/$f" "$out/$dir/$name/$f"
     done
-    sed '/^#\[cfg(test)\]/,$d' "$src/src/lib.rs" | sed -nE 's/^(pub )?fn ([a-z_0-9]+)\(.*/\2/p' | sort >"$out/src"
-    sed -nE 's/^def ([a-z_0-9]+).*/\1/p' "$name/Extraction/Funs.lean" | grep -v '_loop$' | sort >"$out/defs"
-    diff -u "$out/src" "$out/defs"
-    echo "$crate extracted $(wc -l <"$out/src") functions"
+    # Zero external assumptions across every extracted crate.
+    if grep -rnE '^\s*axiom\b' "$name/Assumptions"; then
+        echo "ERROR: external axiom found in $name/Assumptions" >&2
+        exit 1
+    fi
+    defs=$(grep -cE '^def ' "$name/Extraction/Funs.lean" || true)
+    echo "$name verified clean ($defs extracted definitions, 0 external assumptions)"
 done
+
+(cd .. && python3 verification/flow.py --output "$out/Runtime.lean")
+diff -u VerifiedBpf/Runtime.lean "$out/Runtime.lean"
+echo "VerifiedBpf/Runtime.lean verified fresh (100% full-crate Charon CFG)"

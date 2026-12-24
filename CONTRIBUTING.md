@@ -11,7 +11,7 @@ Use default rustfmt settings. Run `tests/native.sh` and the relevant
 and LLVM versions, OS and architecture.
 
 For changes to either extracted core, run
-`cargo hax into --output-dir "$out" lean` in `compiler/core` or `runtime/core`
+`cargo hax into --output-dir "$out" lean --charon-args='--rustc-arg=--cfg=charon'` in `compiler`, `runtime`, `cli`, or `plugin`
 using a fresh absolute output directory and cargo-hax 0.5.1. Copy
 `Extraction.lean`, `Extraction/` and `Assumptions/` from the generated
 namespace into its counterpart in `verification/`. Commit the regenerated

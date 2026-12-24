@@ -1,6 +1,6 @@
 import LlvmbpfRuntime.Extraction
 import VerifiedBpf.CompilerProofs
-open CoreModels Aeneas Aeneas.Std RustM llvmbpf_runtime
+open CoreModels Aeneas Aeneas.Std RustM llvmbpf_runtime llvmbpf_runtime.loader
 open CoreModels.core.option.Option
 namespace VerifiedBpf
 

@@ -91,19 +91,24 @@ compile time. Return the base for kinds 2 and 6, as emission adds the offset.
 
 ## Verification
 
-[Proof scope and assumptions](docs/verification.md) describes the Lean 4.36.0
-proofs of decoding, lowering, call frames, 512-byte stack-frame bounds and code publication. Direct r10 loads, stores and atomics must satisfy `offset >= -512` and
-`offset + access_size <= 0` for access sizes 1, 2, 4 or 8. Lean proves every
-accessed byte lies inside that allocation. Aliases and other pointer bases
-still require an embedding verifier; the proofs assume permitted memory
-accesses and host behavior. The Rust-to-Lean translation,
-IR printer, LLVM backend, image packaging, unsafe loader code, OS and hardware
-remain trusted. Native execution is checked separately.
+[Proof scope and assumptions](docs/verification.md) describes the dual-layer
+Lean 4.36.0 proofs covering decoding, lowering, call frames, 512-byte
+stack-frame bounds, LLVM IR emission, compiler pipeline cleanup, runtime W^X
+publication/unloading, CLI/plugin logic, and MIR call-ordering across every
+unsafe OS/FFI/ELF/LLVM boundary. Direct r10 loads, stores and atomics must
+satisfy `offset >= -512` and `offset + access_size <= 0` for access sizes 1, 2,
+4 or 8. Lean proves every accessed byte lies inside that allocation. Aliases
+and other pointer bases still require an embedding verifier; the proofs assume
+permitted memory accesses and host behavior. All six verified safe-core modules
+enforce `#![forbid(unsafe_code)]`, while the Rust-to-Lean translation, LLVM
+backend, OS syscalls and hardware remain trusted. Native execution is checked
+separately.
 
 | Check | Result |
 | --- | --- |
-| Lean kernel | 70 theorems using only `propext`, `Classical.choice` and `Quot.sound` |
-| Fresh extraction | 18/18 compiler and 7/7 runtime functions, byte-exact sources and pinned lean-mlir snippets |
+| Lean kernel | 139 audited theorems (141 including CFG meta-lemmas) using only `propext`, `Classical.choice` and `Quot.sound` |
+| Fresh extraction (Layer 1 - Aeneas/Hax) | 112/112 production functions (188/188 including loops) across all 4 crates (`llvmbpf-compiler`, `llvmbpf-runtime`, `llvmbpf-cli`, `llvmbpf-conformance-plugin`), 0 external assumptions, pinned lean-mlir snippets |
+| Full-crate CFG (Layer 2 - Charon ULLBC) | 212 distinct MIR bodies across 11/11 production `.rs` files (0 unmodeled files) with 24 kernel-checked `Requires` call-ordering theorems on all 5 unsafe boundary files |
 | [bpf_conformance](https://github.com/Alan-Jowett/bpf_conformance) v4 | 312/312 on x86-64 and 312/312 on AArch64 under QEMU, no exclusions |
 | Differential suite | 211/211 verified IR modules and 422/422 return values matching Lean, plus rejection tests |
 

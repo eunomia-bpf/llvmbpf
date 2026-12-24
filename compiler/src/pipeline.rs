@@ -134,6 +134,9 @@ pub fn emit_object_with<L: LlvmBackend>(
 ) -> Option<Vec<u8>> {
     let target = llvm.get_target(arch)?;
     let ctx = llvm.create_ctx();
+    if ctx == 0 {
+        return None;
+    }
     let module = match llvm.parse_ir(ctx, ir) {
         Some(m) => m,
         None => {

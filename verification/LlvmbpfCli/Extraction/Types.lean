@@ -26,7 +26,7 @@ set_option maxRecDepth 2048
 namespace llvmbpf
 
 /-- [llvmbpf::logic::CliAction]
-    Source: 'cli/src/logic.rs', lines 5:0-12:1
+    Source: 'cli/src/logic.rs', lines 6:0-13:1
     Visibility: public -/
 @[discriminant isize]
 inductive logic.CliAction where
@@ -38,7 +38,7 @@ inductive logic.CliAction where
 | RunWithMem : logic.CliAction
 
 /-- Trait declaration: [llvmbpf::logic::CliOs]
-    Source: 'cli/src/logic.rs', lines 110:0-120:1
+    Source: 'cli/src/logic.rs', lines 111:0-121:1
     Visibility: public -/
 structure logic.CliOs (Self : Type _) where
   read_file : Self → Slice Std.U8 → RustM ((core.option.Option

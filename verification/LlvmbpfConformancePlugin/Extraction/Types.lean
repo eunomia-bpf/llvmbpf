@@ -26,7 +26,7 @@ set_option maxRecDepth 2048
 namespace llvmbpf_conformance_plugin
 
 /-- Trait declaration: [llvmbpf_conformance_plugin::logic::PluginOs]
-    Source: 'plugin/src/logic.rs', lines 57:0-62:1
+    Source: 'plugin/src/logic.rs', lines 58:0-63:1
     Visibility: public -/
 structure logic.PluginOs (Self : Type _) where
   compile_aot : Self → Slice Std.U8 → Std.U16 → RustM

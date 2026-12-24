@@ -5,7 +5,6 @@ edition = "2021"
 description = "Command-line eBPF AOT compiler and native image runner"
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true

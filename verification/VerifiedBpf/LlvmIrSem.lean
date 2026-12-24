@@ -1,5 +1,5 @@
 import VerifiedBpf.EbpfSem
-open Aeneas Aeneas.Std llvmbpf_compiler
+open Aeneas Aeneas.Std llvmbpf_compiler llvmbpf_compiler.core
 namespace VerifiedBpf
 
 inductive PoisonOr (α : Type) where

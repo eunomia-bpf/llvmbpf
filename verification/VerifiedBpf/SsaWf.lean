@@ -1,5 +1,5 @@
 import VerifiedBpf.Refinement
-open Aeneas Aeneas.Std RustM llvmbpf_compiler
+open Aeneas Aeneas.Std RustM llvmbpf_compiler llvmbpf_compiler.core
 namespace VerifiedBpf
 
 inductive Temp where

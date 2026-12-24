@@ -5,7 +5,6 @@ resolver = "2"
 [workspace.package]
 license = "MIT"
 repository = "https://github.com/eunomia-bpf/llvmbpf"
-homepage = "https://github.com/eunomia-bpf/llvmbpf"
 readme = "README.md"
 keywords = ["ebpf", "llvm", "aot", "verification"]
 categories = ["compilers", "development-tools"]

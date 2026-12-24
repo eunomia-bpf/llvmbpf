@@ -1,7 +1,7 @@
 import VerifiedBpf.CallFrames
 import VerifiedBpf.WeakMemory
 
-open CoreModels Aeneas Aeneas.Std RustM llvmbpf_runtime llvmbpf_compiler
+open CoreModels Aeneas Aeneas.Std RustM llvmbpf_runtime llvmbpf_runtime.loader llvmbpf_compiler llvmbpf_compiler.core
 namespace VerifiedBpf
 
 -- Linking the native payload to the source and implementing the platform
@@ -13,7 +13,7 @@ theorem checked_execution (bytes : Slice Std.U8) (arch : Std.U32)
     (g : History) (pub : Publication g (if arch = 1#u32 then .tso else .arm) image.size.val)
     (r : Reader g pub) (protocol : Protocol pub r)
     (copy : ∀ i : Fin image.size.val, bytes.val[32+i.val]? = some ⟨pub.bytes i⟩)
-    (o : Oracle) (source : Slice Std.U8) (program : llvmbpf_compiler.Module) (s : State) (n : Nat)
+    (o : Oracle) (source : Slice Std.U8) (program : llvmbpf_compiler.core.Module) (s : State) (n : Nat)
     (decoded : decode_program source = ok (some program))
     (safe : safeTrace o program s n) :
     image.entry < image.size ∧ image.size ≤ limit ∧

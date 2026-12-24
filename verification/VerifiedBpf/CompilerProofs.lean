@@ -1,5 +1,5 @@
 import LlvmbpfCompiler.Extraction
-open CoreModels Aeneas Aeneas.Std RustM llvmbpf_compiler
+open CoreModels Aeneas Aeneas.Std RustM llvmbpf_compiler llvmbpf_compiler.core
 namespace VerifiedBpf
 
 theorem bind_success {α β : Type} {x : RustM α} {f : α → RustM β} {z : β}

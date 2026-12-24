@@ -29,10 +29,10 @@ noncomputable section
 
 namespace llvmbpf_runtime
 
-/-- [llvmbpf_runtime::valid_header]:
-    Source: 'runtime/src/lib.rs', lines 11:0-17:1
+/-- [llvmbpf_runtime::loader::valid_header]:
+    Source: 'runtime/src/loader.rs', lines 10:0-16:1
     Visibility: public -/
-def valid_header
+def loader.valid_header
   (magic : Std.U32) (tag : Std.U32) (arch : Std.U32) (flags : Std.U32)
   (reserved : Std.U32) :
   RustM Bool
@@ -61,10 +61,10 @@ def valid_header
       else ok false
   else ok false
 
-/-- [llvmbpf_runtime::valid_range]:
-    Source: 'runtime/src/lib.rs', lines 19:0-26:1
+/-- [llvmbpf_runtime::loader::valid_range]:
+    Source: 'runtime/src/loader.rs', lines 18:0-25:1
     Visibility: public -/
-def valid_range
+def loader.valid_range
   (size : Std.Usize) (entry : Std.Usize) (len : Std.Usize) (max : Std.Usize)
   (arch : Std.U32) :
   RustM Bool
@@ -94,10 +94,10 @@ def valid_range
     else ok false
   else ok false
 
-/-- [llvmbpf_runtime::page_aligned_size]:
-    Source: 'runtime/src/lib.rs', lines 28:0-33:1
+/-- [llvmbpf_runtime::loader::page_aligned_size]:
+    Source: 'runtime/src/loader.rs', lines 27:0-32:1
     Visibility: public -/
-def page_aligned_size
+def loader.page_aligned_size
   (size : Std.Usize) (page : Std.Usize) :
   RustM (core.option.Option Std.Usize)
   := do
@@ -118,9 +118,9 @@ def page_aligned_size
         ok (core.option.Option.Some i4)
     else ok core.option.Option.None
 
-/-- [llvmbpf_runtime::word]:
-    Source: 'runtime/src/lib.rs', lines 35:0-37:1 -/
-def word (bytes : Slice Std.U8) (i : Std.Usize) : RustM Std.U32 := do
+/-- [llvmbpf_runtime::loader::word]:
+    Source: 'runtime/src/loader.rs', lines 34:0-36:1 -/
+def loader.word (bytes : Slice Std.U8) (i : Std.Usize) : RustM Std.U32 := do
   let i1 ← Slice.index_usize bytes i
   let i2 ← i + 1#usize
   let i3 ← Slice.index_usize bytes i2
@@ -130,108 +130,114 @@ def word (bytes : Slice Std.U8) (i : Std.Usize) : RustM Std.U32 := do
   let i7 ← Slice.index_usize bytes i6
   core.num.U32.from_le_bytes (Array.make 4#usize [ i1, i3, i5, i7 ])
 
-/-- [llvmbpf_runtime::parse]:
-    Source: 'runtime/src/lib.rs', lines 39:0-62:1
+/-- [llvmbpf_runtime::loader::parse]:
+    Source: 'runtime/src/loader.rs', lines 38:0-61:1
     Visibility: public -/
-def parse
+def loader.parse
   (bytes : Slice Std.U8) (arch : Std.U32) (max : Std.Usize) (page : Std.Usize)
   :
-  RustM (core.option.Option Layout)
+  RustM (core.option.Option loader.Layout)
   := do
   let i ← core.slice.Slice.len bytes
   if i < 32#usize
   then ok core.option.Option.None
   else
-    let i1 ← word bytes 0#usize
-    let i2 ← word bytes 4#usize
-    let i3 ← word bytes 24#usize
-    let i4 ← word bytes 28#usize
-    let b ← valid_header i1 i2 arch i3 i4
+    let i1 ← loader.word bytes 0#usize
+    let i2 ← loader.word bytes 4#usize
+    let i3 ← loader.word bytes 24#usize
+    let i4 ← loader.word bytes 28#usize
+    let b ← loader.valid_header i1 i2 arch i3 i4
     if b
     then
-      let i5 ← word bytes 8#usize
+      let i5 ← loader.word bytes 8#usize
       let entry ← lift (UScalar.cast .Usize i5)
-      let i6 ← word bytes 12#usize
+      let i6 ← loader.word bytes 12#usize
       let size ← lift (UScalar.cast .Usize i6)
-      let b1 ← valid_range size entry i max arch
+      let b1 ← loader.valid_range size entry i max arch
       if b1
       then
-        let o ← page_aligned_size size page
+        let o ← loader.page_aligned_size size page
         let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
         match cf with
         | core.ops.control_flow.ControlFlow.Continue val =>
           ok (core.option.Option.Some { entry, size, mapped := val })
         | core.ops.control_flow.ControlFlow.Break residual =>
           core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            Layout residual
+            loader.Layout residual
       else ok core.option.Option.None
     else ok core.option.Option.None
 
-/-- [llvmbpf_runtime::{impl core::clone::Clone for llvmbpf_runtime::Phase}::clone]:
-    Source: 'runtime/src/lib.rs', lines 65:9-65:14
+/-- [llvmbpf_runtime::loader::{impl core::clone::Clone for llvmbpf_runtime::loader::Phase}::clone]:
+    Source: 'runtime/src/loader.rs', lines 64:9-64:14
     Visibility: public -/
-def Phase.Insts.CoreCloneClone.clone (self : Phase) : RustM Phase := do
+def loader.Phase.Insts.CoreCloneClone.clone
+  (self : loader.Phase) : RustM loader.Phase := do
   ok self
 
-/-- Trait implementation: [llvmbpf_runtime::{impl core::clone::Clone for llvmbpf_runtime::Phase}]
-    Source: 'runtime/src/lib.rs', lines 65:9-65:14 -/
+/-- Trait implementation: [llvmbpf_runtime::loader::{impl core::clone::Clone for llvmbpf_runtime::loader::Phase}]
+    Source: 'runtime/src/loader.rs', lines 64:9-64:14 -/
 @[reducible]
-impl_def Phase.Insts.CoreCloneClone : core.clone.Clone Phase := {
-  clone := Phase.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default Phase.Insts.CoreCloneClone
+impl_def loader.Phase.Insts.CoreCloneClone : core.clone.Clone loader.Phase := {
+  clone := loader.Phase.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    loader.Phase.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [llvmbpf_runtime::{impl core::marker::Copy for llvmbpf_runtime::Phase}]
-    Source: 'runtime/src/lib.rs', lines 65:16-65:20 -/
+/-- Trait implementation: [llvmbpf_runtime::loader::{impl core::marker::Copy for llvmbpf_runtime::loader::Phase}]
+    Source: 'runtime/src/loader.rs', lines 64:16-64:20 -/
 @[reducible]
-def Phase.Insts.CoreMarkerCopy : core.marker.Copy Phase := {
-  cloneCloneInst := Phase.Insts.CoreCloneClone
+def loader.Phase.Insts.CoreMarkerCopy : core.marker.Copy loader.Phase := {
+  cloneCloneInst := loader.Phase.Insts.CoreCloneClone
 }
 
-/-- [llvmbpf_runtime::transition]:
-    Source: 'runtime/src/lib.rs', lines 79:0-89:1
+/-- [llvmbpf_runtime::loader::transition]:
+    Source: 'runtime/src/loader.rs', lines 78:0-88:1
     Visibility: public -/
-def transition (p : Phase) (e : Event) : RustM (core.option.Option Phase) := do
+def loader.transition
+  (p : loader.Phase) (e : loader.Event) :
+  RustM (core.option.Option loader.Phase)
+  := do
   match p with
-  | Phase.Unmapped =>
+  | loader.Phase.Unmapped =>
     match e with
-    | Event.Map => ok (core.option.Option.Some Phase.Writable)
-    | Event.Protect => ok core.option.Option.None
-    | Event.Sync => ok core.option.Option.None
-    | Event.Unmap => ok core.option.Option.None
-  | Phase.Writable =>
+    | loader.Event.Map => ok (core.option.Option.Some loader.Phase.Writable)
+    | loader.Event.Protect => ok core.option.Option.None
+    | loader.Event.Sync => ok core.option.Option.None
+    | loader.Event.Unmap => ok core.option.Option.None
+  | loader.Phase.Writable =>
     match e with
-    | Event.Map => ok core.option.Option.None
-    | Event.Protect => ok (core.option.Option.Some Phase.Protected)
-    | Event.Sync => ok core.option.Option.None
-    | Event.Unmap => ok (core.option.Option.Some Phase.Unmapped)
-  | Phase.Protected =>
+    | loader.Event.Map => ok core.option.Option.None
+    | loader.Event.Protect =>
+      ok (core.option.Option.Some loader.Phase.Protected)
+    | loader.Event.Sync => ok core.option.Option.None
+    | loader.Event.Unmap => ok (core.option.Option.Some loader.Phase.Unmapped)
+  | loader.Phase.Protected =>
     match e with
-    | Event.Map => ok core.option.Option.None
-    | Event.Protect => ok core.option.Option.None
-    | Event.Sync => ok (core.option.Option.Some Phase.Executable)
-    | Event.Unmap => ok (core.option.Option.Some Phase.Unmapped)
-  | Phase.Executable =>
+    | loader.Event.Map => ok core.option.Option.None
+    | loader.Event.Protect => ok core.option.Option.None
+    | loader.Event.Sync => ok (core.option.Option.Some loader.Phase.Executable)
+    | loader.Event.Unmap => ok (core.option.Option.Some loader.Phase.Unmapped)
+  | loader.Phase.Executable =>
     match e with
-    | Event.Map => ok core.option.Option.None
-    | Event.Protect => ok core.option.Option.None
-    | Event.Sync => ok core.option.Option.None
-    | Event.Unmap => ok (core.option.Option.Some Phase.Unmapped)
+    | loader.Event.Map => ok core.option.Option.None
+    | loader.Event.Protect => ok core.option.Option.None
+    | loader.Event.Sync => ok core.option.Option.None
+    | loader.Event.Unmap => ok (core.option.Option.Some loader.Phase.Unmapped)
 
-/-- [llvmbpf_runtime::can_exec]:
-    Source: 'runtime/src/lib.rs', lines 90:0-92:1
+/-- [llvmbpf_runtime::loader::can_exec]:
+    Source: 'runtime/src/loader.rs', lines 89:0-91:1
     Visibility: public -/
-def can_exec (p : Phase) : RustM Bool := do
+def loader.can_exec (p : loader.Phase) : RustM Bool := do
   match p with
-  | Phase.Unmapped => ok false
-  | Phase.Writable => ok false
-  | Phase.Protected => ok false
-  | Phase.Executable => ok true
+  | loader.Phase.Unmapped => ok false
+  | loader.Phase.Writable => ok false
+  | loader.Phase.Protected => ok false
+  | loader.Phase.Executable => ok true
 
-/-- [llvmbpf_runtime::valid_c_load_args]:
-    Source: 'runtime/src/lib.rs', lines 112:0-114:1
+/-- [llvmbpf_runtime::loader::valid_c_load_args]:
+    Source: 'runtime/src/loader.rs', lines 111:0-113:1
     Visibility: public -/
-def valid_c_load_args
+def loader.valid_c_load_args
   (input_non_null : Bool) (len : Std.Usize) (out_non_null : Bool) :
   RustM Bool
   := do
@@ -243,16 +249,16 @@ def valid_c_load_args
     else ok false
   else ok false
 
-/-- [llvmbpf_runtime::load_image]:
-    Source: 'runtime/src/lib.rs', lines 116:0-144:1
+/-- [llvmbpf_runtime::loader::load_image]:
+    Source: 'runtime/src/loader.rs', lines 115:0-143:1
     Visibility: public -/
-def load_image
-  {O : Type _} (RuntimeOsInst : RuntimeOs O) (os : O) (bytes : Slice Std.U8)
-  (arch : Std.U32) (max : Std.Usize) :
-  RustM ((core.option.Option LoadedImage) × O)
+def loader.load_image
+  {O : Type _} (RuntimeOsInst : loader.RuntimeOs O) (os : O)
+  (bytes : Slice Std.U8) (arch : Std.U32) (max : Std.Usize) :
+  RustM ((core.option.Option loader.LoadedImage) × O)
   := do
   let page ← RuntimeOsInst.page_size os
-  let o ← parse bytes arch max page
+  let o ← loader.parse bytes arch max page
   let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
@@ -263,7 +269,7 @@ def load_image
       if base = 0#usize
       then ok (core.option.Option.None, os1)
       else
-        let o1 ← transition Phase.Unmapped Event.Map
+        let o1 ← loader.transition loader.Phase.Unmapped loader.Event.Map
         let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
         match cf1 with
         | core.ops.control_flow.ControlFlow.Continue val1 =>
@@ -272,15 +278,15 @@ def load_image
           if i != 0#i32
           then
             let (_, os4) ← RuntimeOsInst.munmap os3 base val.mapped
-            let _ ← transition val1 Event.Unmap
+            let _ ← loader.transition val1 loader.Event.Unmap
             ok (core.option.Option.None, os4)
           else
-            let o2 ← transition val1 Event.Protect
+            let o2 ← loader.transition val1 loader.Event.Protect
             let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
             match cf2 with
             | core.ops.control_flow.ControlFlow.Continue val2 =>
               let os4 ← RuntimeOsInst.sync_icache os3 base val.size
-              let o3 ← transition val2 Event.Sync
+              let o3 ← loader.transition val2 loader.Event.Sync
               let cf3 ←
                 core.option.Option.Insts.CoreOpsTry_traitTry.branch o3
               match cf3 with
@@ -295,50 +301,52 @@ def load_image
               | core.ops.control_flow.ControlFlow.Break residual =>
                 let o4 ←
                   core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    LoadedImage residual
+                    loader.LoadedImage residual
                 ok (o4, os4)
             | core.ops.control_flow.ControlFlow.Break residual =>
               let o3 ←
                 core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  LoadedImage residual
+                  loader.LoadedImage residual
               ok (o3, os3)
         | core.ops.control_flow.ControlFlow.Break residual =>
           let o2 ←
             core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-              LoadedImage residual
+              loader.LoadedImage residual
           ok (o2, os1)
   | core.ops.control_flow.ControlFlow.Break residual =>
     let o1 ←
       core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        LoadedImage residual
+        loader.LoadedImage residual
     ok (o1, os)
 
-/-- [llvmbpf_runtime::exec_image]:
-    Source: 'runtime/src/lib.rs', lines 146:0-157:1
+/-- [llvmbpf_runtime::loader::exec_image]:
+    Source: 'runtime/src/loader.rs', lines 145:0-156:1
     Visibility: public -/
-def exec_image
-  {O : Type _} (RuntimeOsInst : RuntimeOs O) (os : O) (image : LoadedImage)
-  (data : Std.Usize) (len : Std.Usize) (env : Std.Usize) :
+def loader.exec_image
+  {O : Type _} (RuntimeOsInst : loader.RuntimeOs O) (os : O)
+  (image : loader.LoadedImage) (data : Std.Usize) (len : Std.Usize)
+  (env : Std.Usize) :
   RustM (Std.U64 × O)
   := do
-  let b ← can_exec image.phase
+  let b ← loader.can_exec image.phase
   if b
   then RuntimeOsInst.exec_entry os image.base image.entry data len env
   else ok (0#u64, os)
 
-/-- [llvmbpf_runtime::unload_image]:
-    Source: 'runtime/src/lib.rs', lines 159:0-175:1
+/-- [llvmbpf_runtime::loader::unload_image]:
+    Source: 'runtime/src/loader.rs', lines 158:0-174:1
     Visibility: public -/
-def unload_image
-  {O : Type _} (RuntimeOsInst : RuntimeOs O) (os : O) (image : LoadedImage) :
-  RustM (LoadedImage × O)
+def loader.unload_image
+  {O : Type _} (RuntimeOsInst : loader.RuntimeOs O) (os : O)
+  (image : loader.LoadedImage) :
+  RustM (loader.LoadedImage × O)
   := do
   if image.base != 0#usize
   then
     if image.mapped != 0#usize
     then
       let (_, os1) ← RuntimeOsInst.munmap os image.base image.mapped
-      let o ← transition image.phase Event.Unmap
+      let o ← loader.transition image.phase loader.Event.Unmap
       match o with
       | core.option.Option.None =>
         ok
@@ -346,7 +354,7 @@ def unload_image
              base := 0#usize,
              mapped := 0#usize,
              entry := 0#usize,
-             phase := Phase.Unmapped
+             phase := loader.Phase.Unmapped
            }, os1)
       | core.option.Option.Some p =>
         ok
@@ -358,7 +366,7 @@ def unload_image
            base := 0#usize,
            mapped := 0#usize,
            entry := 0#usize,
-           phase := Phase.Unmapped
+           phase := loader.Phase.Unmapped
          }, os)
   else
     ok
@@ -366,7 +374,7 @@ def unload_image
          base := 0#usize,
          mapped := 0#usize,
          entry := 0#usize,
-         phase := Phase.Unmapped
+         phase := loader.Phase.Unmapped
        }, os)
 
 end llvmbpf_runtime

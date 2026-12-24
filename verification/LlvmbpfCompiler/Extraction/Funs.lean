@@ -29,7053 +29,9 @@ noncomputable section
 
 namespace llvmbpf_compiler
 
-/-- [llvmbpf_compiler::ir_emit::{impl core::clone::Clone for llvmbpf_compiler::ir_emit::EmitConfig}::clone]:
-    Source: 'compiler/src/ir_emit.rs', lines 10:9-10:14
-    Visibility: public -/
-def ir_emit.EmitConfig.Insts.CoreCloneClone.clone
-  (self : ir_emit.EmitConfig) : RustM ir_emit.EmitConfig := do
-  ok self
-
-/-- Trait implementation: [llvmbpf_compiler::ir_emit::{impl core::clone::Clone for llvmbpf_compiler::ir_emit::EmitConfig}]
-    Source: 'compiler/src/ir_emit.rs', lines 10:9-10:14 -/
-@[reducible]
-impl_def ir_emit.EmitConfig.Insts.CoreCloneClone : core.clone.Clone
-  ir_emit.EmitConfig := {
-  clone := ir_emit.EmitConfig.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default
-    ir_emit.EmitConfig.Insts.CoreCloneClone
-}
-
-/-- Trait implementation: [llvmbpf_compiler::ir_emit::{impl core::marker::Copy for llvmbpf_compiler::ir_emit::EmitConfig}]
-    Source: 'compiler/src/ir_emit.rs', lines 10:16-10:20 -/
-@[reducible]
-def ir_emit.EmitConfig.Insts.CoreMarkerCopy : core.marker.Copy
-  ir_emit.EmitConfig := {
-  cloneCloneInst := ir_emit.EmitConfig.Insts.CoreCloneClone
-}
-
-/-- [llvmbpf_compiler::ir_emit::is_ascii_alpha]:
-    Source: 'compiler/src/ir_emit.rs', lines 18:0-20:1 -/
-def ir_emit.is_ascii_alpha (b : Std.U8) : RustM Bool := do
-  if 97#u8 <= b
-  then
-    if b <= 122#u8
-    then ok true
-    else
-      if 65#u8 <= b
-      then if b <= 90#u8
-           then ok true
-           else ok false
-      else ok false
-  else
-    if 65#u8 <= b
-    then if b <= 90#u8
-         then ok true
-         else ok false
-    else ok false
-
-/-- [llvmbpf_compiler::ir_emit::is_ascii_digit]:
-    Source: 'compiler/src/ir_emit.rs', lines 22:0-24:1 -/
-def ir_emit.is_ascii_digit (b : Std.U8) : RustM Bool := do
-  if 48#u8 <= b
-  then if b <= 57#u8
-       then ok true
-       else ok false
-  else ok false
-
-/-- [llvmbpf_compiler::ir_emit::bytes_eq]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 32:4-37:5 -/
-@[rust_loop_body]
-def ir_emit.bytes_eq_loop.body
-  (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) (eq : Bool) :
-  RustM (ControlFlow (Std.Usize × Bool) Bool)
-  := do
-  if eq
-  then
-    let i1 ← core.slice.Slice.len a
-    if i < i1
-    then
-      let i2 ← Slice.index_usize a i
-      let i3 ← Slice.index_usize b i
-      let eq1 ← if i2 != i3
-                  then ok false
-                  else ok eq
-      let i4 ← i + 1#usize
-      ok (cont (i4, eq1))
-    else ok (done eq)
-  else ok (done eq)
-
-/-- [llvmbpf_compiler::ir_emit::bytes_eq]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 32:4-37:5 -/
-@[rust_loop]
-def ir_emit.bytes_eq_loop
-  (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) (eq : Bool) :
-  RustM Bool
-  := do
-  loop
-    (fun (i1, eq1) => ir_emit.bytes_eq_loop.body a b i1 eq1)
-    (i, eq)
-
-/-- [llvmbpf_compiler::ir_emit::bytes_eq]:
-    Source: 'compiler/src/ir_emit.rs', lines 26:0-39:1 -/
-def ir_emit.bytes_eq (a : Slice Std.U8) (b : Slice Std.U8) : RustM Bool := do
-  let i ← core.slice.Slice.len a
-  let i1 ← core.slice.Slice.len b
-  if i != i1
-  then ok false
-  else ir_emit.bytes_eq_loop a b 0#usize true
-
-/-- [llvmbpf_compiler::ir_emit::bytes_starts_with]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 47:4-52:5 -/
-@[rust_loop_body]
-def ir_emit.bytes_starts_with_loop.body
-  (a : Slice Std.U8) («prefix» : Slice Std.U8) (i : Std.Usize) (eq : Bool) :
-  RustM (ControlFlow (Std.Usize × Bool) Bool)
-  := do
-  if eq
-  then
-    let i1 ← core.slice.Slice.len «prefix»
-    if i < i1
-    then
-      let i2 ← Slice.index_usize a i
-      let i3 ← Slice.index_usize «prefix» i
-      let eq1 ← if i2 != i3
-                  then ok false
-                  else ok eq
-      let i4 ← i + 1#usize
-      ok (cont (i4, eq1))
-    else ok (done eq)
-  else ok (done eq)
-
-/-- [llvmbpf_compiler::ir_emit::bytes_starts_with]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 47:4-52:5 -/
-@[rust_loop]
-def ir_emit.bytes_starts_with_loop
-  (a : Slice Std.U8) («prefix» : Slice Std.U8) (i : Std.Usize) (eq : Bool) :
-  RustM Bool
-  := do
-  loop
-    (fun (i1, eq1) => ir_emit.bytes_starts_with_loop.body a «prefix» i1 eq1)
-    (i, eq)
-
-/-- [llvmbpf_compiler::ir_emit::bytes_starts_with]:
-    Source: 'compiler/src/ir_emit.rs', lines 41:0-54:1 -/
-def ir_emit.bytes_starts_with
-  (a : Slice Std.U8) («prefix» : Slice Std.U8) : RustM Bool := do
-  let i ← core.slice.Slice.len a
-  let i1 ← core.slice.Slice.len «prefix»
-  if i < i1
-  then ok false
-  else ir_emit.bytes_starts_with_loop a «prefix» 0#usize true
-
-/-- [llvmbpf_compiler::ir_emit::bytes_lt]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 61:4-67:5 -/
-@[rust_loop_body]
-def ir_emit.bytes_lt_loop.body
-  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) (i : Std.Usize)
-  (decided : Bool) (lt : Bool) :
-  RustM (ControlFlow (Std.Usize × Bool × Bool) (Bool × Bool))
-  := do
-  if decided
-  then ok (done (decided, lt))
-  else
-    if i < n
-    then
-      let i1 ← Slice.index_usize a i
-      let i2 ← Slice.index_usize b i
-      let (decided1, lt1) ←
-        if i1 != i2
-        then ok (true, i1 < i2)
-        else ok (decided, lt)
-      let i3 ← i + 1#usize
-      ok (cont (i3, decided1, lt1))
-    else ok (done (decided, lt))
-
-/-- [llvmbpf_compiler::ir_emit::bytes_lt]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 61:4-67:5 -/
-@[rust_loop]
-def ir_emit.bytes_lt_loop
-  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) (i : Std.Usize)
-  (decided : Bool) (lt : Bool) :
-  RustM (Bool × Bool)
-  := do
-  loop
-    (fun (i1, decided1, lt1) => ir_emit.bytes_lt_loop.body a b n i1 decided1
-      lt1)
-    (i, decided, lt)
-
-/-- [llvmbpf_compiler::ir_emit::bytes_lt]:
-    Source: 'compiler/src/ir_emit.rs', lines 56:0-73:1 -/
-def ir_emit.bytes_lt (a : Slice Std.U8) (b : Slice Std.U8) : RustM Bool := do
-  let i ← core.slice.Slice.len a
-  let i1 ← core.slice.Slice.len b
-  let n ← if i < i1
-            then ok i
-            else ok i1
-  let (decided, lt) ← ir_emit.bytes_lt_loop a b n 0#usize false false
-  if decided
-  then ok lt
-  else
-    let i2 ← core.slice.Slice.len a
-    let i3 ← core.slice.Slice.len b
-    ok (i2 < i3)
-
-/-- [llvmbpf_compiler::ir_emit::symbol_valid]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 85:4-91:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.symbol_valid_loop0.body
-  («name» : Slice Std.U8) (i : Std.Usize) (ok1 : Bool) :
-  RustM (ControlFlow (Std.Usize × Bool) Bool)
-  := do
-  if ok1
-  then
-    let i1 ← core.slice.Slice.len «name»
-    if i < i1
-    then
-      let b ← Slice.index_usize «name» i
-      let b1 ← ir_emit.is_ascii_alpha b
-      let ok2 ←
-        if b1
-        then ok ok1
-        else
-          do
-          let b2 ← ir_emit.is_ascii_digit b
-          if b2
-          then ok ok1
-          else if b != 95#u8
-               then ok false
-               else ok ok1
-      let i2 ← i + 1#usize
-      ok (cont (i2, ok2))
-    else ok (done ok1)
-  else ok (done ok1)
-
-/-- [llvmbpf_compiler::ir_emit::symbol_valid]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 85:4-91:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.symbol_valid_loop0
-  («name» : Slice Std.U8) (i : Std.Usize) (ok1 : Bool) : RustM Bool := do
-  loop
-    (fun (i1, ok2) => ir_emit.symbol_valid_loop0.body «name» i1 ok2)
-    (i, ok1)
-
-/-- [llvmbpf_compiler::ir_emit::symbol_valid]: loop body 1:
-    Source: 'compiler/src/ir_emit.rs', lines 85:4-91:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.symbol_valid_loop1.body
-  («name» : Slice Std.U8) (i : Std.Usize) (ok1 : Bool) :
-  RustM (ControlFlow (Std.Usize × Bool) Bool)
-  := do
-  if ok1
-  then
-    let i1 ← core.slice.Slice.len «name»
-    if i < i1
-    then
-      let b ← Slice.index_usize «name» i
-      let b1 ← ir_emit.is_ascii_alpha b
-      let ok2 ←
-        if b1
-        then ok ok1
-        else
-          do
-          let b2 ← ir_emit.is_ascii_digit b
-          if b2
-          then ok ok1
-          else if b != 95#u8
-               then ok false
-               else ok ok1
-      let i2 ← i + 1#usize
-      ok (cont (i2, ok2))
-    else ok (done ok1)
-  else ok (done ok1)
-
-/-- [llvmbpf_compiler::ir_emit::symbol_valid]: loop 1:
-    Source: 'compiler/src/ir_emit.rs', lines 85:4-91:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.symbol_valid_loop1
-  («name» : Slice Std.U8) (i : Std.Usize) (ok1 : Bool) : RustM Bool := do
-  loop
-    (fun (i1, ok2) => ir_emit.symbol_valid_loop1.body «name» i1 ok2)
-    (i, ok1)
-
-/-- [llvmbpf_compiler::ir_emit::symbol_valid]:
-    Source: 'compiler/src/ir_emit.rs', lines 75:0-99:1
-    Visibility: public -/
-def ir_emit.symbol_valid («name» : Slice Std.U8) : RustM Bool := do
-  let b ← core.slice.Slice.is_empty «name»
-  if b
-  then ok false
-  else
-    let b0 ← Slice.index_usize «name» 0#usize
-    let b1 ← ir_emit.is_ascii_alpha b0
-    if b1
-    then
-      let ok1 ← ir_emit.symbol_valid_loop0 «name» 1#usize true
-      if ok1
-      then
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 17#usize [
-              95#u8, 95#u8, 108#u8, 108#u8, 118#u8, 109#u8, 98#u8, 112#u8,
-              102#u8, 95#u8, 112#u8, 115#u8, 101#u8, 117#u8, 100#u8, 111#u8,
-              95#u8
-              ])
-        let b2 ← ir_emit.bytes_starts_with «name» s
-        if b2
-        then ok false
-        else
-          let s1 ←
-            core.array.Array.as_slice
-              (Array.make 21#usize [
-                95#u8, 95#u8, 108#u8, 100#u8, 100#u8, 119#u8, 95#u8, 104#u8,
-                101#u8, 108#u8, 112#u8, 101#u8, 114#u8, 95#u8, 109#u8, 97#u8,
-                112#u8, 95#u8, 118#u8, 97#u8, 108#u8
-                ])
-          let b3 ← ir_emit.bytes_eq «name» s1
-          ok (¬ b3)
-      else ok false
-    else
-      if b0 != 95#u8
-      then ok false
-      else
-        let ok1 ← ir_emit.symbol_valid_loop1 «name» 1#usize true
-        if ok1
-        then
-          let s ←
-            core.array.Array.as_slice
-              (Array.make 17#usize [
-                95#u8, 95#u8, 108#u8, 108#u8, 118#u8, 109#u8, 98#u8, 112#u8,
-                102#u8, 95#u8, 112#u8, 115#u8, 101#u8, 117#u8, 100#u8, 111#u8,
-                95#u8
-                ])
-          let b2 ← ir_emit.bytes_starts_with «name» s
-          if b2
-          then ok false
-          else
-            let s1 ←
-              core.array.Array.as_slice
-                (Array.make 21#usize [
-                  95#u8, 95#u8, 108#u8, 100#u8, 100#u8, 119#u8, 95#u8, 104#u8,
-                  101#u8, 108#u8, 112#u8, 101#u8, 114#u8, 95#u8, 109#u8, 97#u8,
-                  112#u8, 95#u8, 118#u8, 97#u8, 108#u8
-                  ])
-            let b3 ← ir_emit.bytes_eq «name» s1
-            ok (¬ b3)
-        else ok false
-
-/-- [llvmbpf_compiler::ir_emit::push_bytes]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 103:4-106:5 -/
-@[rust_loop_body]
-def ir_emit.push_bytes_loop.body
-  (s : Slice Std.U8) (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  let i1 ← core.slice.Slice.len s
-  if i < i1
-  then
-    let i2 ← Slice.index_usize s i
-    let out1 ← alloc.vec.Vec.push out i2
-    let i3 ← i + 1#usize
-    ok (cont (out1, i3))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::push_bytes]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 103:4-106:5 -/
-@[rust_loop]
-def ir_emit.push_bytes_loop
-  (out : alloc.vec.Vec Std.U8) (s : Slice Std.U8) (i : Std.Usize) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, i1) => ir_emit.push_bytes_loop.body s out1 i1)
-    (out, i)
-
-/-- [llvmbpf_compiler::ir_emit::push_bytes]:
-    Source: 'compiler/src/ir_emit.rs', lines 101:0-107:1 -/
-@[reducible]
-def ir_emit.push_bytes
-  (out : alloc.vec.Vec Std.U8) (s : Slice Std.U8) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  ir_emit.push_bytes_loop out s 0#usize
-
-/-- [llvmbpf_compiler::ir_emit::push_u64]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 116:4-120:5 -/
-@[rust_loop_body]
-def ir_emit.push_u64_loop0.body
-  (v : Std.U64) (buf : Array Std.U8 20#usize) (n : Std.Usize) :
-  RustM (ControlFlow (Std.U64 × (Array Std.U8 20#usize) × Std.Usize) ((Array
-    Std.U8 20#usize) × Std.Usize))
-  := do
-  if v > 0#u64
-  then
-    if n < 20#usize
-    then
-      let i ← v % 10#u64
-      let i1 ← lift (UScalar.cast .U8 i)
-      let i2 ← 48#u8 + i1
-      let a ← Array.update buf n i2
-      let v1 ← v / 10#u64
-      let n1 ← n + 1#usize
-      ok (cont (v1, a, n1))
-    else ok (done (buf, n))
-  else ok (done (buf, n))
-
-/-- [llvmbpf_compiler::ir_emit::push_u64]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 116:4-120:5 -/
-@[rust_loop]
-def ir_emit.push_u64_loop0
-  (v : Std.U64) (buf : Array Std.U8 20#usize) (n : Std.Usize) :
-  RustM ((Array Std.U8 20#usize) × Std.Usize)
-  := do
-  loop
-    (fun (v1, buf1, n1) => ir_emit.push_u64_loop0.body v1 buf1 n1)
-    (v, buf, n)
-
-/-- [llvmbpf_compiler::ir_emit::push_u64]: loop body 1:
-    Source: 'compiler/src/ir_emit.rs', lines 121:4-124:5 -/
-@[rust_loop_body]
-def ir_emit.push_u64_loop1.body
-  (buf : Array Std.U8 20#usize) (out : alloc.vec.Vec Std.U8) (n : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  if n > 0#usize
-  then
-    let n1 ← n - 1#usize
-    let i ← Array.index_usize buf n1
-    let out1 ← alloc.vec.Vec.push out i
-    ok (cont (out1, n1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::push_u64]: loop 1:
-    Source: 'compiler/src/ir_emit.rs', lines 121:4-124:5 -/
-@[rust_loop]
-def ir_emit.push_u64_loop1
-  (out : alloc.vec.Vec Std.U8) (buf : Array Std.U8 20#usize) (n : Std.Usize) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, n1) => ir_emit.push_u64_loop1.body buf out1 n1)
-    (out, n)
-
-/-- [llvmbpf_compiler::ir_emit::push_u64]:
-    Source: 'compiler/src/ir_emit.rs', lines 109:0-125:1 -/
-def ir_emit.push_u64
-  (out : alloc.vec.Vec Std.U8) (v : Std.U64) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  let buf ← core.array.repeat 20#usize core.U8.Insts.CoreCloneClone 0#u8
-  if v = 0#u64
-  then alloc.vec.Vec.push out 48#u8
-  else
-    let (buf1, n) ← ir_emit.push_u64_loop0 v buf 0#usize
-    ir_emit.push_u64_loop1 out buf1 n
-
-/-- [llvmbpf_compiler::ir_emit::push_i64]:
-    Source: 'compiler/src/ir_emit.rs', lines 127:0-134:1 -/
-def ir_emit.push_i64
-  (out : alloc.vec.Vec Std.U8) (v : Std.I64) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  if v < 0#i64
-  then
-    let out1 ← alloc.vec.Vec.push out 45#u8
-    let i ← core.num.I64.wrapping_neg v
-    let i1 ← lift (IScalar.hcast .U64 i)
-    ir_emit.push_u64 out1 i1
-  else let i ← lift (IScalar.hcast .U64 v)
-       ir_emit.push_u64 out i
-
-/-- [llvmbpf_compiler::ir_emit::hex_char]:
-    Source: 'compiler/src/ir_emit.rs', lines 136:0-143:1 -/
-def ir_emit.hex_char (n : Std.U8) : RustM Std.U8 := do
-  let d ← lift (n &&& 15#u8)
-  if d < 10#u8
-  then 48#u8 + d
-  else let i ← d - 10#u8
-       97#u8 + i
-
-/-- [llvmbpf_compiler::ir_emit::push_hex_u32]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 147:4-151:5 -/
-@[rust_loop_body]
-def ir_emit.push_hex_u32_loop.body
-  (v : Std.U32) (out : alloc.vec.Vec Std.U8) (step : Std.U32) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
-    Std.U8))
-  := do
-  if step < 8#u32
-  then
-    let i ← step * 4#u32
-    let shift ← 28#u32 - i
-    let i1 ← v >>> shift
-    let i2 ← lift (i1 &&& 15#u32)
-    let i3 ← lift (UScalar.cast .U8 i2)
-    let i4 ← ir_emit.hex_char i3
-    let out1 ← alloc.vec.Vec.push out i4
-    let step1 ← step + 1#u32
-    ok (cont (out1, step1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::push_hex_u32]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 147:4-151:5 -/
-@[rust_loop]
-def ir_emit.push_hex_u32_loop
-  (out : alloc.vec.Vec Std.U8) (v : Std.U32) (step : Std.U32) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, step1) => ir_emit.push_hex_u32_loop.body v out1 step1)
-    (out, step)
-
-/-- [llvmbpf_compiler::ir_emit::push_hex_u32]:
-    Source: 'compiler/src/ir_emit.rs', lines 145:0-152:1 -/
-@[reducible]
-def ir_emit.push_hex_u32
-  (out : alloc.vec.Vec Std.U8) (v : Std.U32) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  ir_emit.push_hex_u32_loop out v 0#u32
-
-/-- [llvmbpf_compiler::ir_emit::push_dec4_u32]:
-    Source: 'compiler/src/ir_emit.rs', lines 154:0-165:1 -/
-def ir_emit.push_dec4_u32
-  (out : alloc.vec.Vec Std.U8) (v : Std.U32) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  let out1 ← if v < 1000#u32
-               then alloc.vec.Vec.push out 48#u8
-               else ok out
-  let out2 ← if v < 100#u32
-               then alloc.vec.Vec.push out1 48#u8
-               else ok out1
-  let out3 ← if v < 10#u32
-               then alloc.vec.Vec.push out2 48#u8
-               else ok out2
-  let i ← lift (UScalar.cast .U64 v)
-  ir_emit.push_u64 out3 i
-
-/-- [llvmbpf_compiler::ir_emit::insert_unique_usize]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 171:4-180:5 -/
-@[rust_loop_body]
-def ir_emit.insert_unique_usize_loop0.body
-  (list : alloc.vec.Vec Std.Usize) (val : Std.Usize) (i : Std.Usize)
-  («exists» : Bool) (stop : Bool) :
-  RustM (ControlFlow (Std.Usize × Bool × Bool) (Std.Usize × Bool))
-  := do
-  if stop
-  then ok (done (i, «exists»))
-  else
-    let i1 ← alloc.vec.Vec.len list
-    if i < i1
-    then
-      let i2 ←
-        alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) list i
-      if i2 = val
-      then ok (cont (i, true, true))
-      else
-        if val < i2
-        then ok (cont (i, «exists», true))
-        else let i3 ← i + 1#usize
-             ok (cont (i3, «exists», stop))
-    else ok (done (i, «exists»))
-
-/-- [llvmbpf_compiler::ir_emit::insert_unique_usize]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 171:4-180:5 -/
-@[rust_loop]
-def ir_emit.insert_unique_usize_loop0
-  (list : alloc.vec.Vec Std.Usize) (val : Std.Usize) (i : Std.Usize)
-  («exists» : Bool) (stop : Bool) :
-  RustM (Std.Usize × Bool)
-  := do
-  loop
-    (fun (i1, exists1, stop1) => ir_emit.insert_unique_usize_loop0.body list
-      val i1 exists1 stop1)
-    (i, «exists», stop)
-
-/-- [llvmbpf_compiler::ir_emit::insert_unique_usize]: loop body 1:
-    Source: 'compiler/src/ir_emit.rs', lines 184:8-187:9 -/
-@[rust_loop_body]
-def ir_emit.insert_unique_usize_loop1.body
-  (i : Std.Usize) (list : alloc.vec.Vec Std.Usize) (j : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) (alloc.vec.Vec
-    Std.Usize))
-  := do
-  if j > i
-  then
-    let i1 ← j - 1#usize
-    let i2 ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) list i1
-    let (_, index_mut_back) ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) list j
-    let list1 := index_mut_back i2
-    ok (cont (list1, i1))
-  else ok (done list)
-
-/-- [llvmbpf_compiler::ir_emit::insert_unique_usize]: loop 1:
-    Source: 'compiler/src/ir_emit.rs', lines 184:8-187:9 -/
-@[rust_loop]
-def ir_emit.insert_unique_usize_loop1
-  (list : alloc.vec.Vec Std.Usize) (i : Std.Usize) (j : Std.Usize) :
-  RustM (alloc.vec.Vec Std.Usize)
-  := do
-  loop
-    (fun (list1, j1) => ir_emit.insert_unique_usize_loop1.body i list1 j1)
-    (list, j)
-
-/-- [llvmbpf_compiler::ir_emit::insert_unique_usize]:
-    Source: 'compiler/src/ir_emit.rs', lines 167:0-190:1 -/
-def ir_emit.insert_unique_usize
-  (list : alloc.vec.Vec Std.Usize) (val : Std.Usize) :
-  RustM (alloc.vec.Vec Std.Usize)
-  := do
-  let (i, «exists») ←
-    ir_emit.insert_unique_usize_loop0 list val 0#usize false false
-  if «exists»
-  then ok list
-  else
-    let list1 ← alloc.vec.Vec.push list val
-    let i1 ← alloc.vec.Vec.len list1
-    let j ← i1 - 1#usize
-    let list2 ← ir_emit.insert_unique_usize_loop1 list1 i j
-    let (_, index_mut_back) ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) list2 i
-    ok (index_mut_back val)
-
-/-- [llvmbpf_compiler::ir_emit::insert_unique_decl]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 196:4-205:5 -/
-@[rust_loop_body]
-def ir_emit.insert_unique_decl_loop0.body
-  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (val : alloc.vec.Vec Std.U8)
-  (i : Std.Usize) («exists» : Bool) (stop : Bool) :
-  RustM (ControlFlow (Std.Usize × Bool × Bool) (Std.Usize × Bool))
-  := do
-  if stop
-  then ok (done (i, «exists»))
-  else
-    let i1 ← alloc.vec.Vec.len list
-    if i < i1
-    then
-      let v ←
-        alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
-          Std.U8)) list i
-      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
-      let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref val
-      let b ← ir_emit.bytes_eq s s1
-      if b
-      then ok (cont (i, true, true))
-      else
-        let s2 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
-        let b1 ← ir_emit.bytes_lt s1 s2
-        if b1
-        then ok (cont (i, «exists», true))
-        else let i2 ← i + 1#usize
-             ok (cont (i2, «exists», stop))
-    else ok (done (i, «exists»))
-
-/-- [llvmbpf_compiler::ir_emit::insert_unique_decl]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 196:4-205:5 -/
-@[rust_loop]
-def ir_emit.insert_unique_decl_loop0
-  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (val : alloc.vec.Vec Std.U8)
-  (i : Std.Usize) («exists» : Bool) (stop : Bool) :
-  RustM (Std.Usize × Bool)
-  := do
-  loop
-    (fun (i1, exists1, stop1) => ir_emit.insert_unique_decl_loop0.body list val
-      i1 exists1 stop1)
-    (i, «exists», stop)
-
-/-- [llvmbpf_compiler::ir_emit::insert_unique_decl]: loop body 1:
-    Source: 'compiler/src/ir_emit.rs', lines 209:8-215:9 -/
-@[rust_loop_body]
-def ir_emit.insert_unique_decl_loop1.body
-  (i : Std.Usize) (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (j : Std.Usize)
-  :
-  RustM (ControlFlow ((alloc.vec.Vec (alloc.vec.Vec Std.U8)) × Std.Usize)
-    (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
-  := do
-  if j > i
-  then
-    let i1 ← j - 1#usize
-    let v ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
-        Std.U8)) list i1
-    let prev ←
-      alloc.vec.Vec.Insts.CoreCloneClone.clone core.U8.Insts.CoreCloneClone v
-    let v1 ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
-        Std.U8)) list j
-    let cur ←
-      alloc.vec.Vec.Insts.CoreCloneClone.clone core.U8.Insts.CoreCloneClone v1
-    let (_, index_mut_back) ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
-        Std.U8)) list j
-    let list1 := index_mut_back prev
-    let (_, index_mut_back1) ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndexMut.index_mut
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
-        Std.U8)) list1 i1
-    let list2 := index_mut_back1 cur
-    ok (cont (list2, i1))
-  else ok (done list)
-
-/-- [llvmbpf_compiler::ir_emit::insert_unique_decl]: loop 1:
-    Source: 'compiler/src/ir_emit.rs', lines 209:8-215:9 -/
-@[rust_loop]
-def ir_emit.insert_unique_decl_loop1
-  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (i : Std.Usize) (j : Std.Usize)
-  :
-  RustM (alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  := do
-  loop
-    (fun (list1, j1) => ir_emit.insert_unique_decl_loop1.body i list1 j1)
-    (list, j)
-
-/-- [llvmbpf_compiler::ir_emit::insert_unique_decl]:
-    Source: 'compiler/src/ir_emit.rs', lines 192:0-217:1 -/
-def ir_emit.insert_unique_decl
-  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (val : alloc.vec.Vec Std.U8) :
-  RustM (alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  := do
-  let (i, «exists») ←
-    ir_emit.insert_unique_decl_loop0 list val 0#usize false false
-  if «exists»
-  then ok list
-  else
-    let list1 ← alloc.vec.Vec.push list val
-    let i1 ← alloc.vec.Vec.len list1
-    let j ← i1 - 1#usize
-    ir_emit.insert_unique_decl_loop1 list1 i j
-
-/-- [llvmbpf_compiler::ir_emit::push_bin_name]:
-    Source: 'compiler/src/ir_emit.rs', lines 219:0-235:1 -/
-def ir_emit.push_bin_name
-  (out : alloc.vec.Vec Std.U8) (op : Bin) : RustM (alloc.vec.Vec Std.U8) := do
-  match op with
-  | Bin.Add =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 97#u8, 100#u8, 100#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.Sub =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 117#u8, 98#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.Mul =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 109#u8, 117#u8, 108#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.And =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 97#u8, 110#u8, 100#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.Or =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 111#u8, 114#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.Xor =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 120#u8, 111#u8, 114#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.Shl =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 104#u8, 108#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.Lshr =>
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 4#usize [ 108#u8, 115#u8, 104#u8, 114#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.Ashr =>
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 4#usize [ 97#u8, 115#u8, 104#u8, 114#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.Udiv =>
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 4#usize [ 117#u8, 100#u8, 105#u8, 118#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.Urem =>
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 4#usize [ 117#u8, 114#u8, 101#u8, 109#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.Sdiv =>
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 4#usize [ 115#u8, 100#u8, 105#u8, 118#u8 ])
-    ir_emit.push_bytes out s
-  | Bin.Srem =>
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 4#usize [ 115#u8, 114#u8, 101#u8, 109#u8 ])
-    ir_emit.push_bytes out s
-
-/-- [llvmbpf_compiler::ir_emit::push_pred_name]:
-    Source: 'compiler/src/ir_emit.rs', lines 237:0-251:1 -/
-def ir_emit.push_pred_name
-  (out : alloc.vec.Vec Std.U8) (p : Pred) : RustM (alloc.vec.Vec Std.U8) := do
-  match p with
-  | Pred.Eq =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 101#u8, 113#u8 ])
-    ir_emit.push_bytes out s
-  | Pred.Ne =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 110#u8, 101#u8 ])
-    ir_emit.push_bytes out s
-  | Pred.Ugt =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 117#u8, 103#u8, 116#u8 ])
-    ir_emit.push_bytes out s
-  | Pred.Uge =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 117#u8, 103#u8, 101#u8 ])
-    ir_emit.push_bytes out s
-  | Pred.Ult =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 117#u8, 108#u8, 116#u8 ])
-    ir_emit.push_bytes out s
-  | Pred.Ule =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 117#u8, 108#u8, 101#u8 ])
-    ir_emit.push_bytes out s
-  | Pred.Sgt =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 103#u8, 116#u8 ])
-    ir_emit.push_bytes out s
-  | Pred.Sge =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 103#u8, 101#u8 ])
-    ir_emit.push_bytes out s
-  | Pred.Slt =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 108#u8, 116#u8 ])
-    ir_emit.push_bytes out s
-  | Pred.Sle =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 108#u8, 101#u8 ])
-    ir_emit.push_bytes out s
-  | Pred.Set =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 101#u8, 116#u8 ])
-    ir_emit.push_bytes out s
-
-/-- [llvmbpf_compiler::ir_emit::push_rmw_name]:
-    Source: 'compiler/src/ir_emit.rs', lines 253:0-262:1 -/
-def ir_emit.push_rmw_name
-  (out : alloc.vec.Vec Std.U8) (op : Rmw) : RustM (alloc.vec.Vec Std.U8) := do
-  match op with
-  | Rmw.Add =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 97#u8, 100#u8, 100#u8 ])
-    ir_emit.push_bytes out s
-  | Rmw.Or =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 111#u8, 114#u8 ])
-    ir_emit.push_bytes out s
-  | Rmw.And =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 97#u8, 110#u8, 100#u8 ])
-    ir_emit.push_bytes out s
-  | Rmw.Xor =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 120#u8, 111#u8, 114#u8 ])
-    ir_emit.push_bytes out s
-  | Rmw.Xchg =>
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 4#usize [ 120#u8, 99#u8, 104#u8, 103#u8 ])
-    ir_emit.push_bytes out s
-  | Rmw.Cmp =>
-    let s ←
-      core.array.Array.as_slice (Array.make 3#usize [ 99#u8, 109#u8, 112#u8 ])
-    ir_emit.push_bytes out s
-
-/-- [llvmbpf_compiler::ir_emit::push_val]:
-    Source: 'compiler/src/ir_emit.rs', lines 264:0-294:1 -/
-def ir_emit.push_val
-  (out : alloc.vec.Vec Std.U8) (pc : Std.Usize) (x : V) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  match x with
-  | V.X =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 120#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.Y =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 121#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.R =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 114#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.A =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 97#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.B =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 98#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.C =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 99#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.D =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 100#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.E =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 101#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.F =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 102#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.G =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 103#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.H =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 104#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.Q =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 113#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.Z =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i ← lift (UScalar.cast .U64 pc)
-    let out2 ← ir_emit.push_u64 out1 i
-    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 122#u8 ])
-    ir_emit.push_bytes out2 s1
-  | V.Zero =>
-    let s ← core.array.Array.as_slice (Array.make 1#usize [ 48#u8 ])
-    ir_emit.push_bytes out s
-  | V.One =>
-    let s ← core.array.Array.as_slice (Array.make 1#usize [ 49#u8 ])
-    ir_emit.push_bytes out s
-  | V.Minus =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 45#u8, 49#u8 ])
-    ir_emit.push_bytes out s
-  | V.Min32 =>
-    let i ← lift (IScalar.cast .I64 core.num.I32.MIN)
-    ir_emit.push_i64 out i
-  | V.Min64 => ir_emit.push_i64 out core.num.I64.MIN
-  | V.Mask32 =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 51#u8, 49#u8 ])
-    ir_emit.push_bytes out s
-  | V.Mask64 =>
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 54#u8, 51#u8 ])
-    ir_emit.push_bytes out s
-
-/-- [llvmbpf_compiler::ir_emit::emit_ops]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 305:4-628:5 -/
-@[rust_loop_body]
-def ir_emit.emit_ops_loop.body
-  (ops : Slice IrOp) (pc : Std.Usize) (callee : Slice Std.U8)
-  (out : alloc.vec.Vec Std.U8) (args : alloc.vec.Vec Std.U8) (k : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8) ×
-    Std.Usize) ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8)))
-  := do
-  let i ← core.slice.Slice.len ops
-  if k < i
-  then
-    let io ← Slice.index_usize ops k
-    let (out1, args1) ←
-      match io with
-      | IrOp.Skip => ok (out, args)
-      | IrOp.Read t a =>
-        do
-        let v ←
-          match a with
-          | Arg.Reg r =>
-            do
-            let out2 ← ir_emit.push_val out pc t
-            let s ←
-              core.array.Array.as_slice
-                (Array.make 19#usize [
-                  32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8, 100#u8, 32#u8,
-                  105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 112#u8, 116#u8, 114#u8,
-                  32#u8, 37#u8, 114#u8
-                  ])
-            let out3 ← ir_emit.push_bytes out2 s
-            let i1 ← lift (UScalar.cast .U64 r)
-            let out4 ← ir_emit.push_u64 out3 i1
-            alloc.vec.Vec.push out4 10#u8
-          | Arg.Imm i1 =>
-            do
-            let out2 ← ir_emit.push_val out pc t
-            let s ←
-              core.array.Array.as_slice
-                (Array.make 14#usize [
-                  32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8,
-                  54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8
-                  ])
-            let out3 ← ir_emit.push_bytes out2 s
-            let i2 ← lift (IScalar.cast .I64 i1)
-            let out4 ← ir_emit.push_i64 out3 i2
-            alloc.vec.Vec.push out4 10#u8
-        ok (v, args)
-      | IrOp.Constant x =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 16#usize [
-              95#u8, 97#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8,
-              105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let out5 ← ir_emit.push_i64 out4 x
-        let out6 ← alloc.vec.Vec.push out5 10#u8
-        ok (out6, args)
-      | IrOp.Write r a =>
-        do
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 10#usize [
-              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8, 105#u8, 54#u8,
-              52#u8, 32#u8
-              ])
-        let out2 ← ir_emit.push_bytes out s
-        let out3 ← ir_emit.push_val out2 pc a
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 8#usize [
-              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 114#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i1 ← lift (UScalar.cast .U64 r)
-        let out5 ← ir_emit.push_u64 out4 i1
-        let out6 ← alloc.vec.Vec.push out5 10#u8
-        ok (out6, args)
-      | IrOp.Binary t op w a b =>
-        do
-        let out2 ← ir_emit.push_val out pc t
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 3#usize [ 32#u8, 61#u8, 32#u8 ])
-        let out3 ← ir_emit.push_bytes out2 s
-        let out4 ← ir_emit.push_bin_name out3 op
-        let s1 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 32#u8, 105#u8 ])
-        let out5 ← ir_emit.push_bytes out4 s1
-        let i1 ← lift (UScalar.cast .U64 w)
-        let out6 ← ir_emit.push_u64 out5 i1
-        let out7 ← alloc.vec.Vec.push out6 32#u8
-        let out8 ← ir_emit.push_val out7 pc a
-        let s2 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 44#u8, 32#u8 ])
-        let out9 ← ir_emit.push_bytes out8 s2
-        let out10 ← ir_emit.push_val out9 pc b
-        let out11 ← alloc.vec.Vec.push out10 10#u8
-        ok (out11, args)
-      | IrOp.Compare t p w a b =>
-        do
-        let out2 ← ir_emit.push_val out pc t
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 8#usize [
-              32#u8, 61#u8, 32#u8, 105#u8, 99#u8, 109#u8, 112#u8, 32#u8
-              ])
-        let out3 ← ir_emit.push_bytes out2 s
-        let out4 ← ir_emit.push_pred_name out3 p
-        let s1 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 32#u8, 105#u8 ])
-        let out5 ← ir_emit.push_bytes out4 s1
-        let i1 ← lift (UScalar.cast .U64 w)
-        let out6 ← ir_emit.push_u64 out5 i1
-        let out7 ← alloc.vec.Vec.push out6 32#u8
-        let out8 ← ir_emit.push_val out7 pc a
-        let s2 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 44#u8, 32#u8 ])
-        let out9 ← ir_emit.push_bytes out8 s2
-        let out10 ← ir_emit.push_val out9 pc b
-        let out11 ← alloc.vec.Vec.push out10 10#u8
-        ok (out11, args)
-      | IrOp.Select t w c a b =>
-        do
-        let out2 ← ir_emit.push_val out pc t
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 13#usize [
-              32#u8, 61#u8, 32#u8, 115#u8, 101#u8, 108#u8, 101#u8, 99#u8,
-              116#u8, 32#u8, 105#u8, 49#u8, 32#u8
-              ])
-        let out3 ← ir_emit.push_bytes out2 s
-        let out4 ← ir_emit.push_val out3 pc c
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 3#usize [ 44#u8, 32#u8, 105#u8 ])
-        let out5 ← ir_emit.push_bytes out4 s1
-        let i1 ← lift (UScalar.cast .U64 w)
-        let out6 ← ir_emit.push_u64 out5 i1
-        let out7 ← alloc.vec.Vec.push out6 32#u8
-        let out8 ← ir_emit.push_val out7 pc a
-        let out9 ← ir_emit.push_bytes out8 s1
-        let i2 ← lift (UScalar.cast .U64 w)
-        let out10 ← ir_emit.push_u64 out9 i2
-        let out11 ← alloc.vec.Vec.push out10 32#u8
-        let out12 ← ir_emit.push_val out11 pc b
-        let out13 ← alloc.vec.Vec.push out12 10#u8
-        ok (out13, args)
-      | IrOp.Trunc t w a n =>
-        do
-        let out2 ← ir_emit.push_val out pc t
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 10#usize [
-              32#u8, 61#u8, 32#u8, 116#u8, 114#u8, 117#u8, 110#u8, 99#u8,
-              32#u8, 105#u8
-              ])
-        let out3 ← ir_emit.push_bytes out2 s
-        let i1 ← lift (UScalar.cast .U64 w)
-        let out4 ← ir_emit.push_u64 out3 i1
-        let out5 ← alloc.vec.Vec.push out4 32#u8
-        let out6 ← ir_emit.push_val out5 pc a
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 5#usize [ 32#u8, 116#u8, 111#u8, 32#u8, 105#u8 ])
-        let out7 ← ir_emit.push_bytes out6 s1
-        let i2 ← lift (UScalar.cast .U64 n)
-        let out8 ← ir_emit.push_u64 out7 i2
-        let out9 ← alloc.vec.Vec.push out8 10#u8
-        ok (out9, args)
-      | IrOp.Extend t sign w a n =>
-        do
-        let out2 ← ir_emit.push_val out pc t
-        let out3 ←
-          if sign
-          then
-            do
-            let s ←
-              core.array.Array.as_slice
-                (Array.make 9#usize [
-                  32#u8, 61#u8, 32#u8, 115#u8, 101#u8, 120#u8, 116#u8, 32#u8,
-                  105#u8
-                  ])
-            ir_emit.push_bytes out2 s
-          else
-            do
-            let s ←
-              core.array.Array.as_slice
-                (Array.make 9#usize [
-                  32#u8, 61#u8, 32#u8, 122#u8, 101#u8, 120#u8, 116#u8, 32#u8,
-                  105#u8
-                  ])
-            ir_emit.push_bytes out2 s
-        let i1 ← lift (UScalar.cast .U64 w)
-        let out4 ← ir_emit.push_u64 out3 i1
-        let out5 ← alloc.vec.Vec.push out4 32#u8
-        let out6 ← ir_emit.push_val out5 pc a
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 5#usize [ 32#u8, 116#u8, 111#u8, 32#u8, 105#u8 ])
-        let out7 ← ir_emit.push_bytes out6 s
-        let i2 ← lift (UScalar.cast .U64 n)
-        let out8 ← ir_emit.push_u64 out7 i2
-        let out9 ← alloc.vec.Vec.push out8 10#u8
-        ok (out9, args)
-      | IrOp.Swap w a =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 11#usize [
-              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8,
-              32#u8, 105#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 w)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 14#usize [
-              32#u8, 64#u8, 108#u8, 108#u8, 118#u8, 109#u8, 46#u8, 98#u8,
-              115#u8, 119#u8, 97#u8, 112#u8, 46#u8, 105#u8
-              ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        let i3 ← lift (UScalar.cast .U64 w)
-        let out7 ← ir_emit.push_u64 out6 i3
-        let s3 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 40#u8, 105#u8 ])
-        let out8 ← ir_emit.push_bytes out7 s3
-        let i4 ← lift (UScalar.cast .U64 w)
-        let out9 ← ir_emit.push_u64 out8 i4
-        let out10 ← alloc.vec.Vec.push out9 32#u8
-        let out11 ← ir_emit.push_val out10 pc a
-        let s4 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 41#u8, 10#u8 ])
-        let out12 ← ir_emit.push_bytes out11 s4
-        ok (out12, args)
-      | IrOp.Offset off =>
-        do
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 5#usize [ 37#u8, 97#u8, 100#u8, 100#u8, 114#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 13#usize [
-              32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8, 54#u8,
-              52#u8, 32#u8, 37#u8, 118#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 4#usize [ 95#u8, 120#u8, 44#u8, 32#u8 ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        let i3 ← lift (IScalar.cast .I64 off)
-        let out7 ← ir_emit.push_i64 out6 i3
-        let out8 ← alloc.vec.Vec.push out7 10#u8
-        ok (out8, args)
-      | IrOp.Pointer =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 112#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 21#usize [
-              32#u8, 61#u8, 32#u8, 105#u8, 110#u8, 116#u8, 116#u8, 111#u8,
-              112#u8, 116#u8, 114#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
-              37#u8, 97#u8, 100#u8, 100#u8, 114#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 8#usize [
-              32#u8, 116#u8, 111#u8, 32#u8, 112#u8, 116#u8, 114#u8, 10#u8
-              ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        ok (out6, args)
-      | IrOp.LoadMem w =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 11#usize [
-              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8,
-              100#u8, 32#u8, 105#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 w)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 8#usize [
-              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 112#u8
-              ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        let i3 ← lift (UScalar.cast .U64 pc)
-        let out7 ← ir_emit.push_u64 out6 i3
-        let s3 ←
-          core.array.Array.as_slice
-            (Array.make 10#usize [
-              44#u8, 32#u8, 97#u8, 108#u8, 105#u8, 103#u8, 110#u8, 32#u8,
-              49#u8, 10#u8
-              ])
-        let out8 ← ir_emit.push_bytes out7 s3
-        ok (out8, args)
-      | IrOp.StoreMem w a =>
-        do
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 7#usize [
-              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8, 105#u8
-              ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 w)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let out4 ← alloc.vec.Vec.push out3 32#u8
-        let out5 ← ir_emit.push_val out4 pc a
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 8#usize [
-              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 112#u8
-              ])
-        let out6 ← ir_emit.push_bytes out5 s1
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out7 ← ir_emit.push_u64 out6 i2
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 10#usize [
-              44#u8, 32#u8, 97#u8, 108#u8, 105#u8, 103#u8, 110#u8, 32#u8,
-              49#u8, 10#u8
-              ])
-        let out8 ← ir_emit.push_bytes out7 s2
-        ok (out8, args)
-      | IrOp.AlignedMask w =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 18#usize [
-              95#u8, 101#u8, 32#u8, 61#u8, 32#u8, 97#u8, 110#u8, 100#u8, 32#u8,
-              105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 100#u8, 100#u8, 114#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 44#u8, 32#u8 ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        let i3 ← lift (UScalar.cast .U64 w)
-        let i4 ← i3 / 8#u64
-        let i5 ← i4 - 1#u64
-        let out7 ← ir_emit.push_u64 out6 i5
-        let out8 ← alloc.vec.Vec.push out7 10#u8
-        ok (out8, args)
-      | IrOp.Guard a i1 =>
-        do
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 6#usize [ 98#u8, 114#u8, 32#u8, 105#u8, 49#u8, 32#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let out3 ← ir_emit.push_val out2 pc a
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 11#usize [
-              44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
-              111#u8, 107#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let out6 ← alloc.vec.Vec.push out5 95#u8
-        let i3 ← lift (UScalar.cast .U64 i1)
-        let out7 ← ir_emit.push_u64 out6 i3
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 14#usize [
-              44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
-              102#u8, 97#u8, 105#u8, 108#u8, 10#u8
-              ])
-        let out8 ← ir_emit.push_bytes out7 s2
-        ok (out8, args)
-      | IrOp.Label i1 =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 111#u8, 107#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i2
-        let out4 ← alloc.vec.Vec.push out3 95#u8
-        let i3 ← lift (UScalar.cast .U64 i1)
-        let out5 ← ir_emit.push_u64 out4 i3
-        let s1 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 58#u8, 10#u8 ])
-        let out6 ← ir_emit.push_bytes out5 s1
-        ok (out6, args)
-      | IrOp.AtomicRmw op w a =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 15#usize [
-              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 97#u8, 116#u8, 111#u8,
-              109#u8, 105#u8, 99#u8, 114#u8, 109#u8, 119#u8, 32#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let out5 ← ir_emit.push_rmw_name out4 op
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 7#usize [
-              32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 112#u8
-              ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out7 ← ir_emit.push_u64 out6 i2
-        let s3 ←
-          core.array.Array.as_slice
-            (Array.make 3#usize [ 44#u8, 32#u8, 105#u8 ])
-        let out8 ← ir_emit.push_bytes out7 s3
-        let i3 ← lift (UScalar.cast .U64 w)
-        let out9 ← ir_emit.push_u64 out8 i3
-        let out10 ← alloc.vec.Vec.push out9 32#u8
-        let out11 ← ir_emit.push_val out10 pc a
-        let s4 ←
-          core.array.Array.as_slice
-            (Array.make 9#usize [
-              32#u8, 115#u8, 101#u8, 113#u8, 95#u8, 99#u8, 115#u8, 116#u8,
-              10#u8
-              ])
-        let out12 ← ir_emit.push_bytes out11 s4
-        ok (out12, args)
-      | IrOp.CmpXchg w a c =>
-        do
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 5#usize [ 37#u8, 112#u8, 97#u8, 105#u8, 114#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 17#usize [
-              32#u8, 61#u8, 32#u8, 99#u8, 109#u8, 112#u8, 120#u8, 99#u8,
-              104#u8, 103#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8,
-              112#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 3#usize [ 44#u8, 32#u8, 105#u8 ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        let i3 ← lift (UScalar.cast .U64 w)
-        let out7 ← ir_emit.push_u64 out6 i3
-        let out8 ← alloc.vec.Vec.push out7 32#u8
-        let out9 ← ir_emit.push_val out8 pc c
-        let out10 ← ir_emit.push_bytes out9 s2
-        let i4 ← lift (UScalar.cast .U64 w)
-        let out11 ← ir_emit.push_u64 out10 i4
-        let out12 ← alloc.vec.Vec.push out11 32#u8
-        let out13 ← ir_emit.push_val out12 pc a
-        let s3 ←
-          core.array.Array.as_slice
-            (Array.make 17#usize [
-              32#u8, 115#u8, 101#u8, 113#u8, 95#u8, 99#u8, 115#u8, 116#u8,
-              32#u8, 115#u8, 101#u8, 113#u8, 95#u8, 99#u8, 115#u8, 116#u8,
-              10#u8
-              ])
-        let out14 ← ir_emit.push_bytes out13 s3
-        ok (out14, args)
-      | IrOp.Extract w =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 20#usize [
-              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-              114#u8, 97#u8, 99#u8, 116#u8, 118#u8, 97#u8, 108#u8, 117#u8,
-              101#u8, 32#u8, 123#u8, 105#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 w)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 11#usize [
-              44#u8, 32#u8, 105#u8, 49#u8, 125#u8, 32#u8, 37#u8, 112#u8, 97#u8,
-              105#u8, 114#u8
-              ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        let i3 ← lift (UScalar.cast .U64 pc)
-        let out7 ← ir_emit.push_u64 out6 i3
-        let s3 ←
-          core.array.Array.as_slice
-            (Array.make 4#usize [ 44#u8, 32#u8, 48#u8, 10#u8 ])
-        let out8 ← ir_emit.push_bytes out7 s3
-        ok (out8, args)
-      | IrOp.EnvPresent =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 26#usize [
-              95#u8, 97#u8, 32#u8, 61#u8, 32#u8, 105#u8, 99#u8, 109#u8, 112#u8,
-              32#u8, 110#u8, 101#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-              37#u8, 101#u8, 44#u8, 32#u8, 110#u8, 117#u8, 108#u8, 108#u8,
-              10#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        ok (out4, args)
-      | IrOp.Field t i1 =>
-        do
-        let out2 ← ir_emit.push_val out pc t
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 42#usize [
-              32#u8, 61#u8, 32#u8, 103#u8, 101#u8, 116#u8, 101#u8, 108#u8,
-              101#u8, 109#u8, 101#u8, 110#u8, 116#u8, 112#u8, 116#u8, 114#u8,
-              32#u8, 37#u8, 101#u8, 110#u8, 118#u8, 44#u8, 32#u8, 112#u8,
-              116#u8, 114#u8, 32#u8, 37#u8, 101#u8, 44#u8, 32#u8, 105#u8,
-              51#u8, 50#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 51#u8, 50#u8,
-              32#u8
-              ])
-        let out3 ← ir_emit.push_bytes out2 s
-        let i2 ← lift (UScalar.cast .U64 i1)
-        let out4 ← ir_emit.push_u64 out3 i2
-        let out5 ← alloc.vec.Vec.push out4 10#u8
-        ok (out5, args)
-      | IrOp.Count =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 21#usize [
-              95#u8, 99#u8, 32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8, 100#u8,
-              32#u8, 105#u8, 51#u8, 50#u8, 44#u8, 32#u8, 112#u8, 116#u8,
-              114#u8, 32#u8, 37#u8, 118#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 3#usize [ 95#u8, 98#u8, 10#u8 ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        ok (out6, args)
-      | IrOp.Table =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 21#usize [
-              95#u8, 101#u8, 32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8,
-              100#u8, 32#u8, 112#u8, 116#u8, 114#u8, 44#u8, 32#u8, 112#u8,
-              116#u8, 114#u8, 32#u8, 37#u8, 118#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 3#usize [ 95#u8, 100#u8, 10#u8 ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        ok (out6, args)
-      | IrOp.Bound bound =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 20#usize [
-              95#u8, 102#u8, 32#u8, 61#u8, 32#u8, 105#u8, 99#u8, 109#u8,
-              112#u8, 32#u8, 117#u8, 103#u8, 116#u8, 32#u8, 105#u8, 51#u8,
-              50#u8, 32#u8, 37#u8, 118#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 4#usize [ 95#u8, 99#u8, 44#u8, 32#u8 ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        let i3 ← lift (UScalar.cast .U64 bound)
-        let out7 ← ir_emit.push_u64 out6 i3
-        let out8 ← alloc.vec.Vec.push out7 10#u8
-        ok (out8, args)
-      | IrOp.Present t a =>
-        do
-        let out2 ← ir_emit.push_val out pc t
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 15#usize [
-              32#u8, 61#u8, 32#u8, 105#u8, 99#u8, 109#u8, 112#u8, 32#u8,
-              110#u8, 101#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8
-              ])
-        let out3 ← ir_emit.push_bytes out2 s
-        let out4 ← ir_emit.push_val out3 pc a
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 7#usize [
-              44#u8, 32#u8, 110#u8, 117#u8, 108#u8, 108#u8, 10#u8
-              ])
-        let out5 ← ir_emit.push_bytes out4 s1
-        ok (out5, args)
-      | IrOp.Element idx =>
-        do
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 5#usize [ 37#u8, 115#u8, 108#u8, 111#u8, 116#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 28#usize [
-              32#u8, 61#u8, 32#u8, 103#u8, 101#u8, 116#u8, 101#u8, 108#u8,
-              101#u8, 109#u8, 101#u8, 110#u8, 116#u8, 112#u8, 116#u8, 114#u8,
-              32#u8, 105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 112#u8, 116#u8,
-              114#u8, 32#u8, 37#u8, 118#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 pc)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 8#usize [
-              95#u8, 101#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8
-              ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        let i3 ← lift (UScalar.cast .U64 idx)
-        let out7 ← ir_emit.push_u64 out6 i3
-        let out8 ← alloc.vec.Vec.push out7 10#u8
-        ok (out8, args)
-      | IrOp.Lookup b =>
-        do
-        let v ←
-          if b
-          then
-            do
-            let s ←
-              core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-            let out2 ← ir_emit.push_bytes out s
-            let i1 ← lift (UScalar.cast .U64 pc)
-            let out3 ← ir_emit.push_u64 out2 i1
-            let s1 ←
-              core.array.Array.as_slice
-                (Array.make 24#usize [
-                  95#u8, 120#u8, 32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8,
-                  100#u8, 32#u8, 112#u8, 116#u8, 114#u8, 44#u8, 32#u8, 112#u8,
-                  116#u8, 114#u8, 32#u8, 37#u8, 115#u8, 108#u8, 111#u8, 116#u8
-                  ])
-            let out4 ← ir_emit.push_bytes out3 s1
-            let i2 ← lift (UScalar.cast .U64 pc)
-            let out5 ← ir_emit.push_u64 out4 i2
-            alloc.vec.Vec.push out5 10#u8
-          else
-            do
-            let s ←
-              core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-            let out2 ← ir_emit.push_bytes out s
-            let i1 ← lift (UScalar.cast .U64 pc)
-            let out3 ← ir_emit.push_u64 out2 i1
-            let s1 ←
-              core.array.Array.as_slice
-                (Array.make 24#usize [
-                  95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8,
-                  100#u8, 32#u8, 105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 112#u8,
-                  116#u8, 114#u8, 32#u8, 37#u8, 115#u8, 108#u8, 111#u8, 116#u8
-                  ])
-            let out4 ← ir_emit.push_bytes out3 s1
-            let i2 ← lift (UScalar.cast .U64 pc)
-            let out5 ← ir_emit.push_u64 out4 i2
-            alloc.vec.Vec.push out5 10#u8
-        ok (v, args)
-      | IrOp.Argument r =>
-        do
-        let b ← alloc.vec.Vec.is_empty args
-        let args2 ←
-          if b
-          then ok args
-          else
-            do
-            let s ←
-              core.array.Array.as_slice (Array.make 2#usize [ 44#u8, 32#u8 ])
-            ir_emit.push_bytes args s
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 8#usize [
-              105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 114#u8, 103#u8
-              ])
-        let args3 ← ir_emit.push_bytes args2 s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let args4 ← ir_emit.push_u64 args3 i1
-        let args5 ← alloc.vec.Vec.push args4 95#u8
-        let i2 ← lift (UScalar.cast .U64 r)
-        let args6 ← ir_emit.push_u64 args5 i2
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 4#usize [ 37#u8, 97#u8, 114#u8, 103#u8 ])
-        let out2 ← ir_emit.push_bytes out s1
-        let i3 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i3
-        let out4 ← alloc.vec.Vec.push out3 95#u8
-        let i4 ← lift (UScalar.cast .U64 r)
-        let out5 ← ir_emit.push_u64 out4 i4
-        let s2 ←
-          core.array.Array.as_slice
-            (Array.make 19#usize [
-              32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8, 100#u8, 32#u8,
-              105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 112#u8, 116#u8, 114#u8,
-              32#u8, 37#u8, 114#u8
-              ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        let i5 ← lift (UScalar.cast .U64 r)
-        let out7 ← ir_emit.push_u64 out6 i5
-        let out8 ← alloc.vec.Vec.push out7 10#u8
-        ok (out8, args6)
-      | IrOp.Invoke =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 14#usize [
-              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8,
-              32#u8, 105#u8, 54#u8, 52#u8, 32#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let out5 ← ir_emit.push_bytes out4 callee
-        let out6 ← alloc.vec.Vec.push out5 40#u8
-        let s2 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let out7 ← ir_emit.push_bytes out6 s2
-        let s3 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 41#u8, 10#u8 ])
-        let out8 ← ir_emit.push_bytes out7 s3
-        ok (out8, args)
-      | IrOp.Call t =>
-        do
-        let s ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 31#usize [
-              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8,
-              32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 64#u8, 114#u8, 117#u8,
-              110#u8, 40#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 101#u8,
-              44#u8, 32#u8, 105#u8, 51#u8, 50#u8, 32#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i2 ← lift (UScalar.cast .U64 t)
-        let out5 ← ir_emit.push_u64 out4 i2
-        let s2 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 44#u8, 32#u8 ])
-        let out6 ← ir_emit.push_bytes out5 s2
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let out7 ← ir_emit.push_bytes out6 s3
-        let s4 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 41#u8, 10#u8 ])
-        let out8 ← ir_emit.push_bytes out7 s4
-        ok (out8, args)
-      | IrOp.Return a =>
-        do
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 8#usize [
-              114#u8, 101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8
-              ])
-        let out2 ← ir_emit.push_bytes out s
-        let out3 ← ir_emit.push_val out2 pc a
-        let out4 ← alloc.vec.Vec.push out3 10#u8
-        ok (out4, args)
-      | IrOp.JumpTo t =>
-        do
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 11#usize [
-              98#u8, 114#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8,
-              32#u8, 37#u8, 98#u8
-              ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .U64 t)
-        let out3 ← ir_emit.push_u64 out2 i1
-        let out4 ← alloc.vec.Vec.push out3 10#u8
-        ok (out4, args)
-      | IrOp.Next n =>
-        do
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 11#usize [
-              98#u8, 114#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8,
-              32#u8, 37#u8, 98#u8
-              ])
-        let out2 ← ir_emit.push_bytes out s
-        let i1 ← lift (UScalar.cast .Usize n)
-        let i2 ← pc + i1
-        let i3 ← lift (UScalar.cast .U64 i2)
-        let out3 ← ir_emit.push_u64 out2 i3
-        let out4 ← alloc.vec.Vec.push out3 10#u8
-        ok (out4, args)
-      | IrOp.BranchIf a t =>
-        do
-        let s ←
-          core.array.Array.as_slice
-            (Array.make 6#usize [ 98#u8, 114#u8, 32#u8, 105#u8, 49#u8, 32#u8 ])
-        let out2 ← ir_emit.push_bytes out s
-        let out3 ← ir_emit.push_val out2 pc a
-        let s1 ←
-          core.array.Array.as_slice
-            (Array.make 10#usize [
-              44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
-              98#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s1
-        let i1 ← lift (UScalar.cast .U64 t)
-        let out5 ← ir_emit.push_u64 out4 i1
-        let out6 ← ir_emit.push_bytes out5 s1
-        let i2 ← pc + 1#usize
-        let i3 ← lift (UScalar.cast .U64 i2)
-        let out7 ← ir_emit.push_u64 out6 i3
-        let out8 ← alloc.vec.Vec.push out7 10#u8
-        ok (out8, args)
-    let k1 ← k + 1#usize
-    ok (cont (out1, args1, k1))
-  else ok (done (out, args))
-
-/-- [llvmbpf_compiler::ir_emit::emit_ops]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 305:4-628:5 -/
-@[rust_loop]
-def ir_emit.emit_ops_loop
-  (out : alloc.vec.Vec Std.U8) (ops : Slice IrOp) (pc : Std.Usize)
-  (callee : Slice Std.U8) (args : alloc.vec.Vec Std.U8) (k : Std.Usize) :
-  RustM ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8))
-  := do
-  loop
-    (fun (out1, args1, k1) => ir_emit.emit_ops_loop.body ops pc callee out1
-      args1 k1)
-    (out, args, k)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ops]:
-    Source: 'compiler/src/ir_emit.rs', lines 296:0-629:1 -/
-@[reducible]
-def ir_emit.emit_ops
-  (out : alloc.vec.Vec Std.U8) (ops : Slice IrOp) (start_idx : Std.Usize)
-  (pc : Std.Usize) (callee : Slice Std.U8) (args : alloc.vec.Vec Std.U8) :
-  RustM ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8))
-  := do
-  ir_emit.emit_ops_loop out ops pc callee args start_idx
-
-/-- [llvmbpf_compiler::ir_emit::is_arg1]:
-    Source: 'compiler/src/ir_emit.rs', lines 631:0-636:1 -/
-def ir_emit.is_arg1 (op : IrOp) : RustM Bool := do
-  match op with
-  | IrOp.Skip => ok false
-  | IrOp.Read _ _ => ok false
-  | IrOp.Constant _ => ok false
-  | IrOp.Write _ _ => ok false
-  | IrOp.Binary _ _ _ _ _ => ok false
-  | IrOp.Compare _ _ _ _ _ => ok false
-  | IrOp.Select _ _ _ _ _ => ok false
-  | IrOp.Trunc _ _ _ _ => ok false
-  | IrOp.Extend _ _ _ _ _ => ok false
-  | IrOp.Swap _ _ => ok false
-  | IrOp.Offset _ => ok false
-  | IrOp.Pointer => ok false
-  | IrOp.LoadMem _ => ok false
-  | IrOp.StoreMem _ _ => ok false
-  | IrOp.AlignedMask _ => ok false
-  | IrOp.Guard _ _ => ok false
-  | IrOp.Label _ => ok false
-  | IrOp.AtomicRmw _ _ _ => ok false
-  | IrOp.CmpXchg _ _ _ => ok false
-  | IrOp.Extract _ => ok false
-  | IrOp.EnvPresent => ok false
-  | IrOp.Field _ _ => ok false
-  | IrOp.Count => ok false
-  | IrOp.Table => ok false
-  | IrOp.Bound _ => ok false
-  | IrOp.Present _ _ => ok false
-  | IrOp.Element _ => ok false
-  | IrOp.Lookup _ => ok false
-  | IrOp.Argument r => ok (r = 1#u8)
-  | IrOp.Invoke => ok false
-  | IrOp.Call _ => ok false
-  | IrOp.Return _ => ok false
-  | IrOp.JumpTo _ => ok false
-  | IrOp.Next _ => ok false
-  | IrOp.BranchIf _ _ => ok false
-
-/-- [llvmbpf_compiler::ir_emit::find_arg1]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 641:4-646:5 -/
-@[rust_loop_body]
-def ir_emit.find_arg1_loop.body
-  (ops : Slice IrOp) (i : Std.Usize) (found : core.option.Option Std.Usize) :
-  RustM (ControlFlow (Std.Usize × (core.option.Option Std.Usize))
-    (core.option.Option Std.Usize))
-  := do
-  let b ← core.option.Option.is_none found
-  if b
-  then
-    let i1 ← core.slice.Slice.len ops
-    if i < i1
-    then
-      let io ← Slice.index_usize ops i
-      let b1 ← ir_emit.is_arg1 io
-      let found1 ← if b1
-                     then ok (core.option.Option.Some i)
-                     else ok found
-      let i2 ← i + 1#usize
-      ok (cont (i2, found1))
-    else ok (done found)
-  else ok (done found)
-
-/-- [llvmbpf_compiler::ir_emit::find_arg1]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 641:4-646:5 -/
-@[rust_loop]
-def ir_emit.find_arg1_loop
-  (ops : Slice IrOp) (i : Std.Usize) (found : core.option.Option Std.Usize) :
-  RustM (core.option.Option Std.Usize)
-  := do
-  loop
-    (fun (i1, found1) => ir_emit.find_arg1_loop.body ops i1 found1)
-    (i, found)
-
-/-- [llvmbpf_compiler::ir_emit::find_arg1]:
-    Source: 'compiler/src/ir_emit.rs', lines 638:0-648:1 -/
-@[reducible]
-def ir_emit.find_arg1
-  (ops : Slice IrOp) : RustM (core.option.Option Std.Usize) := do
-  ir_emit.find_arg1_loop ops 0#usize core.option.Option.None
-
-/-- [llvmbpf_compiler::ir_emit::read_u32_le]:
-    Source: 'compiler/src/ir_emit.rs', lines 650:0-660:1 -/
-def ir_emit.read_u32_le
-  (b : Slice Std.U8) (off : Std.Usize) :
-  RustM (core.option.Option Std.U32)
-  := do
-  let i ← off + 4#usize
-  let i1 ← core.slice.Slice.len b
-  if i > i1
-  then ok core.option.Option.None
-  else
-    let i2 ← Slice.index_usize b off
-    let i3 ← off + 1#usize
-    let i4 ← Slice.index_usize b i3
-    let i5 ← off + 2#usize
-    let i6 ← Slice.index_usize b i5
-    let i7 ← off + 3#usize
-    let i8 ← Slice.index_usize b i7
-    let i9 ←
-      core.num.U32.from_le_bytes (Array.make 4#usize [ i2, i4, i6, i8 ])
-    ok (core.option.Option.Some i9)
-
-/-- [llvmbpf_compiler::table]:
-    Source: 'compiler/src/lib.rs', lines 477:0-493:1 -/
-def table (helper : Bool) (k : Std.U32) : RustM (Array IrOp 13#usize) := do
-  let i ← if helper
-            then ok 1#u8
-            else ok 2#u8
-  if helper
-  then
-    ok
-      (Array.make 13#usize [
-        IrOp.EnvPresent, IrOp.Guard V.A 0#u8, IrOp.Label 0#u8, IrOp.Field V.B
-        i, IrOp.Count, IrOp.Field V.D 0#u8, IrOp.Table, IrOp.Bound k,
-        IrOp.Present V.G V.E, IrOp.Binary V.H Bin.And 1#u8 V.F V.G, IrOp.Guard
-        V.H 1#u8, IrOp.Label 1#u8, IrOp.Element k
-        ])
-  else
-    ok
-      (Array.make 13#usize [
-        IrOp.EnvPresent, IrOp.Guard V.A 0#u8, IrOp.Label 0#u8, IrOp.Field V.B
-        i, IrOp.Count, IrOp.Field V.D 3#u8, IrOp.Table, IrOp.Bound k,
-        IrOp.Present V.G V.E, IrOp.Binary V.H Bin.And 1#u8 V.F V.G, IrOp.Guard
-        V.H 1#u8, IrOp.Label 1#u8, IrOp.Element k
-        ])
-
-/-- [llvmbpf_compiler::calculation]:
-    Source: 'compiler/src/lib.rs', lines 416:0-476:1 -/
-def calculation (op : Alu) (w : Std.U8) : RustM (Array IrOp 8#usize) := do
-  let mask ← if w = 64#u8
-               then ok V.Mask64
-               else ok V.Mask32
-  match op with
-  | Alu.Add =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Skip, IrOp.Binary V.Q Bin.Add w V.A V.B, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-  | Alu.Sub =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Skip, IrOp.Binary V.Q Bin.Sub w V.A V.B, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-  | Alu.Mul =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Skip, IrOp.Binary V.Q Bin.Mul w V.A V.B, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-  | Alu.Div s r =>
-    let div ←
-      if s
-      then if r
-           then ok Bin.Srem
-           else ok Bin.Sdiv
-      else if r
-           then ok Bin.Urem
-           else ok Bin.Udiv
-    let min ← if w = 64#u8
-                then ok V.Min64
-                else ok V.Min32
-    let io ←
-      if s
-      then ok (IrOp.Compare V.D Pred.Eq w V.A min)
-      else ok IrOp.Skip
-    let io1 ←
-      if s
-      then ok (IrOp.Compare V.E Pred.Eq w V.B V.Minus)
-      else ok IrOp.Skip
-    let io2 ←
-      if s
-      then ok (IrOp.Binary V.F Bin.And 1#u8 V.D V.E)
-      else ok IrOp.Skip
-    let io3 ←
-      if s
-      then ok (IrOp.Binary V.G Bin.Or 1#u8 V.C V.F)
-      else ok IrOp.Skip
-    let v ← if s
-              then ok V.G
-              else ok V.C
-    if r
-    then
-      ok
-        (Array.make 8#usize [
-          IrOp.Compare V.C Pred.Eq w V.B V.Zero, io, io1, io2, io3, IrOp.Select
-          V.H w v V.One V.B, IrOp.Binary V.R div w V.A V.H, IrOp.Select V.Q w
-          V.C V.A V.R
-          ])
-    else
-      ok
-        (Array.make 8#usize [
-          IrOp.Compare V.C Pred.Eq w V.B V.Zero, io, io1, io2, io3, IrOp.Select
-          V.H w v V.One V.B, IrOp.Binary V.R div w V.A V.H, IrOp.Select V.Q w
-          V.C V.Zero V.R
-          ])
-  | Alu.Or =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Skip, IrOp.Binary V.Q Bin.Or w V.A V.B, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-  | Alu.And =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Skip, IrOp.Binary V.Q Bin.And w V.A V.B, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-  | Alu.Lsh =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Binary V.C Bin.And w V.B mask, IrOp.Binary V.Q Bin.Shl w V.A V.C,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-  | Alu.Rsh =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Binary V.C Bin.And w V.B mask, IrOp.Binary V.Q Bin.Lshr w V.A V.C,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-  | Alu.Neg =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Skip, IrOp.Binary V.Q Bin.Sub w V.Zero V.A, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-  | Alu.Xor =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Skip, IrOp.Binary V.Q Bin.Xor w V.A V.B, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-  | Alu.Mov =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Skip, IrOp.Binary V.Q Bin.Add w V.Zero V.B, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-  | Alu.Sx n =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Trunc V.C w V.B n, IrOp.Extend V.Q true n V.C w, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-  | Alu.Arsh =>
-    ok
-      (Array.make 8#usize [
-        IrOp.Binary V.C Bin.And w V.B mask, IrOp.Binary V.Q Bin.Ashr w V.A V.C,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-
-/-- [llvmbpf_compiler::result]:
-    Source: 'compiler/src/lib.rs', lines 409:0-415:1 -/
-def result
-  (d : Std.U8) (w : Std.U8) (v : V) (sign : Bool) (step : Std.U8) :
-  RustM (Array IrOp 4#usize)
-  := do
-  if w = 64#u8
-  then
-    ok
-      (Array.make 4#usize [
-        IrOp.Skip, IrOp.Write d v, IrOp.Next step, IrOp.Skip
-        ])
-  else
-    ok
-      (Array.make 4#usize [
-        IrOp.Extend V.Z sign w v 64#u8, IrOp.Write d V.Z, IrOp.Next step,
-        IrOp.Skip
-        ])
-
-/-- [llvmbpf_compiler::inputs]:
-    Source: 'compiler/src/lib.rs', lines 397:0-408:1 -/
-def inputs
-  (wide : Bool) (d : Std.U8) (x : Arg) : RustM (Array IrOp 4#usize) := do
-  if wide
-  then
-    ok
-      (Array.make 4#usize [
-        IrOp.Read V.A (Arg.Reg d), IrOp.Read V.B x, IrOp.Skip, IrOp.Skip
-        ])
-  else
-    ok
-      (Array.make 4#usize [
-        IrOp.Read V.X (Arg.Reg d), IrOp.Read V.Y x, IrOp.Trunc V.A 64#u8 V.X
-        32#u8, IrOp.Trunc V.B 64#u8 V.Y 32#u8
-        ])
-
-/-- [llvmbpf_compiler::lower_insn]:
-    Source: 'compiler/src/lib.rs', lines 494:0-653:1
-    Visibility: public -/
-def lower_insn (i : Bpf) : RustM IrPlan := do
-  match i with
-  | Bpf.Arithmetic wide op d x =>
-    let w ← if wide
-              then ok 64#u8
-              else ok 32#u8
-    let a ← inputs wide d x
-    let a1 ← calculation op w
-    let a2 ← result d w V.Q false 1#u8
-    ok (IrPlan.Calc a a1 a2)
-  | Bpf.Endian d w swap =>
-    let v ← if w = 64#u8
-              then ok V.A
-              else ok V.X
-    let io ←
-      if w = 64#u8
-      then ok IrOp.Skip
-      else ok (IrOp.Trunc V.A 64#u8 V.X w)
-    let io1 ← if swap
-                then ok (IrOp.Swap w V.A)
-                else ok IrOp.Skip
-    let v1 ← if swap
-               then ok V.Q
-               else ok V.A
-    let a ← result d w v1 false 1#u8
-    ok (IrPlan.Calc
-      (Array.make 4#usize [
-        IrOp.Read v (Arg.Reg d), io, IrOp.Skip, IrOp.Skip
-        ])
-      (Array.make 8#usize [
-        io1, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip
-        ]) a)
-  | Bpf.Branch wide p d x t =>
-    let w ← if wide
-              then ok 64#u8
-              else ok 32#u8
-    let (a, p1, v, v1) ←
-      match p with
-      | Pred.Eq => ok (IrOp.Skip, Pred.Eq, V.A, V.B)
-      | Pred.Ne => ok (IrOp.Skip, Pred.Ne, V.A, V.B)
-      | Pred.Ugt => ok (IrOp.Skip, Pred.Ugt, V.A, V.B)
-      | Pred.Uge => ok (IrOp.Skip, Pred.Uge, V.A, V.B)
-      | Pred.Ult => ok (IrOp.Skip, Pred.Ult, V.A, V.B)
-      | Pred.Ule => ok (IrOp.Skip, Pred.Ule, V.A, V.B)
-      | Pred.Sgt => ok (IrOp.Skip, Pred.Sgt, V.A, V.B)
-      | Pred.Sge => ok (IrOp.Skip, Pred.Sge, V.A, V.B)
-      | Pred.Slt => ok (IrOp.Skip, Pred.Slt, V.A, V.B)
-      | Pred.Sle => ok (IrOp.Skip, Pred.Sle, V.A, V.B)
-      | Pred.Set =>
-        ok (IrOp.Binary V.C Bin.And w V.A V.B, Pred.Ne, V.C, V.Zero)
-    let a1 ← inputs wide d x
-    ok (IrPlan.Calc a1
-      (Array.make 8#usize [
-        a, IrOp.Compare V.Q p1 w v v1, IrOp.Skip, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ])
-      (Array.make 4#usize [
-        IrOp.BranchIf V.Q t, IrOp.Skip, IrOp.Skip, IrOp.Skip
-        ]))
-  | Bpf.Jump t =>
-    ok (IrPlan.Short
-      (Array.make 3#usize [ IrOp.JumpTo t, IrOp.Skip, IrOp.Skip ]))
-  | Bpf.Load d s k w sign =>
-    let a ← result d w V.Q sign 1#u8
-    ok (IrPlan.Calc
-      (Array.make 4#usize [
-        IrOp.Read V.X (Arg.Reg s), IrOp.Offset k, IrOp.Pointer, IrOp.LoadMem w
-        ])
-      (Array.make 8#usize [
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip
-        ]) a)
-  | Bpf.Store d k w x =>
-    let io ←
-      if w = 64#u8
-      then ok IrOp.Skip
-      else ok (IrOp.Trunc V.B 64#u8 V.Y w)
-    if w = 64#u8
-    then
-      ok (IrPlan.Block
-        (Array.make 12#usize [
-          IrOp.Read V.X (Arg.Reg d), IrOp.Offset k, IrOp.Pointer, IrOp.Read V.Y
-          x, io, IrOp.StoreMem w V.Y, IrOp.Next 1#u8, IrOp.Skip, IrOp.Skip,
-          IrOp.Skip, IrOp.Skip, IrOp.Skip
-          ]))
-    else
-      ok (IrPlan.Block
-        (Array.make 12#usize [
-          IrOp.Read V.X (Arg.Reg d), IrOp.Offset k, IrOp.Pointer, IrOp.Read V.Y
-          x, io, IrOp.StoreMem w V.B, IrOp.Next 1#u8, IrOp.Skip, IrOp.Skip,
-          IrOp.Skip, IrOp.Skip, IrOp.Skip
-          ]))
-  | Bpf.Atomic d k wide s op fetch =>
-    let w ← if wide
-              then ok 64#u8
-              else ok 32#u8
-    let v ← if wide
-              then ok V.Y
-              else ok V.B
-    let (rmw, extract, r) ←
-      match op with
-      | Rmw.Add => ok (IrOp.AtomicRmw Rmw.Add w v, IrOp.Skip, s)
-      | Rmw.Or => ok (IrOp.AtomicRmw Rmw.Or w v, IrOp.Skip, s)
-      | Rmw.And => ok (IrOp.AtomicRmw Rmw.And w v, IrOp.Skip, s)
-      | Rmw.Xor => ok (IrOp.AtomicRmw Rmw.Xor w v, IrOp.Skip, s)
-      | Rmw.Xchg => ok (IrOp.AtomicRmw Rmw.Xchg w v, IrOp.Skip, s)
-      | Rmw.Cmp =>
-        do
-        let v1 ← if wide
-                   then ok V.C
-                   else ok V.D
-        ok (IrOp.CmpXchg w v v1, IrOp.Extract w, 0#u8)
-    let io ← if wide
-               then ok IrOp.Skip
-               else ok (IrOp.Trunc V.B 64#u8 V.Y w)
-    let io1 ← if wide
-                then ok IrOp.Skip
-                else ok (IrOp.Trunc V.D 64#u8 V.C w)
-    let io2 ←
-      if fetch
-      then
-        if wide
-        then ok IrOp.Skip
-        else ok (IrOp.Extend V.Z false 32#u8 V.Q 64#u8)
-      else ok IrOp.Skip
-    if fetch
-    then
-      if wide
-      then
-        ok (IrPlan.Calc
-          (Array.make 4#usize [
-            IrOp.Read V.X (Arg.Reg d), IrOp.Offset k, IrOp.Pointer,
-            IrOp.AlignedMask w
-            ])
-          (Array.make 8#usize [
-            IrOp.Compare V.F Pred.Eq 64#u8 V.E V.Zero, IrOp.Guard V.F 0#u8,
-            IrOp.Label 0#u8, IrOp.Read V.Y (Arg.Reg s), io, IrOp.Read V.C
-            (Arg.Reg 0#u8), io1, rmw
-            ])
-          (Array.make 4#usize [
-            extract, io2, IrOp.Write r V.Q, IrOp.Next 1#u8
-            ]))
-      else
-        ok (IrPlan.Calc
-          (Array.make 4#usize [
-            IrOp.Read V.X (Arg.Reg d), IrOp.Offset k, IrOp.Pointer,
-            IrOp.AlignedMask w
-            ])
-          (Array.make 8#usize [
-            IrOp.Compare V.F Pred.Eq 64#u8 V.E V.Zero, IrOp.Guard V.F 0#u8,
-            IrOp.Label 0#u8, IrOp.Read V.Y (Arg.Reg s), io, IrOp.Read V.C
-            (Arg.Reg 0#u8), io1, rmw
-            ])
-          (Array.make 4#usize [
-            extract, io2, IrOp.Write r V.Z, IrOp.Next 1#u8
-            ]))
-    else
-      ok (IrPlan.Calc
-        (Array.make 4#usize [
-          IrOp.Read V.X (Arg.Reg d), IrOp.Offset k, IrOp.Pointer,
-          IrOp.AlignedMask w
-          ])
-        (Array.make 8#usize [
-          IrOp.Compare V.F Pred.Eq 64#u8 V.E V.Zero, IrOp.Guard V.F 0#u8,
-          IrOp.Label 0#u8, IrOp.Read V.Y (Arg.Reg s), io, IrOp.Read V.C
-          (Arg.Reg 0#u8), io1, rmw
-          ]) (Array.make 4#usize [ extract, io2, IrOp.Skip, IrOp.Next 1#u8 ]))
-  | Bpf.Immediate d x =>
-    ok (IrPlan.Short
-      (Array.make 3#usize [
-        IrOp.Constant x, IrOp.Write d V.A, IrOp.Next 2#u8
-        ]))
-  | Bpf.Slot d k =>
-    let a ← table false k
-    ok (IrPlan.Lookup a
-      (Array.make 12#usize [
-        IrOp.Lookup false, IrOp.Write d V.Q, IrOp.Next 2#u8, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip, IrOp.Skip,
-        IrOp.Skip, IrOp.Skip
-        ]))
-  | Bpf.Helper k =>
-    let a ← table true k
-    ok (IrPlan.Lookup a
-      (Array.make 12#usize [
-        IrOp.Lookup true, IrOp.Present V.Y V.X, IrOp.Guard V.Y 2#u8, IrOp.Label
-        2#u8, IrOp.Argument 1#u8, IrOp.Argument 2#u8, IrOp.Argument 3#u8,
-        IrOp.Argument 4#u8, IrOp.Argument 5#u8, IrOp.Invoke, IrOp.Write 0#u8
-        V.Q, IrOp.Next 1#u8
-        ]))
-  | Bpf.Local t =>
-    ok (IrPlan.Block
-      (Array.make 12#usize [
-        IrOp.Argument 1#u8, IrOp.Argument 2#u8, IrOp.Argument 3#u8,
-        IrOp.Argument 4#u8, IrOp.Argument 5#u8, IrOp.Argument 6#u8,
-        IrOp.Argument 7#u8, IrOp.Argument 8#u8, IrOp.Argument 9#u8, IrOp.Call
-        t, IrOp.Write 0#u8 V.Q, IrOp.Next 1#u8
-        ]))
-  | Bpf.Exit =>
-    ok (IrPlan.Short
-      (Array.make 3#usize [
-        IrOp.Read V.A (Arg.Reg 0#u8), IrOp.Return V.A, IrOp.Skip
-        ]))
-
-/-- [llvmbpf_compiler::{impl core::clone::Clone for llvmbpf_compiler::Rmw}::clone]:
-    Source: 'compiler/src/lib.rs', lines 195:9-195:14
-    Visibility: public -/
-def Rmw.Insts.CoreCloneClone.clone (self : Rmw) : RustM Rmw := do
-  match self with
-  | Rmw.Add => ok Rmw.Add
-  | Rmw.Or => ok Rmw.Or
-  | Rmw.And => ok Rmw.And
-  | Rmw.Xor => ok Rmw.Xor
-  | Rmw.Xchg => ok Rmw.Xchg
-  | Rmw.Cmp => ok Rmw.Cmp
-
-/-- [llvmbpf_compiler::{impl core::clone::Clone for llvmbpf_compiler::Pred}::clone]:
-    Source: 'compiler/src/lib.rs', lines 181:9-181:14
-    Visibility: public -/
-def Pred.Insts.CoreCloneClone.clone (self : Pred) : RustM Pred := do
-  match self with
-  | Pred.Eq => ok Pred.Eq
-  | Pred.Ne => ok Pred.Ne
-  | Pred.Ugt => ok Pred.Ugt
-  | Pred.Uge => ok Pred.Uge
-  | Pred.Ult => ok Pred.Ult
-  | Pred.Ule => ok Pred.Ule
-  | Pred.Sgt => ok Pred.Sgt
-  | Pred.Sge => ok Pred.Sge
-  | Pred.Slt => ok Pred.Slt
-  | Pred.Sle => ok Pred.Sle
-  | Pred.Set => ok Pred.Set
-
-/-- [llvmbpf_compiler::{impl core::clone::Clone for llvmbpf_compiler::Alu}::clone]:
-    Source: 'compiler/src/lib.rs', lines 165:9-165:14
-    Visibility: public -/
-def Alu.Insts.CoreCloneClone.clone (self : Alu) : RustM Alu := do
-  match self with
-  | Alu.Add => ok Alu.Add
-  | Alu.Sub => ok Alu.Sub
-  | Alu.Mul => ok Alu.Mul
-  | Alu.Div __self_0 __self_1 =>
-    let b ← core.Bool.Insts.CoreCloneClone.clone __self_0
-    let b1 ← core.Bool.Insts.CoreCloneClone.clone __self_1
-    ok (Alu.Div b b1)
-  | Alu.Or => ok Alu.Or
-  | Alu.And => ok Alu.And
-  | Alu.Lsh => ok Alu.Lsh
-  | Alu.Rsh => ok Alu.Rsh
-  | Alu.Neg => ok Alu.Neg
-  | Alu.Xor => ok Alu.Xor
-  | Alu.Mov => ok Alu.Mov
-  | Alu.Sx __self_0 =>
-    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
-    ok (Alu.Sx i)
-  | Alu.Arsh => ok Alu.Arsh
-
-/-- [llvmbpf_compiler::{impl core::clone::Clone for llvmbpf_compiler::Arg}::clone]:
-    Source: 'compiler/src/lib.rs', lines 160:9-160:14
-    Visibility: public -/
-def Arg.Insts.CoreCloneClone.clone (self : Arg) : RustM Arg := do
-  match self with
-  | Arg.Reg __self_0 =>
-    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
-    ok (Arg.Reg i)
-  | Arg.Imm __self_0 =>
-    let i ← core.I32.Insts.CoreCloneClone.clone __self_0
-    ok (Arg.Imm i)
-
-/-- [llvmbpf_compiler::{impl core::clone::Clone for llvmbpf_compiler::Bpf}::clone]:
-    Source: 'compiler/src/lib.rs', lines 204:9-204:14
-    Visibility: public -/
-def Bpf.Insts.CoreCloneClone.clone (self : Bpf) : RustM Bpf := do
-  match self with
-  | Bpf.Arithmetic __self_0 __self_1 __self_2 __self_3 =>
-    let b ← core.Bool.Insts.CoreCloneClone.clone __self_0
-    let a ← Alu.Insts.CoreCloneClone.clone __self_1
-    let i ← core.U8.Insts.CoreCloneClone.clone __self_2
-    let a1 ← Arg.Insts.CoreCloneClone.clone __self_3
-    ok (Bpf.Arithmetic b a i a1)
-  | Bpf.Endian __self_0 __self_1 __self_2 =>
-    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
-    let i1 ← core.U8.Insts.CoreCloneClone.clone __self_1
-    let b ← core.Bool.Insts.CoreCloneClone.clone __self_2
-    ok (Bpf.Endian i i1 b)
-  | Bpf.Branch __self_0 __self_1 __self_2 __self_3 __self_4 =>
-    let b ← core.Bool.Insts.CoreCloneClone.clone __self_0
-    let p ← Pred.Insts.CoreCloneClone.clone __self_1
-    let i ← core.U8.Insts.CoreCloneClone.clone __self_2
-    let a ← Arg.Insts.CoreCloneClone.clone __self_3
-    let i1 ← core.Usize.Insts.CoreCloneClone.clone __self_4
-    ok (Bpf.Branch b p i a i1)
-  | Bpf.Jump __self_0 =>
-    let i ← core.Usize.Insts.CoreCloneClone.clone __self_0
-    ok (Bpf.Jump i)
-  | Bpf.Load __self_0 __self_1 __self_2 __self_3 __self_4 =>
-    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
-    let i1 ← core.U8.Insts.CoreCloneClone.clone __self_1
-    let i2 ← core.I16.Insts.CoreCloneClone.clone __self_2
-    let i3 ← core.U8.Insts.CoreCloneClone.clone __self_3
-    let b ← core.Bool.Insts.CoreCloneClone.clone __self_4
-    ok (Bpf.Load i i1 i2 i3 b)
-  | Bpf.Store __self_0 __self_1 __self_2 __self_3 =>
-    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
-    let i1 ← core.I16.Insts.CoreCloneClone.clone __self_1
-    let i2 ← core.U8.Insts.CoreCloneClone.clone __self_2
-    let a ← Arg.Insts.CoreCloneClone.clone __self_3
-    ok (Bpf.Store i i1 i2 a)
-  | Bpf.Atomic __self_0 __self_1 __self_2 __self_3 __self_4 __self_5 =>
-    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
-    let i1 ← core.I16.Insts.CoreCloneClone.clone __self_1
-    let b ← core.Bool.Insts.CoreCloneClone.clone __self_2
-    let i2 ← core.U8.Insts.CoreCloneClone.clone __self_3
-    let r ← Rmw.Insts.CoreCloneClone.clone __self_4
-    let b1 ← core.Bool.Insts.CoreCloneClone.clone __self_5
-    ok (Bpf.Atomic i i1 b i2 r b1)
-  | Bpf.Immediate __self_0 __self_1 =>
-    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
-    let i1 ← core.I64.Insts.CoreCloneClone.clone __self_1
-    ok (Bpf.Immediate i i1)
-  | Bpf.Slot __self_0 __self_1 =>
-    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
-    let i1 ← core.U32.Insts.CoreCloneClone.clone __self_1
-    ok (Bpf.Slot i i1)
-  | Bpf.Helper __self_0 =>
-    let i ← core.U32.Insts.CoreCloneClone.clone __self_0
-    ok (Bpf.Helper i)
-  | Bpf.Local __self_0 =>
-    let i ← core.Usize.Insts.CoreCloneClone.clone __self_0
-    ok (Bpf.Local i)
-  | Bpf.Exit => ok Bpf.Exit
-
-/-- [llvmbpf_compiler::ir_emit::emit_one_insn]:
-    Source: 'compiler/src/ir_emit.rs', lines 662:0-843:1 -/
-def ir_emit.emit_one_insn
-  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H)
-  (out : alloc.vec.Vec Std.U8)
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (bytes : Slice Std.U8)
-  (cfg : ir_emit.EmitConfig) (entry : Slice Std.U8) (op : (Std.Usize × Bpf)) :
-  RustM ((core.option.Option Unit) × H × (alloc.vec.Vec Std.U8) ×
-    (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
-  := do
-  let (pc, insn) := op
-  let s ← core.array.Array.as_slice (Array.make 1#usize [ 98#u8 ])
-  let out1 ← ir_emit.push_bytes out s
-  let i ← lift (UScalar.cast .U64 pc)
-  let out2 ← ir_emit.push_u64 out1 i
-  let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 58#u8, 10#u8 ])
-  let out3 ← ir_emit.push_bytes out2 s1
-  let args ← alloc.vec.Vec.new Std.U8
-  if cfg.standalone
-  then
-    match insn with
-    | Bpf.Arithmetic _ _ _ _ =>
-      let b ← Bpf.Insts.CoreCloneClone.clone insn
-      let plan ← lower_insn b
-      match plan with
-      | IrPlan.Short a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Calc a b1 c =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        let s4 ← core.array.Array.as_slice b1
-        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-        let s5 ← core.array.Array.as_slice c
-        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
-        ok (core.option.Option.Some (), host, out6, declarations)
-      | IrPlan.Block a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Lookup a b1 =>
-        if cfg.standalone
-        then
-          let s2 ← core.array.Array.as_slice b1
-          let o ← ir_emit.find_arg1 s2
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
-            ok (core.option.Option.Some (), host, out4, declarations)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let o1 ←
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Unit residual
-            ok (o1, host, out3, declarations)
-        else
-          let s2 ← core.array.Array.as_slice a
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-          let s4 ← core.array.Array.as_slice b1
-          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-          ok (core.option.Option.Some (), host, out5, declarations)
-    | Bpf.Endian _ _ _ =>
-      let b ← Bpf.Insts.CoreCloneClone.clone insn
-      let plan ← lower_insn b
-      match plan with
-      | IrPlan.Short a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Calc a b1 c =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        let s4 ← core.array.Array.as_slice b1
-        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-        let s5 ← core.array.Array.as_slice c
-        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
-        ok (core.option.Option.Some (), host, out6, declarations)
-      | IrPlan.Block a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Lookup a b1 =>
-        if cfg.standalone
-        then
-          let s2 ← core.array.Array.as_slice b1
-          let o ← ir_emit.find_arg1 s2
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
-            ok (core.option.Option.Some (), host, out4, declarations)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let o1 ←
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Unit residual
-            ok (o1, host, out3, declarations)
-        else
-          let s2 ← core.array.Array.as_slice a
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-          let s4 ← core.array.Array.as_slice b1
-          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-          ok (core.option.Option.Some (), host, out5, declarations)
-    | Bpf.Branch _ _ _ _ _ =>
-      let b ← Bpf.Insts.CoreCloneClone.clone insn
-      let plan ← lower_insn b
-      match plan with
-      | IrPlan.Short a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Calc a b1 c =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        let s4 ← core.array.Array.as_slice b1
-        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-        let s5 ← core.array.Array.as_slice c
-        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
-        ok (core.option.Option.Some (), host, out6, declarations)
-      | IrPlan.Block a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Lookup a b1 =>
-        if cfg.standalone
-        then
-          let s2 ← core.array.Array.as_slice b1
-          let o ← ir_emit.find_arg1 s2
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
-            ok (core.option.Option.Some (), host, out4, declarations)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let o1 ←
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Unit residual
-            ok (o1, host, out3, declarations)
-        else
-          let s2 ← core.array.Array.as_slice a
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-          let s4 ← core.array.Array.as_slice b1
-          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-          ok (core.option.Option.Some (), host, out5, declarations)
-    | Bpf.Jump _ =>
-      let b ← Bpf.Insts.CoreCloneClone.clone insn
-      let plan ← lower_insn b
-      match plan with
-      | IrPlan.Short a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Calc a b1 c =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        let s4 ← core.array.Array.as_slice b1
-        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-        let s5 ← core.array.Array.as_slice c
-        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
-        ok (core.option.Option.Some (), host, out6, declarations)
-      | IrPlan.Block a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Lookup a b1 =>
-        if cfg.standalone
-        then
-          let s2 ← core.array.Array.as_slice b1
-          let o ← ir_emit.find_arg1 s2
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
-            ok (core.option.Option.Some (), host, out4, declarations)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let o1 ←
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Unit residual
-            ok (o1, host, out3, declarations)
-        else
-          let s2 ← core.array.Array.as_slice a
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-          let s4 ← core.array.Array.as_slice b1
-          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-          ok (core.option.Option.Some (), host, out5, declarations)
-    | Bpf.Load _ _ _ _ _ =>
-      let b ← Bpf.Insts.CoreCloneClone.clone insn
-      let plan ← lower_insn b
-      match plan with
-      | IrPlan.Short a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Calc a b1 c =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        let s4 ← core.array.Array.as_slice b1
-        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-        let s5 ← core.array.Array.as_slice c
-        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
-        ok (core.option.Option.Some (), host, out6, declarations)
-      | IrPlan.Block a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Lookup a b1 =>
-        if cfg.standalone
-        then
-          let s2 ← core.array.Array.as_slice b1
-          let o ← ir_emit.find_arg1 s2
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
-            ok (core.option.Option.Some (), host, out4, declarations)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let o1 ←
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Unit residual
-            ok (o1, host, out3, declarations)
-        else
-          let s2 ← core.array.Array.as_slice a
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-          let s4 ← core.array.Array.as_slice b1
-          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-          ok (core.option.Option.Some (), host, out5, declarations)
-    | Bpf.Store _ _ _ _ =>
-      let b ← Bpf.Insts.CoreCloneClone.clone insn
-      let plan ← lower_insn b
-      match plan with
-      | IrPlan.Short a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Calc a b1 c =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        let s4 ← core.array.Array.as_slice b1
-        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-        let s5 ← core.array.Array.as_slice c
-        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
-        ok (core.option.Option.Some (), host, out6, declarations)
-      | IrPlan.Block a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Lookup a b1 =>
-        if cfg.standalone
-        then
-          let s2 ← core.array.Array.as_slice b1
-          let o ← ir_emit.find_arg1 s2
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
-            ok (core.option.Option.Some (), host, out4, declarations)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let o1 ←
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Unit residual
-            ok (o1, host, out3, declarations)
-        else
-          let s2 ← core.array.Array.as_slice a
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-          let s4 ← core.array.Array.as_slice b1
-          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-          ok (core.option.Option.Some (), host, out5, declarations)
-    | Bpf.Atomic _ _ _ _ _ _ =>
-      let b ← Bpf.Insts.CoreCloneClone.clone insn
-      let plan ← lower_insn b
-      match plan with
-      | IrPlan.Short a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Calc a b1 c =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        let s4 ← core.array.Array.as_slice b1
-        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-        let s5 ← core.array.Array.as_slice c
-        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
-        ok (core.option.Option.Some (), host, out6, declarations)
-      | IrPlan.Block a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Lookup a b1 =>
-        if cfg.standalone
-        then
-          let s2 ← core.array.Array.as_slice b1
-          let o ← ir_emit.find_arg1 s2
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
-            ok (core.option.Option.Some (), host, out4, declarations)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let o1 ←
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Unit residual
-            ok (o1, host, out3, declarations)
-        else
-          let s2 ← core.array.Array.as_slice a
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-          let s4 ← core.array.Array.as_slice b1
-          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-          ok (core.option.Option.Some (), host, out5, declarations)
-    | Bpf.Immediate dst _ =>
-      if cfg.symbolic_constants
-      then
-        let o ← core.num.Usize.checked_mul pc 8#usize
-        let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-        match cf with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          let i1 ← val + 16#usize
-          let i2 ← core.slice.Slice.len bytes
-          if i1 > i2
-          then ok (core.option.Option.None, host, out3, declarations)
-          else
-            let i3 ← val + 1#usize
-            let i4 ← Slice.index_usize bytes i3
-            let src ← i4 >>> 4#i32
-            if src != 0#u8
-            then ok (core.option.Option.None, host, out3, declarations)
-            else
-              let i5 ← val + 4#usize
-              let o1 ← ir_emit.read_u32_le bytes i5
-              let cf1 ←
-                core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-              match cf1 with
-              | core.ops.control_flow.ControlFlow.Continue val1 =>
-                let i6 ← val + 12#usize
-                let o2 ← ir_emit.read_u32_le bytes i6
-                let cf2 ←
-                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-                match cf2 with
-                | core.ops.control_flow.ControlFlow.Continue val2 =>
-                  let s2 ←
-                    core.array.Array.as_slice
-                      (Array.make 26#usize [
-                        64#u8, 95#u8, 95#u8, 108#u8, 108#u8, 118#u8, 109#u8,
-                        98#u8, 112#u8, 102#u8, 95#u8, 112#u8, 115#u8, 101#u8,
-                        117#u8, 100#u8, 111#u8, 95#u8, 99#u8, 111#u8, 110#u8,
-                        115#u8, 116#u8, 54#u8, 52#u8, 95#u8
-                        ])
-                  let global ← ir_emit.push_bytes args s2
-                  let global1 ← ir_emit.push_hex_u32 global val2
-                  let global2 ← ir_emit.push_hex_u32 global1 val1
-                  let decl ←
-                    alloc.vec.Vec.Insts.CoreCloneClone.clone
-                      core.U8.Insts.CoreCloneClone global2
-                  let s3 ←
-                    core.array.Array.as_slice
-                      (Array.make 21#usize [
-                        32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8, 101#u8,
-                        114#u8, 110#u8, 97#u8, 108#u8, 32#u8, 103#u8, 108#u8,
-                        111#u8, 98#u8, 97#u8, 108#u8, 32#u8, 105#u8, 56#u8
-                        ])
-                  let decl1 ← ir_emit.push_bytes decl s3
-                  let declarations1 ←
-                    ir_emit.insert_unique_decl declarations decl1
-                  let s4 ←
-                    core.array.Array.as_slice
-                      (Array.make 24#usize [
-                        115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8, 105#u8,
-                        54#u8, 52#u8, 32#u8, 112#u8, 116#u8, 114#u8, 116#u8,
-                        111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
-                        116#u8, 114#u8, 32#u8
-                        ])
-                  let out4 ← ir_emit.push_bytes out3 s4
-                  let s5 ←
-                    alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref global2
-                  let out5 ← ir_emit.push_bytes out4 s5
-                  let s6 ←
-                    core.array.Array.as_slice
-                      (Array.make 16#usize [
-                        32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8, 52#u8,
-                        41#u8, 44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                        37#u8, 114#u8
-                        ])
-                  let out6 ← ir_emit.push_bytes out5 s6
-                  let i7 ← lift (UScalar.cast .U64 dst)
-                  let out7 ← ir_emit.push_u64 out6 i7
-                  let s7 ←
-                    core.array.Array.as_slice
-                      (Array.make 12#usize [
-                        10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8, 98#u8,
-                        101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                        ])
-                  let out8 ← ir_emit.push_bytes out7 s7
-                  let i8 ← pc + 2#usize
-                  let i9 ← lift (UScalar.cast .U64 i8)
-                  let out9 ← ir_emit.push_u64 out8 i9
-                  let out10 ← alloc.vec.Vec.push out9 10#u8
-                  ok (core.option.Option.Some (), host, out10, declarations1)
-                | core.ops.control_flow.ControlFlow.Break residual =>
-                  let o3 ←
-                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                      Unit residual
-                  ok (o3, host, out3, declarations)
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                let o2 ←
-                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    Unit residual
-                ok (o2, host, out3, declarations)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let o1 ←
-            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-              Unit residual
-          ok (o1, host, out3, declarations)
-      else
-        let b ← Bpf.Insts.CoreCloneClone.clone insn
-        let plan ← lower_insn b
-        match plan with
-        | IrPlan.Short a =>
-          let s2 ← core.array.Array.as_slice a
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-          let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-          ok (core.option.Option.Some (), host, out4, declarations)
-        | IrPlan.Calc a b1 c =>
-          let s2 ← core.array.Array.as_slice a
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-          let s4 ← core.array.Array.as_slice b1
-          let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-          let s5 ← core.array.Array.as_slice c
-          let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
-          ok (core.option.Option.Some (), host, out6, declarations)
-        | IrPlan.Block a =>
-          let s2 ← core.array.Array.as_slice a
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-          let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-          ok (core.option.Option.Some (), host, out4, declarations)
-        | IrPlan.Lookup a b1 =>
-          if cfg.standalone
-          then
-            let s2 ← core.array.Array.as_slice b1
-            let o ← ir_emit.find_arg1 s2
-            let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-            match cf with
-            | core.ops.control_flow.ControlFlow.Continue val =>
-              let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-              let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
-              ok (core.option.Option.Some (), host, out4, declarations)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let o1 ←
-                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  Unit residual
-              ok (o1, host, out3, declarations)
-          else
-            let s2 ← core.array.Array.as_slice a
-            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-            let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-            let s4 ← core.array.Array.as_slice b1
-            let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-            ok (core.option.Option.Some (), host, out5, declarations)
-    | Bpf.Slot dst _ =>
-      let o ← core.num.Usize.checked_mul pc 8#usize
-      let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        let i1 ← val + 16#usize
-        let i2 ← core.slice.Slice.len bytes
-        if i1 > i2
-        then ok (core.option.Option.None, host, out3, declarations)
-        else
-          let i3 ← val + 1#usize
-          let i4 ← Slice.index_usize bytes i3
-          let src ← i4 >>> 4#i32
-          let i5 ← val + 4#usize
-          let o1 ← ir_emit.read_u32_le bytes i5
-          let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-          match cf1 with
-          | core.ops.control_flow.ControlFlow.Continue val1 =>
-            let i6 ← val + 12#usize
-            let o2 ← ir_emit.read_u32_le bytes i6
-            let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-            match cf2 with
-            | core.ops.control_flow.ControlFlow.Continue val2 =>
-              let off ← lift (UScalar.hcast .I32 val2)
-              if src = 0#u8
-              then ok (core.option.Option.None, host, out3, declarations)
-              else
-                let (o3, host1) ← IrHostInst.resolve_lddw host src val1
-                match o3 with
-                | core.option.Option.None =>
-                  if cfg.object
-                  then
-                    if src = 1#u8
-                    then
-                      let i7 ← lift (UScalar.cast .U64 val1)
-                      let value ← ir_emit.push_u64 args i7
-                      let s2 ←
-                        core.array.Array.as_slice
-                          (Array.make 10#usize [
-                            115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                            105#u8, 54#u8, 52#u8, 32#u8
-                            ])
-                      let out4 ← ir_emit.push_bytes out3 s2
-                      let s3 ←
-                        alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref value
-                      let out5 ← ir_emit.push_bytes out4 s3
-                      let s4 ←
-                        core.array.Array.as_slice
-                          (Array.make 8#usize [
-                            44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8,
-                            114#u8
-                            ])
-                      let out6 ← ir_emit.push_bytes out5 s4
-                      let i8 ← lift (UScalar.cast .U64 dst)
-                      let out7 ← ir_emit.push_u64 out6 i8
-                      let s5 ←
-                        core.array.Array.as_slice
-                          (Array.make 12#usize [
-                            10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8, 98#u8,
-                            101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                            ])
-                      let out8 ← ir_emit.push_bytes out7 s5
-                      let i9 ← pc + 2#usize
-                      let i10 ← lift (UScalar.cast .U64 i9)
-                      let out9 ← ir_emit.push_u64 out8 i10
-                      let out10 ← alloc.vec.Vec.push out9 10#u8
-                      ok (core.option.Option.Some (), host1, out10,
-                        declarations)
-                    else
-                      if cfg.object
-                      then
-                        if src = 2#u8
-                        then
-                          let s2 ←
-                            core.array.Array.as_slice
-                              (Array.make 39#usize [
-                                100#u8, 101#u8, 99#u8, 108#u8, 97#u8, 114#u8,
-                                101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
-                                64#u8, 95#u8, 95#u8, 108#u8, 100#u8, 100#u8,
-                                119#u8, 95#u8, 104#u8, 101#u8, 108#u8, 112#u8,
-                                101#u8, 114#u8, 95#u8, 109#u8, 97#u8, 112#u8,
-                                95#u8, 118#u8, 97#u8, 108#u8, 40#u8, 105#u8,
-                                54#u8, 52#u8, 41#u8
-                                ])
-                          let decl ← ir_emit.push_bytes args s2
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 4#usize [
-                                37#u8, 109#u8, 97#u8, 112#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s3
-                          let i7 ← lift (UScalar.cast .U64 pc)
-                          let out5 ← ir_emit.push_u64 out4 i7
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 39#usize [
-                                32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8,
-                                108#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
-                                64#u8, 95#u8, 95#u8, 108#u8, 100#u8, 100#u8,
-                                119#u8, 95#u8, 104#u8, 101#u8, 108#u8, 112#u8,
-                                101#u8, 114#u8, 95#u8, 109#u8, 97#u8, 112#u8,
-                                95#u8, 118#u8, 97#u8, 108#u8, 40#u8, 105#u8,
-                                54#u8, 52#u8, 32#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s4
-                          let i8 ← lift (UScalar.cast .U64 val1)
-                          let out7 ← ir_emit.push_u64 out6 i8
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 6#usize [
-                                41#u8, 10#u8, 37#u8, 118#u8, 97#u8, 108#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s5
-                          let i9 ← lift (UScalar.cast .U64 pc)
-                          let out9 ← ir_emit.push_u64 out8 i9
-                          let s6 ←
-                            core.array.Array.as_slice
-                              (Array.make 15#usize [
-                                32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8,
-                                32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8,
-                                109#u8, 97#u8, 112#u8
-                                ])
-                          let out10 ← ir_emit.push_bytes out9 s6
-                          let i10 ← lift (UScalar.cast .U64 pc)
-                          let out11 ← ir_emit.push_u64 out10 i10
-                          let s7 ←
-                            core.array.Array.as_slice
-                              (Array.make 2#usize [ 44#u8, 32#u8 ])
-                          let out12 ← ir_emit.push_bytes out11 s7
-                          let i11 ← lift (IScalar.cast .I64 off)
-                          let out13 ← ir_emit.push_i64 out12 i11
-                          let out14 ← alloc.vec.Vec.push out13 10#u8
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 4#usize [
-                                37#u8, 118#u8, 97#u8, 108#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s8
-                          let i12 ← lift (UScalar.cast .U64 pc)
-                          let value1 ← ir_emit.push_u64 value i12
-                          let s9 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out15 ← ir_emit.push_bytes out14 s9
-                          let s10 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value1
-                          let out16 ← ir_emit.push_bytes out15 s10
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out17 ← ir_emit.push_bytes out16 s11
-                          let i13 ← lift (UScalar.cast .U64 dst)
-                          let out18 ← ir_emit.push_u64 out17 i13
-                          let s12 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out19 ← ir_emit.push_bytes out18 s12
-                          let i14 ← pc + 2#usize
-                          let i15 ← lift (UScalar.cast .U64 i14)
-                          let out20 ← ir_emit.push_u64 out19 i15
-                          let out21 ← alloc.vec.Vec.push out20 10#u8
-                          ok (core.option.Option.Some (), host1, out21,
-                            declarations1)
-                        else
-                          let s2 ←
-                            core.array.Array.as_slice
-                              (Array.make 18#usize [
-                                64#u8, 95#u8, 95#u8, 108#u8, 108#u8, 118#u8,
-                                109#u8, 98#u8, 112#u8, 102#u8, 95#u8, 112#u8,
-                                115#u8, 101#u8, 117#u8, 100#u8, 111#u8, 95#u8
-                                ])
-                          let global ← ir_emit.push_bytes args s2
-                          match src with
-                          | 1#uscalar =>
-                            let s3 ←
-                              core.array.Array.as_slice
-                                (Array.make 7#usize [
-                                  109#u8, 97#u8, 112#u8, 95#u8, 102#u8, 100#u8,
-                                  95#u8
-                                  ])
-                            let global1 ← ir_emit.push_bytes global s3
-                            let global2 ← ir_emit.push_hex_u32 global1 val1
-                            let decl ←
-                              alloc.vec.Vec.Insts.CoreCloneClone.clone
-                                core.U8.Insts.CoreCloneClone global2
-                            let s4 ←
-                              core.array.Array.as_slice
-                                (Array.make 21#usize [
-                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                  32#u8, 105#u8, 56#u8
-                                  ])
-                            let decl1 ← ir_emit.push_bytes decl s4
-                            let declarations1 ←
-                              ir_emit.insert_unique_decl declarations decl1
-                            let s5 ←
-                              core.array.Array.as_slice
-                                (Array.make 14#usize [
-                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
-                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
-                                  116#u8, 114#u8, 32#u8
-                                  ])
-                            let value ← ir_emit.push_bytes args s5
-                            let s6 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                global2
-                            let value1 ← ir_emit.push_bytes value s6
-                            let s7 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                  52#u8, 41#u8
-                                  ])
-                            let value2 ← ir_emit.push_bytes value1 s7
-                            let s8 ←
-                              core.array.Array.as_slice
-                                (Array.make 10#usize [
-                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
-                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
-                                  ])
-                            let out4 ← ir_emit.push_bytes out3 s8
-                            let s9 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                value2
-                            let out5 ← ir_emit.push_bytes out4 s9
-                            let s10 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                  37#u8, 114#u8
-                                  ])
-                            let out6 ← ir_emit.push_bytes out5 s10
-                            let i7 ← lift (UScalar.cast .U64 dst)
-                            let out7 ← ir_emit.push_u64 out6 i7
-                            let s11 ←
-                              core.array.Array.as_slice
-                                (Array.make 12#usize [
-                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                  ])
-                            let out8 ← ir_emit.push_bytes out7 s11
-                            let i8 ← pc + 2#usize
-                            let i9 ← lift (UScalar.cast .U64 i8)
-                            let out9 ← ir_emit.push_u64 out8 i9
-                            let out10 ← alloc.vec.Vec.push out9 10#u8
-                            ok (core.option.Option.Some (), host1, out10,
-                              declarations1)
-                          | 2#uscalar =>
-                            let s3 ←
-                              core.array.Array.as_slice
-                                (Array.make 13#usize [
-                                  109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
-                                  108#u8, 117#u8, 101#u8, 95#u8, 102#u8,
-                                  100#u8, 95#u8
-                                  ])
-                            let global1 ← ir_emit.push_bytes global s3
-                            let global2 ← ir_emit.push_hex_u32 global1 val1
-                            let s4 ←
-                              core.array.Array.as_slice
-                                (Array.make 5#usize [
-                                  95#u8, 111#u8, 102#u8, 102#u8, 95#u8
-                                  ])
-                            let global3 ← ir_emit.push_bytes global2 s4
-                            let i7 ← lift (IScalar.hcast .U32 off)
-                            let global4 ← ir_emit.push_hex_u32 global3 i7
-                            let decl ←
-                              alloc.vec.Vec.Insts.CoreCloneClone.clone
-                                core.U8.Insts.CoreCloneClone global4
-                            let s5 ←
-                              core.array.Array.as_slice
-                                (Array.make 21#usize [
-                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                  32#u8, 105#u8, 56#u8
-                                  ])
-                            let decl1 ← ir_emit.push_bytes decl s5
-                            let declarations1 ←
-                              ir_emit.insert_unique_decl declarations decl1
-                            let s6 ←
-                              core.array.Array.as_slice
-                                (Array.make 14#usize [
-                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
-                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
-                                  116#u8, 114#u8, 32#u8
-                                  ])
-                            let value ← ir_emit.push_bytes args s6
-                            let s7 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                global4
-                            let value1 ← ir_emit.push_bytes value s7
-                            let s8 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                  52#u8, 41#u8
-                                  ])
-                            let value2 ← ir_emit.push_bytes value1 s8
-                            let s9 ←
-                              core.array.Array.as_slice
-                                (Array.make 10#usize [
-                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
-                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
-                                  ])
-                            let out4 ← ir_emit.push_bytes out3 s9
-                            let s10 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                value2
-                            let out5 ← ir_emit.push_bytes out4 s10
-                            let s11 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                  37#u8, 114#u8
-                                  ])
-                            let out6 ← ir_emit.push_bytes out5 s11
-                            let i8 ← lift (UScalar.cast .U64 dst)
-                            let out7 ← ir_emit.push_u64 out6 i8
-                            let s12 ←
-                              core.array.Array.as_slice
-                                (Array.make 12#usize [
-                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                  ])
-                            let out8 ← ir_emit.push_bytes out7 s12
-                            let i9 ← pc + 2#usize
-                            let i10 ← lift (UScalar.cast .U64 i9)
-                            let out9 ← ir_emit.push_u64 out8 i10
-                            let out10 ← alloc.vec.Vec.push out9 10#u8
-                            ok (core.option.Option.Some (), host1, out10,
-                              declarations1)
-                          | 3#uscalar =>
-                            let s3 ←
-                              core.array.Array.as_slice
-                                (Array.make 9#usize [
-                                  118#u8, 97#u8, 114#u8, 95#u8, 97#u8, 100#u8,
-                                  100#u8, 114#u8, 95#u8
-                                  ])
-                            let global1 ← ir_emit.push_bytes global s3
-                            let global2 ← ir_emit.push_hex_u32 global1 val1
-                            let decl ←
-                              alloc.vec.Vec.Insts.CoreCloneClone.clone
-                                core.U8.Insts.CoreCloneClone global2
-                            let s4 ←
-                              core.array.Array.as_slice
-                                (Array.make 21#usize [
-                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                  32#u8, 105#u8, 56#u8
-                                  ])
-                            let decl1 ← ir_emit.push_bytes decl s4
-                            let declarations1 ←
-                              ir_emit.insert_unique_decl declarations decl1
-                            let s5 ←
-                              core.array.Array.as_slice
-                                (Array.make 14#usize [
-                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
-                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
-                                  116#u8, 114#u8, 32#u8
-                                  ])
-                            let value ← ir_emit.push_bytes args s5
-                            let s6 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                global2
-                            let value1 ← ir_emit.push_bytes value s6
-                            let s7 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                  52#u8, 41#u8
-                                  ])
-                            let value2 ← ir_emit.push_bytes value1 s7
-                            let s8 ←
-                              core.array.Array.as_slice
-                                (Array.make 10#usize [
-                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
-                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
-                                  ])
-                            let out4 ← ir_emit.push_bytes out3 s8
-                            let s9 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                value2
-                            let out5 ← ir_emit.push_bytes out4 s9
-                            let s10 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                  37#u8, 114#u8
-                                  ])
-                            let out6 ← ir_emit.push_bytes out5 s10
-                            let i7 ← lift (UScalar.cast .U64 dst)
-                            let out7 ← ir_emit.push_u64 out6 i7
-                            let s11 ←
-                              core.array.Array.as_slice
-                                (Array.make 12#usize [
-                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                  ])
-                            let out8 ← ir_emit.push_bytes out7 s11
-                            let i8 ← pc + 2#usize
-                            let i9 ← lift (UScalar.cast .U64 i8)
-                            let out9 ← ir_emit.push_u64 out8 i9
-                            let out10 ← alloc.vec.Vec.push out9 10#u8
-                            ok (core.option.Option.Some (), host1, out10,
-                              declarations1)
-                          | 4#uscalar =>
-                            let s3 ←
-                              core.array.Array.as_slice
-                                (Array.make 10#usize [
-                                  99#u8, 111#u8, 100#u8, 101#u8, 95#u8, 97#u8,
-                                  100#u8, 100#u8, 114#u8, 95#u8
-                                  ])
-                            let global1 ← ir_emit.push_bytes global s3
-                            let global2 ← ir_emit.push_hex_u32 global1 val1
-                            let decl ←
-                              alloc.vec.Vec.Insts.CoreCloneClone.clone
-                                core.U8.Insts.CoreCloneClone global2
-                            let s4 ←
-                              core.array.Array.as_slice
-                                (Array.make 21#usize [
-                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                  32#u8, 105#u8, 56#u8
-                                  ])
-                            let decl1 ← ir_emit.push_bytes decl s4
-                            let declarations1 ←
-                              ir_emit.insert_unique_decl declarations decl1
-                            let s5 ←
-                              core.array.Array.as_slice
-                                (Array.make 14#usize [
-                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
-                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
-                                  116#u8, 114#u8, 32#u8
-                                  ])
-                            let value ← ir_emit.push_bytes args s5
-                            let s6 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                global2
-                            let value1 ← ir_emit.push_bytes value s6
-                            let s7 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                  52#u8, 41#u8
-                                  ])
-                            let value2 ← ir_emit.push_bytes value1 s7
-                            let s8 ←
-                              core.array.Array.as_slice
-                                (Array.make 10#usize [
-                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
-                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
-                                  ])
-                            let out4 ← ir_emit.push_bytes out3 s8
-                            let s9 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                value2
-                            let out5 ← ir_emit.push_bytes out4 s9
-                            let s10 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                  37#u8, 114#u8
-                                  ])
-                            let out6 ← ir_emit.push_bytes out5 s10
-                            let i7 ← lift (UScalar.cast .U64 dst)
-                            let out7 ← ir_emit.push_u64 out6 i7
-                            let s11 ←
-                              core.array.Array.as_slice
-                                (Array.make 12#usize [
-                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                  ])
-                            let out8 ← ir_emit.push_bytes out7 s11
-                            let i8 ← pc + 2#usize
-                            let i9 ← lift (UScalar.cast .U64 i8)
-                            let out9 ← ir_emit.push_u64 out8 i9
-                            let out10 ← alloc.vec.Vec.push out9 10#u8
-                            ok (core.option.Option.Some (), host1, out10,
-                              declarations1)
-                          | 5#uscalar =>
-                            let s3 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  109#u8, 97#u8, 112#u8, 95#u8, 105#u8, 100#u8,
-                                  120#u8, 95#u8
-                                  ])
-                            let global1 ← ir_emit.push_bytes global s3
-                            let global2 ← ir_emit.push_hex_u32 global1 val1
-                            let decl ←
-                              alloc.vec.Vec.Insts.CoreCloneClone.clone
-                                core.U8.Insts.CoreCloneClone global2
-                            let s4 ←
-                              core.array.Array.as_slice
-                                (Array.make 21#usize [
-                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                  32#u8, 105#u8, 56#u8
-                                  ])
-                            let decl1 ← ir_emit.push_bytes decl s4
-                            let declarations1 ←
-                              ir_emit.insert_unique_decl declarations decl1
-                            let s5 ←
-                              core.array.Array.as_slice
-                                (Array.make 14#usize [
-                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
-                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
-                                  116#u8, 114#u8, 32#u8
-                                  ])
-                            let value ← ir_emit.push_bytes args s5
-                            let s6 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                global2
-                            let value1 ← ir_emit.push_bytes value s6
-                            let s7 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                  52#u8, 41#u8
-                                  ])
-                            let value2 ← ir_emit.push_bytes value1 s7
-                            let s8 ←
-                              core.array.Array.as_slice
-                                (Array.make 10#usize [
-                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
-                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
-                                  ])
-                            let out4 ← ir_emit.push_bytes out3 s8
-                            let s9 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                value2
-                            let out5 ← ir_emit.push_bytes out4 s9
-                            let s10 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                  37#u8, 114#u8
-                                  ])
-                            let out6 ← ir_emit.push_bytes out5 s10
-                            let i7 ← lift (UScalar.cast .U64 dst)
-                            let out7 ← ir_emit.push_u64 out6 i7
-                            let s11 ←
-                              core.array.Array.as_slice
-                                (Array.make 12#usize [
-                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                  ])
-                            let out8 ← ir_emit.push_bytes out7 s11
-                            let i8 ← pc + 2#usize
-                            let i9 ← lift (UScalar.cast .U64 i8)
-                            let out9 ← ir_emit.push_u64 out8 i9
-                            let out10 ← alloc.vec.Vec.push out9 10#u8
-                            ok (core.option.Option.Some (), host1, out10,
-                              declarations1)
-                          | 6#uscalar =>
-                            let s3 ←
-                              core.array.Array.as_slice
-                                (Array.make 14#usize [
-                                  109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
-                                  108#u8, 117#u8, 101#u8, 95#u8, 105#u8,
-                                  100#u8, 120#u8, 95#u8
-                                  ])
-                            let global1 ← ir_emit.push_bytes global s3
-                            let global2 ← ir_emit.push_hex_u32 global1 val1
-                            let s4 ←
-                              core.array.Array.as_slice
-                                (Array.make 5#usize [
-                                  95#u8, 111#u8, 102#u8, 102#u8, 95#u8
-                                  ])
-                            let global3 ← ir_emit.push_bytes global2 s4
-                            let i7 ← lift (IScalar.hcast .U32 off)
-                            let global4 ← ir_emit.push_hex_u32 global3 i7
-                            let decl ←
-                              alloc.vec.Vec.Insts.CoreCloneClone.clone
-                                core.U8.Insts.CoreCloneClone global4
-                            let s5 ←
-                              core.array.Array.as_slice
-                                (Array.make 21#usize [
-                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                  32#u8, 105#u8, 56#u8
-                                  ])
-                            let decl1 ← ir_emit.push_bytes decl s5
-                            let declarations1 ←
-                              ir_emit.insert_unique_decl declarations decl1
-                            let s6 ←
-                              core.array.Array.as_slice
-                                (Array.make 14#usize [
-                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
-                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
-                                  116#u8, 114#u8, 32#u8
-                                  ])
-                            let value ← ir_emit.push_bytes args s6
-                            let s7 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                global4
-                            let value1 ← ir_emit.push_bytes value s7
-                            let s8 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                  52#u8, 41#u8
-                                  ])
-                            let value2 ← ir_emit.push_bytes value1 s8
-                            let s9 ←
-                              core.array.Array.as_slice
-                                (Array.make 10#usize [
-                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
-                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
-                                  ])
-                            let out4 ← ir_emit.push_bytes out3 s9
-                            let s10 ←
-                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                                value2
-                            let out5 ← ir_emit.push_bytes out4 s10
-                            let s11 ←
-                              core.array.Array.as_slice
-                                (Array.make 8#usize [
-                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                  37#u8, 114#u8
-                                  ])
-                            let out6 ← ir_emit.push_bytes out5 s11
-                            let i8 ← lift (UScalar.cast .U64 dst)
-                            let out7 ← ir_emit.push_u64 out6 i8
-                            let s12 ←
-                              core.array.Array.as_slice
-                                (Array.make 12#usize [
-                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                  ])
-                            let out8 ← ir_emit.push_bytes out7 s12
-                            let i9 ← pc + 2#usize
-                            let i10 ← lift (UScalar.cast .U64 i9)
-                            let out9 ← ir_emit.push_u64 out8 i10
-                            let out10 ← alloc.vec.Vec.push out9 10#u8
-                            ok (core.option.Option.Some (), host1, out10,
-                              declarations1)
-                          | _ =>
-                            ok (core.option.Option.None, host1, out3,
-                              declarations)
-                      else
-                        let s2 ←
-                          core.array.Array.as_slice
-                            (Array.make 18#usize [
-                              64#u8, 95#u8, 95#u8, 108#u8, 108#u8, 118#u8,
-                              109#u8, 98#u8, 112#u8, 102#u8, 95#u8, 112#u8,
-                              115#u8, 101#u8, 117#u8, 100#u8, 111#u8, 95#u8
-                              ])
-                        let global ← ir_emit.push_bytes args s2
-                        match src with
-                        | 1#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 7#usize [
-                                109#u8, 97#u8, 112#u8, 95#u8, 102#u8, 100#u8,
-                                95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global2
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s4
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s5
-                          let s6 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global2
-                          let value1 ← ir_emit.push_bytes value s6
-                          let s7 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s8
-                          let s9 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s9
-                          let s10 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s10
-                          let i7 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i7
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s11
-                          let i8 ← pc + 2#usize
-                          let i9 ← lift (UScalar.cast .U64 i8)
-                          let out9 ← ir_emit.push_u64 out8 i9
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | 2#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 13#usize [
-                                109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
-                                108#u8, 117#u8, 101#u8, 95#u8, 102#u8, 100#u8,
-                                95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 5#usize [
-                                95#u8, 111#u8, 102#u8, 102#u8, 95#u8
-                                ])
-                          let global3 ← ir_emit.push_bytes global2 s4
-                          let i7 ← lift (IScalar.hcast .U32 off)
-                          let global4 ← ir_emit.push_hex_u32 global3 i7
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global4
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s5
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s6 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s6
-                          let s7 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global4
-                          let value1 ← ir_emit.push_bytes value s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s8
-                          let s9 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s9
-                          let s10 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s10
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s11
-                          let i8 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i8
-                          let s12 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s12
-                          let i9 ← pc + 2#usize
-                          let i10 ← lift (UScalar.cast .U64 i9)
-                          let out9 ← ir_emit.push_u64 out8 i10
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | 3#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 9#usize [
-                                118#u8, 97#u8, 114#u8, 95#u8, 97#u8, 100#u8,
-                                100#u8, 114#u8, 95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global2
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s4
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s5
-                          let s6 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global2
-                          let value1 ← ir_emit.push_bytes value s6
-                          let s7 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s8
-                          let s9 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s9
-                          let s10 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s10
-                          let i7 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i7
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s11
-                          let i8 ← pc + 2#usize
-                          let i9 ← lift (UScalar.cast .U64 i8)
-                          let out9 ← ir_emit.push_u64 out8 i9
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | 4#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                99#u8, 111#u8, 100#u8, 101#u8, 95#u8, 97#u8,
-                                100#u8, 100#u8, 114#u8, 95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global2
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s4
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s5
-                          let s6 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global2
-                          let value1 ← ir_emit.push_bytes value s6
-                          let s7 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s8
-                          let s9 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s9
-                          let s10 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s10
-                          let i7 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i7
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s11
-                          let i8 ← pc + 2#usize
-                          let i9 ← lift (UScalar.cast .U64 i8)
-                          let out9 ← ir_emit.push_u64 out8 i9
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | 5#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                109#u8, 97#u8, 112#u8, 95#u8, 105#u8, 100#u8,
-                                120#u8, 95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global2
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s4
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s5
-                          let s6 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global2
-                          let value1 ← ir_emit.push_bytes value s6
-                          let s7 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s8
-                          let s9 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s9
-                          let s10 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s10
-                          let i7 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i7
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s11
-                          let i8 ← pc + 2#usize
-                          let i9 ← lift (UScalar.cast .U64 i8)
-                          let out9 ← ir_emit.push_u64 out8 i9
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | 6#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
-                                108#u8, 117#u8, 101#u8, 95#u8, 105#u8, 100#u8,
-                                120#u8, 95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 5#usize [
-                                95#u8, 111#u8, 102#u8, 102#u8, 95#u8
-                                ])
-                          let global3 ← ir_emit.push_bytes global2 s4
-                          let i7 ← lift (IScalar.hcast .U32 off)
-                          let global4 ← ir_emit.push_hex_u32 global3 i7
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global4
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s5
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s6 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s6
-                          let s7 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global4
-                          let value1 ← ir_emit.push_bytes value s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s8
-                          let s9 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s9
-                          let s10 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s10
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s11
-                          let i8 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i8
-                          let s12 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s12
-                          let i9 ← pc + 2#usize
-                          let i10 ← lift (UScalar.cast .U64 i9)
-                          let out9 ← ir_emit.push_u64 out8 i10
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | _ =>
-                          ok (core.option.Option.None, host1, out3,
-                            declarations)
-                  else
-                    if cfg.object
-                    then
-                      if src = 2#u8
-                      then
-                        let s2 ←
-                          core.array.Array.as_slice
-                            (Array.make 39#usize [
-                              100#u8, 101#u8, 99#u8, 108#u8, 97#u8, 114#u8,
-                              101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
-                              64#u8, 95#u8, 95#u8, 108#u8, 100#u8, 100#u8,
-                              119#u8, 95#u8, 104#u8, 101#u8, 108#u8, 112#u8,
-                              101#u8, 114#u8, 95#u8, 109#u8, 97#u8, 112#u8,
-                              95#u8, 118#u8, 97#u8, 108#u8, 40#u8, 105#u8,
-                              54#u8, 52#u8, 41#u8
-                              ])
-                        let decl ← ir_emit.push_bytes args s2
-                        let declarations1 ←
-                          ir_emit.insert_unique_decl declarations decl
-                        let s3 ←
-                          core.array.Array.as_slice
-                            (Array.make 4#usize [
-                              37#u8, 109#u8, 97#u8, 112#u8
-                              ])
-                        let out4 ← ir_emit.push_bytes out3 s3
-                        let i7 ← lift (UScalar.cast .U64 pc)
-                        let out5 ← ir_emit.push_u64 out4 i7
-                        let s4 ←
-                          core.array.Array.as_slice
-                            (Array.make 39#usize [
-                              32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8,
-                              108#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
-                              64#u8, 95#u8, 95#u8, 108#u8, 100#u8, 100#u8,
-                              119#u8, 95#u8, 104#u8, 101#u8, 108#u8, 112#u8,
-                              101#u8, 114#u8, 95#u8, 109#u8, 97#u8, 112#u8,
-                              95#u8, 118#u8, 97#u8, 108#u8, 40#u8, 105#u8,
-                              54#u8, 52#u8, 32#u8
-                              ])
-                        let out6 ← ir_emit.push_bytes out5 s4
-                        let i8 ← lift (UScalar.cast .U64 val1)
-                        let out7 ← ir_emit.push_u64 out6 i8
-                        let s5 ←
-                          core.array.Array.as_slice
-                            (Array.make 6#usize [
-                              41#u8, 10#u8, 37#u8, 118#u8, 97#u8, 108#u8
-                              ])
-                        let out8 ← ir_emit.push_bytes out7 s5
-                        let i9 ← lift (UScalar.cast .U64 pc)
-                        let out9 ← ir_emit.push_u64 out8 i9
-                        let s6 ←
-                          core.array.Array.as_slice
-                            (Array.make 15#usize [
-                              32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8,
-                              32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8,
-                              109#u8, 97#u8, 112#u8
-                              ])
-                        let out10 ← ir_emit.push_bytes out9 s6
-                        let i10 ← lift (UScalar.cast .U64 pc)
-                        let out11 ← ir_emit.push_u64 out10 i10
-                        let s7 ←
-                          core.array.Array.as_slice
-                            (Array.make 2#usize [ 44#u8, 32#u8 ])
-                        let out12 ← ir_emit.push_bytes out11 s7
-                        let i11 ← lift (IScalar.cast .I64 off)
-                        let out13 ← ir_emit.push_i64 out12 i11
-                        let out14 ← alloc.vec.Vec.push out13 10#u8
-                        let s8 ←
-                          core.array.Array.as_slice
-                            (Array.make 4#usize [
-                              37#u8, 118#u8, 97#u8, 108#u8
-                              ])
-                        let value ← ir_emit.push_bytes args s8
-                        let i12 ← lift (UScalar.cast .U64 pc)
-                        let value1 ← ir_emit.push_u64 value i12
-                        let s9 ←
-                          core.array.Array.as_slice
-                            (Array.make 10#usize [
-                              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                              105#u8, 54#u8, 52#u8, 32#u8
-                              ])
-                        let out15 ← ir_emit.push_bytes out14 s9
-                        let s10 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            value1
-                        let out16 ← ir_emit.push_bytes out15 s10
-                        let s11 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                              37#u8, 114#u8
-                              ])
-                        let out17 ← ir_emit.push_bytes out16 s11
-                        let i13 ← lift (UScalar.cast .U64 dst)
-                        let out18 ← ir_emit.push_u64 out17 i13
-                        let s12 ←
-                          core.array.Array.as_slice
-                            (Array.make 12#usize [
-                              10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                              98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                              ])
-                        let out19 ← ir_emit.push_bytes out18 s12
-                        let i14 ← pc + 2#usize
-                        let i15 ← lift (UScalar.cast .U64 i14)
-                        let out20 ← ir_emit.push_u64 out19 i15
-                        let out21 ← alloc.vec.Vec.push out20 10#u8
-                        ok (core.option.Option.Some (), host1, out21,
-                          declarations1)
-                      else
-                        let s2 ←
-                          core.array.Array.as_slice
-                            (Array.make 18#usize [
-                              64#u8, 95#u8, 95#u8, 108#u8, 108#u8, 118#u8,
-                              109#u8, 98#u8, 112#u8, 102#u8, 95#u8, 112#u8,
-                              115#u8, 101#u8, 117#u8, 100#u8, 111#u8, 95#u8
-                              ])
-                        let global ← ir_emit.push_bytes args s2
-                        match src with
-                        | 1#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 7#usize [
-                                109#u8, 97#u8, 112#u8, 95#u8, 102#u8, 100#u8,
-                                95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global2
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s4
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s5
-                          let s6 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global2
-                          let value1 ← ir_emit.push_bytes value s6
-                          let s7 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s8
-                          let s9 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s9
-                          let s10 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s10
-                          let i7 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i7
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s11
-                          let i8 ← pc + 2#usize
-                          let i9 ← lift (UScalar.cast .U64 i8)
-                          let out9 ← ir_emit.push_u64 out8 i9
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | 2#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 13#usize [
-                                109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
-                                108#u8, 117#u8, 101#u8, 95#u8, 102#u8, 100#u8,
-                                95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 5#usize [
-                                95#u8, 111#u8, 102#u8, 102#u8, 95#u8
-                                ])
-                          let global3 ← ir_emit.push_bytes global2 s4
-                          let i7 ← lift (IScalar.hcast .U32 off)
-                          let global4 ← ir_emit.push_hex_u32 global3 i7
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global4
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s5
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s6 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s6
-                          let s7 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global4
-                          let value1 ← ir_emit.push_bytes value s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s8
-                          let s9 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s9
-                          let s10 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s10
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s11
-                          let i8 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i8
-                          let s12 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s12
-                          let i9 ← pc + 2#usize
-                          let i10 ← lift (UScalar.cast .U64 i9)
-                          let out9 ← ir_emit.push_u64 out8 i10
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | 3#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 9#usize [
-                                118#u8, 97#u8, 114#u8, 95#u8, 97#u8, 100#u8,
-                                100#u8, 114#u8, 95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global2
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s4
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s5
-                          let s6 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global2
-                          let value1 ← ir_emit.push_bytes value s6
-                          let s7 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s8
-                          let s9 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s9
-                          let s10 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s10
-                          let i7 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i7
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s11
-                          let i8 ← pc + 2#usize
-                          let i9 ← lift (UScalar.cast .U64 i8)
-                          let out9 ← ir_emit.push_u64 out8 i9
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | 4#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                99#u8, 111#u8, 100#u8, 101#u8, 95#u8, 97#u8,
-                                100#u8, 100#u8, 114#u8, 95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global2
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s4
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s5
-                          let s6 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global2
-                          let value1 ← ir_emit.push_bytes value s6
-                          let s7 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s8
-                          let s9 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s9
-                          let s10 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s10
-                          let i7 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i7
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s11
-                          let i8 ← pc + 2#usize
-                          let i9 ← lift (UScalar.cast .U64 i8)
-                          let out9 ← ir_emit.push_u64 out8 i9
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | 5#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                109#u8, 97#u8, 112#u8, 95#u8, 105#u8, 100#u8,
-                                120#u8, 95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global2
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s4
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s5
-                          let s6 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global2
-                          let value1 ← ir_emit.push_bytes value s6
-                          let s7 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s8
-                          let s9 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s9
-                          let s10 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s10
-                          let i7 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i7
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s11
-                          let i8 ← pc + 2#usize
-                          let i9 ← lift (UScalar.cast .U64 i8)
-                          let out9 ← ir_emit.push_u64 out8 i9
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | 6#uscalar =>
-                          let s3 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
-                                108#u8, 117#u8, 101#u8, 95#u8, 105#u8, 100#u8,
-                                120#u8, 95#u8
-                                ])
-                          let global1 ← ir_emit.push_bytes global s3
-                          let global2 ← ir_emit.push_hex_u32 global1 val1
-                          let s4 ←
-                            core.array.Array.as_slice
-                              (Array.make 5#usize [
-                                95#u8, 111#u8, 102#u8, 102#u8, 95#u8
-                                ])
-                          let global3 ← ir_emit.push_bytes global2 s4
-                          let i7 ← lift (IScalar.hcast .U32 off)
-                          let global4 ← ir_emit.push_hex_u32 global3 i7
-                          let decl ←
-                            alloc.vec.Vec.Insts.CoreCloneClone.clone
-                              core.U8.Insts.CoreCloneClone global4
-                          let s5 ←
-                            core.array.Array.as_slice
-                              (Array.make 21#usize [
-                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                                32#u8, 105#u8, 56#u8
-                                ])
-                          let decl1 ← ir_emit.push_bytes decl s5
-                          let declarations1 ←
-                            ir_emit.insert_unique_decl declarations decl1
-                          let s6 ←
-                            core.array.Array.as_slice
-                              (Array.make 14#usize [
-                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                                114#u8, 32#u8
-                                ])
-                          let value ← ir_emit.push_bytes args s6
-                          let s7 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              global4
-                          let value1 ← ir_emit.push_bytes value s7
-                          let s8 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                                52#u8, 41#u8
-                                ])
-                          let value2 ← ir_emit.push_bytes value1 s8
-                          let s9 ←
-                            core.array.Array.as_slice
-                              (Array.make 10#usize [
-                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                                105#u8, 54#u8, 52#u8, 32#u8
-                                ])
-                          let out4 ← ir_emit.push_bytes out3 s9
-                          let s10 ←
-                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                              value2
-                          let out5 ← ir_emit.push_bytes out4 s10
-                          let s11 ←
-                            core.array.Array.as_slice
-                              (Array.make 8#usize [
-                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                                37#u8, 114#u8
-                                ])
-                          let out6 ← ir_emit.push_bytes out5 s11
-                          let i8 ← lift (UScalar.cast .U64 dst)
-                          let out7 ← ir_emit.push_u64 out6 i8
-                          let s12 ←
-                            core.array.Array.as_slice
-                              (Array.make 12#usize [
-                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                                ])
-                          let out8 ← ir_emit.push_bytes out7 s12
-                          let i9 ← pc + 2#usize
-                          let i10 ← lift (UScalar.cast .U64 i9)
-                          let out9 ← ir_emit.push_u64 out8 i10
-                          let out10 ← alloc.vec.Vec.push out9 10#u8
-                          ok (core.option.Option.Some (), host1, out10,
-                            declarations1)
-                        | _ =>
-                          ok (core.option.Option.None, host1, out3,
-                            declarations)
-                    else
-                      let s2 ←
-                        core.array.Array.as_slice
-                          (Array.make 18#usize [
-                            64#u8, 95#u8, 95#u8, 108#u8, 108#u8, 118#u8,
-                            109#u8, 98#u8, 112#u8, 102#u8, 95#u8, 112#u8,
-                            115#u8, 101#u8, 117#u8, 100#u8, 111#u8, 95#u8
-                            ])
-                      let global ← ir_emit.push_bytes args s2
-                      match src with
-                      | 1#uscalar =>
-                        let s3 ←
-                          core.array.Array.as_slice
-                            (Array.make 7#usize [
-                              109#u8, 97#u8, 112#u8, 95#u8, 102#u8, 100#u8,
-                              95#u8
-                              ])
-                        let global1 ← ir_emit.push_bytes global s3
-                        let global2 ← ir_emit.push_hex_u32 global1 val1
-                        let decl ←
-                          alloc.vec.Vec.Insts.CoreCloneClone.clone
-                            core.U8.Insts.CoreCloneClone global2
-                        let s4 ←
-                          core.array.Array.as_slice
-                            (Array.make 21#usize [
-                              32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                              101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                              103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                              32#u8, 105#u8, 56#u8
-                              ])
-                        let decl1 ← ir_emit.push_bytes decl s4
-                        let declarations1 ←
-                          ir_emit.insert_unique_decl declarations decl1
-                        let s5 ←
-                          core.array.Array.as_slice
-                            (Array.make 14#usize [
-                              112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                              110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                              114#u8, 32#u8
-                              ])
-                        let value ← ir_emit.push_bytes args s5
-                        let s6 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            global2
-                        let value1 ← ir_emit.push_bytes value s6
-                        let s7 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                              52#u8, 41#u8
-                              ])
-                        let value2 ← ir_emit.push_bytes value1 s7
-                        let s8 ←
-                          core.array.Array.as_slice
-                            (Array.make 10#usize [
-                              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                              105#u8, 54#u8, 52#u8, 32#u8
-                              ])
-                        let out4 ← ir_emit.push_bytes out3 s8
-                        let s9 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            value2
-                        let out5 ← ir_emit.push_bytes out4 s9
-                        let s10 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                              37#u8, 114#u8
-                              ])
-                        let out6 ← ir_emit.push_bytes out5 s10
-                        let i7 ← lift (UScalar.cast .U64 dst)
-                        let out7 ← ir_emit.push_u64 out6 i7
-                        let s11 ←
-                          core.array.Array.as_slice
-                            (Array.make 12#usize [
-                              10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                              98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                              ])
-                        let out8 ← ir_emit.push_bytes out7 s11
-                        let i8 ← pc + 2#usize
-                        let i9 ← lift (UScalar.cast .U64 i8)
-                        let out9 ← ir_emit.push_u64 out8 i9
-                        let out10 ← alloc.vec.Vec.push out9 10#u8
-                        ok (core.option.Option.Some (), host1, out10,
-                          declarations1)
-                      | 2#uscalar =>
-                        let s3 ←
-                          core.array.Array.as_slice
-                            (Array.make 13#usize [
-                              109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
-                              108#u8, 117#u8, 101#u8, 95#u8, 102#u8, 100#u8,
-                              95#u8
-                              ])
-                        let global1 ← ir_emit.push_bytes global s3
-                        let global2 ← ir_emit.push_hex_u32 global1 val1
-                        let s4 ←
-                          core.array.Array.as_slice
-                            (Array.make 5#usize [
-                              95#u8, 111#u8, 102#u8, 102#u8, 95#u8
-                              ])
-                        let global3 ← ir_emit.push_bytes global2 s4
-                        let i7 ← lift (IScalar.hcast .U32 off)
-                        let global4 ← ir_emit.push_hex_u32 global3 i7
-                        let decl ←
-                          alloc.vec.Vec.Insts.CoreCloneClone.clone
-                            core.U8.Insts.CoreCloneClone global4
-                        let s5 ←
-                          core.array.Array.as_slice
-                            (Array.make 21#usize [
-                              32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                              101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                              103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                              32#u8, 105#u8, 56#u8
-                              ])
-                        let decl1 ← ir_emit.push_bytes decl s5
-                        let declarations1 ←
-                          ir_emit.insert_unique_decl declarations decl1
-                        let s6 ←
-                          core.array.Array.as_slice
-                            (Array.make 14#usize [
-                              112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                              110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                              114#u8, 32#u8
-                              ])
-                        let value ← ir_emit.push_bytes args s6
-                        let s7 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            global4
-                        let value1 ← ir_emit.push_bytes value s7
-                        let s8 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                              52#u8, 41#u8
-                              ])
-                        let value2 ← ir_emit.push_bytes value1 s8
-                        let s9 ←
-                          core.array.Array.as_slice
-                            (Array.make 10#usize [
-                              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                              105#u8, 54#u8, 52#u8, 32#u8
-                              ])
-                        let out4 ← ir_emit.push_bytes out3 s9
-                        let s10 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            value2
-                        let out5 ← ir_emit.push_bytes out4 s10
-                        let s11 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                              37#u8, 114#u8
-                              ])
-                        let out6 ← ir_emit.push_bytes out5 s11
-                        let i8 ← lift (UScalar.cast .U64 dst)
-                        let out7 ← ir_emit.push_u64 out6 i8
-                        let s12 ←
-                          core.array.Array.as_slice
-                            (Array.make 12#usize [
-                              10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                              98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                              ])
-                        let out8 ← ir_emit.push_bytes out7 s12
-                        let i9 ← pc + 2#usize
-                        let i10 ← lift (UScalar.cast .U64 i9)
-                        let out9 ← ir_emit.push_u64 out8 i10
-                        let out10 ← alloc.vec.Vec.push out9 10#u8
-                        ok (core.option.Option.Some (), host1, out10,
-                          declarations1)
-                      | 3#uscalar =>
-                        let s3 ←
-                          core.array.Array.as_slice
-                            (Array.make 9#usize [
-                              118#u8, 97#u8, 114#u8, 95#u8, 97#u8, 100#u8,
-                              100#u8, 114#u8, 95#u8
-                              ])
-                        let global1 ← ir_emit.push_bytes global s3
-                        let global2 ← ir_emit.push_hex_u32 global1 val1
-                        let decl ←
-                          alloc.vec.Vec.Insts.CoreCloneClone.clone
-                            core.U8.Insts.CoreCloneClone global2
-                        let s4 ←
-                          core.array.Array.as_slice
-                            (Array.make 21#usize [
-                              32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                              101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                              103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                              32#u8, 105#u8, 56#u8
-                              ])
-                        let decl1 ← ir_emit.push_bytes decl s4
-                        let declarations1 ←
-                          ir_emit.insert_unique_decl declarations decl1
-                        let s5 ←
-                          core.array.Array.as_slice
-                            (Array.make 14#usize [
-                              112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                              110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                              114#u8, 32#u8
-                              ])
-                        let value ← ir_emit.push_bytes args s5
-                        let s6 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            global2
-                        let value1 ← ir_emit.push_bytes value s6
-                        let s7 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                              52#u8, 41#u8
-                              ])
-                        let value2 ← ir_emit.push_bytes value1 s7
-                        let s8 ←
-                          core.array.Array.as_slice
-                            (Array.make 10#usize [
-                              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                              105#u8, 54#u8, 52#u8, 32#u8
-                              ])
-                        let out4 ← ir_emit.push_bytes out3 s8
-                        let s9 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            value2
-                        let out5 ← ir_emit.push_bytes out4 s9
-                        let s10 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                              37#u8, 114#u8
-                              ])
-                        let out6 ← ir_emit.push_bytes out5 s10
-                        let i7 ← lift (UScalar.cast .U64 dst)
-                        let out7 ← ir_emit.push_u64 out6 i7
-                        let s11 ←
-                          core.array.Array.as_slice
-                            (Array.make 12#usize [
-                              10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                              98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                              ])
-                        let out8 ← ir_emit.push_bytes out7 s11
-                        let i8 ← pc + 2#usize
-                        let i9 ← lift (UScalar.cast .U64 i8)
-                        let out9 ← ir_emit.push_u64 out8 i9
-                        let out10 ← alloc.vec.Vec.push out9 10#u8
-                        ok (core.option.Option.Some (), host1, out10,
-                          declarations1)
-                      | 4#uscalar =>
-                        let s3 ←
-                          core.array.Array.as_slice
-                            (Array.make 10#usize [
-                              99#u8, 111#u8, 100#u8, 101#u8, 95#u8, 97#u8,
-                              100#u8, 100#u8, 114#u8, 95#u8
-                              ])
-                        let global1 ← ir_emit.push_bytes global s3
-                        let global2 ← ir_emit.push_hex_u32 global1 val1
-                        let decl ←
-                          alloc.vec.Vec.Insts.CoreCloneClone.clone
-                            core.U8.Insts.CoreCloneClone global2
-                        let s4 ←
-                          core.array.Array.as_slice
-                            (Array.make 21#usize [
-                              32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                              101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                              103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                              32#u8, 105#u8, 56#u8
-                              ])
-                        let decl1 ← ir_emit.push_bytes decl s4
-                        let declarations1 ←
-                          ir_emit.insert_unique_decl declarations decl1
-                        let s5 ←
-                          core.array.Array.as_slice
-                            (Array.make 14#usize [
-                              112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                              110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                              114#u8, 32#u8
-                              ])
-                        let value ← ir_emit.push_bytes args s5
-                        let s6 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            global2
-                        let value1 ← ir_emit.push_bytes value s6
-                        let s7 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                              52#u8, 41#u8
-                              ])
-                        let value2 ← ir_emit.push_bytes value1 s7
-                        let s8 ←
-                          core.array.Array.as_slice
-                            (Array.make 10#usize [
-                              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                              105#u8, 54#u8, 52#u8, 32#u8
-                              ])
-                        let out4 ← ir_emit.push_bytes out3 s8
-                        let s9 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            value2
-                        let out5 ← ir_emit.push_bytes out4 s9
-                        let s10 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                              37#u8, 114#u8
-                              ])
-                        let out6 ← ir_emit.push_bytes out5 s10
-                        let i7 ← lift (UScalar.cast .U64 dst)
-                        let out7 ← ir_emit.push_u64 out6 i7
-                        let s11 ←
-                          core.array.Array.as_slice
-                            (Array.make 12#usize [
-                              10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                              98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                              ])
-                        let out8 ← ir_emit.push_bytes out7 s11
-                        let i8 ← pc + 2#usize
-                        let i9 ← lift (UScalar.cast .U64 i8)
-                        let out9 ← ir_emit.push_u64 out8 i9
-                        let out10 ← alloc.vec.Vec.push out9 10#u8
-                        ok (core.option.Option.Some (), host1, out10,
-                          declarations1)
-                      | 5#uscalar =>
-                        let s3 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              109#u8, 97#u8, 112#u8, 95#u8, 105#u8, 100#u8,
-                              120#u8, 95#u8
-                              ])
-                        let global1 ← ir_emit.push_bytes global s3
-                        let global2 ← ir_emit.push_hex_u32 global1 val1
-                        let decl ←
-                          alloc.vec.Vec.Insts.CoreCloneClone.clone
-                            core.U8.Insts.CoreCloneClone global2
-                        let s4 ←
-                          core.array.Array.as_slice
-                            (Array.make 21#usize [
-                              32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                              101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                              103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                              32#u8, 105#u8, 56#u8
-                              ])
-                        let decl1 ← ir_emit.push_bytes decl s4
-                        let declarations1 ←
-                          ir_emit.insert_unique_decl declarations decl1
-                        let s5 ←
-                          core.array.Array.as_slice
-                            (Array.make 14#usize [
-                              112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                              110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                              114#u8, 32#u8
-                              ])
-                        let value ← ir_emit.push_bytes args s5
-                        let s6 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            global2
-                        let value1 ← ir_emit.push_bytes value s6
-                        let s7 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                              52#u8, 41#u8
-                              ])
-                        let value2 ← ir_emit.push_bytes value1 s7
-                        let s8 ←
-                          core.array.Array.as_slice
-                            (Array.make 10#usize [
-                              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                              105#u8, 54#u8, 52#u8, 32#u8
-                              ])
-                        let out4 ← ir_emit.push_bytes out3 s8
-                        let s9 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            value2
-                        let out5 ← ir_emit.push_bytes out4 s9
-                        let s10 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                              37#u8, 114#u8
-                              ])
-                        let out6 ← ir_emit.push_bytes out5 s10
-                        let i7 ← lift (UScalar.cast .U64 dst)
-                        let out7 ← ir_emit.push_u64 out6 i7
-                        let s11 ←
-                          core.array.Array.as_slice
-                            (Array.make 12#usize [
-                              10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                              98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                              ])
-                        let out8 ← ir_emit.push_bytes out7 s11
-                        let i8 ← pc + 2#usize
-                        let i9 ← lift (UScalar.cast .U64 i8)
-                        let out9 ← ir_emit.push_u64 out8 i9
-                        let out10 ← alloc.vec.Vec.push out9 10#u8
-                        ok (core.option.Option.Some (), host1, out10,
-                          declarations1)
-                      | 6#uscalar =>
-                        let s3 ←
-                          core.array.Array.as_slice
-                            (Array.make 14#usize [
-                              109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
-                              108#u8, 117#u8, 101#u8, 95#u8, 105#u8, 100#u8,
-                              120#u8, 95#u8
-                              ])
-                        let global1 ← ir_emit.push_bytes global s3
-                        let global2 ← ir_emit.push_hex_u32 global1 val1
-                        let s4 ←
-                          core.array.Array.as_slice
-                            (Array.make 5#usize [
-                              95#u8, 111#u8, 102#u8, 102#u8, 95#u8
-                              ])
-                        let global3 ← ir_emit.push_bytes global2 s4
-                        let i7 ← lift (IScalar.hcast .U32 off)
-                        let global4 ← ir_emit.push_hex_u32 global3 i7
-                        let decl ←
-                          alloc.vec.Vec.Insts.CoreCloneClone.clone
-                            core.U8.Insts.CoreCloneClone global4
-                        let s5 ←
-                          core.array.Array.as_slice
-                            (Array.make 21#usize [
-                              32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
-                              101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
-                              103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
-                              32#u8, 105#u8, 56#u8
-                              ])
-                        let decl1 ← ir_emit.push_bytes decl s5
-                        let declarations1 ←
-                          ir_emit.insert_unique_decl declarations decl1
-                        let s6 ←
-                          core.array.Array.as_slice
-                            (Array.make 14#usize [
-                              112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
-                              110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
-                              114#u8, 32#u8
-                              ])
-                        let value ← ir_emit.push_bytes args s6
-                        let s7 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            global4
-                        let value1 ← ir_emit.push_bytes value s7
-                        let s8 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                              52#u8, 41#u8
-                              ])
-                        let value2 ← ir_emit.push_bytes value1 s8
-                        let s9 ←
-                          core.array.Array.as_slice
-                            (Array.make 10#usize [
-                              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
-                              105#u8, 54#u8, 52#u8, 32#u8
-                              ])
-                        let out4 ← ir_emit.push_bytes out3 s9
-                        let s10 ←
-                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
-                            value2
-                        let out5 ← ir_emit.push_bytes out4 s10
-                        let s11 ←
-                          core.array.Array.as_slice
-                            (Array.make 8#usize [
-                              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                              37#u8, 114#u8
-                              ])
-                        let out6 ← ir_emit.push_bytes out5 s11
-                        let i8 ← lift (UScalar.cast .U64 dst)
-                        let out7 ← ir_emit.push_u64 out6 i8
-                        let s12 ←
-                          core.array.Array.as_slice
-                            (Array.make 12#usize [
-                              10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
-                              98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                              ])
-                        let out8 ← ir_emit.push_bytes out7 s12
-                        let i9 ← pc + 2#usize
-                        let i10 ← lift (UScalar.cast .U64 i9)
-                        let out9 ← ir_emit.push_u64 out8 i10
-                        let out10 ← alloc.vec.Vec.push out9 10#u8
-                        ok (core.option.Option.Some (), host1, out10,
-                          declarations1)
-                      | _ =>
-                        ok (core.option.Option.None, host1, out3, declarations)
-                | core.option.Option.Some base =>
-                  let (host2, delta) ←
-                    if src = 2#u8
-                    then
-                      do
-                      let delta1 ← lift (IScalar.cast .I64 off)
-                      ok (host1, delta1)
-                    else
-                      do
-                      let i7 ←
-                        if src = 6#u8
-                        then ok (IScalar.cast .I64 off)
-                        else ok 0#i64
-                      ok (host1, i7)
-                  let i7 ← lift (IScalar.hcast .U64 delta)
-                  let i8 ← core.num.U64.wrapping_add base i7
-                  let value ← ir_emit.push_u64 args i8
-                  let s2 ←
-                    core.array.Array.as_slice
-                      (Array.make 10#usize [
-                        115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8, 105#u8,
-                        54#u8, 52#u8, 32#u8
-                        ])
-                  let out4 ← ir_emit.push_bytes out3 s2
-                  let s3 ←
-                    alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref value
-                  let out5 ← ir_emit.push_bytes out4 s3
-                  let s4 ←
-                    core.array.Array.as_slice
-                      (Array.make 8#usize [
-                        44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8,
-                        114#u8
-                        ])
-                  let out6 ← ir_emit.push_bytes out5 s4
-                  let i9 ← lift (UScalar.cast .U64 dst)
-                  let out7 ← ir_emit.push_u64 out6 i9
-                  let s5 ←
-                    core.array.Array.as_slice
-                      (Array.make 12#usize [
-                        10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8, 98#u8,
-                        101#u8, 108#u8, 32#u8, 37#u8, 98#u8
-                        ])
-                  let out8 ← ir_emit.push_bytes out7 s5
-                  let i10 ← pc + 2#usize
-                  let i11 ← lift (UScalar.cast .U64 i10)
-                  let out9 ← ir_emit.push_u64 out8 i11
-                  let out10 ← alloc.vec.Vec.push out9 10#u8
-                  ok (core.option.Option.Some (), host2, out10, declarations)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let o3 ←
-                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  Unit residual
-              ok (o3, host, out3, declarations)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let o2 ←
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Unit residual
-            ok (o2, host, out3, declarations)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let o1 ←
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            Unit residual
-        ok (o1, host, out3, declarations)
-    | Bpf.Helper id =>
-      let (o, host1) ← IrHostInst.helper_name host id
-      let «name» ←
-        match o with
-        | core.option.Option.None =>
-          do
-          let s2 ←
-            core.array.Array.as_slice
-              (Array.make 16#usize [
-                95#u8, 98#u8, 112#u8, 102#u8, 95#u8, 104#u8, 101#u8, 108#u8,
-                112#u8, 101#u8, 114#u8, 95#u8, 101#u8, 120#u8, 116#u8, 95#u8
-                ])
-          let def_name ← ir_emit.push_bytes args s2
-          ir_emit.push_dec4_u32 def_name id
-        | core.option.Option.Some custom => ok custom
-      let s2 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref «name»
-      let b ← ir_emit.symbol_valid s2
-      if b
-      then
-        let b1 ← ir_emit.bytes_eq s2 entry
-        if b1
-        then ok (core.option.Option.None, host1, out3, declarations)
-        else
-          let s3 ←
-            core.array.Array.as_slice
-              (Array.make 13#usize [
-                100#u8, 101#u8, 99#u8, 108#u8, 97#u8, 114#u8, 101#u8, 32#u8,
-                105#u8, 54#u8, 52#u8, 32#u8, 64#u8
-                ])
-          let decl ← ir_emit.push_bytes args s3
-          let decl1 ← ir_emit.push_bytes decl s2
-          let s4 ←
-            core.array.Array.as_slice
-              (Array.make 25#usize [
-                40#u8, 105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 44#u8, 32#u8,
-                105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 41#u8
-                ])
-          let decl2 ← ir_emit.push_bytes decl1 s4
-          let declarations1 ← ir_emit.insert_unique_decl declarations decl2
-          let callee ← alloc.vec.Vec.push args 64#u8
-          let callee1 ← ir_emit.push_bytes callee s2
-          let b2 ← Bpf.Insts.CoreCloneClone.clone insn
-          let plan ← lower_insn b2
-          match plan with
-          | IrPlan.Short a =>
-            let s5 ← core.array.Array.as_slice a
-            let s6 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee1
-            let (out4, _) ← ir_emit.emit_ops out3 s5 0#usize pc s6 args
-            ok (core.option.Option.Some (), host1, out4, declarations1)
-          | IrPlan.Calc a b3 c =>
-            let s5 ← core.array.Array.as_slice a
-            let s6 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee1
-            let (out4, args1) ← ir_emit.emit_ops out3 s5 0#usize pc s6 args
-            let s7 ← core.array.Array.as_slice b3
-            let (out5, args2) ← ir_emit.emit_ops out4 s7 0#usize pc s6 args1
-            let s8 ← core.array.Array.as_slice c
-            let (out6, _) ← ir_emit.emit_ops out5 s8 0#usize pc s6 args2
-            ok (core.option.Option.Some (), host1, out6, declarations1)
-          | IrPlan.Block a =>
-            let s5 ← core.array.Array.as_slice a
-            let s6 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee1
-            let (out4, _) ← ir_emit.emit_ops out3 s5 0#usize pc s6 args
-            ok (core.option.Option.Some (), host1, out4, declarations1)
-          | IrPlan.Lookup a b3 =>
-            if cfg.standalone
-            then
-              let s5 ← core.array.Array.as_slice b3
-              let o1 ← ir_emit.find_arg1 s5
-              let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-              match cf with
-              | core.ops.control_flow.ControlFlow.Continue val =>
-                let s6 ←
-                  alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee1
-                let (out4, _) ← ir_emit.emit_ops out3 s5 val pc s6 args
-                ok (core.option.Option.Some (), host1, out4, declarations1)
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                let o2 ←
-                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    Unit residual
-                ok (o2, host1, out3, declarations1)
-            else
-              let s5 ← core.array.Array.as_slice a
-              let s6 ←
-                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee1
-              let (out4, args1) ← ir_emit.emit_ops out3 s5 0#usize pc s6 args
-              let s7 ← core.array.Array.as_slice b3
-              let (out5, _) ← ir_emit.emit_ops out4 s7 0#usize pc s6 args1
-              ok (core.option.Option.Some (), host1, out5, declarations1)
-      else ok (core.option.Option.None, host1, out3, declarations)
-    | Bpf.Local _ => ok (core.option.Option.None, host, out3, declarations)
-    | Bpf.Exit =>
-      let b ← Bpf.Insts.CoreCloneClone.clone Bpf.Exit
-      let plan ← lower_insn b
-      match plan with
-      | IrPlan.Short a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Calc a b1 c =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        let s4 ← core.array.Array.as_slice b1
-        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-        let s5 ← core.array.Array.as_slice c
-        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
-        ok (core.option.Option.Some (), host, out6, declarations)
-      | IrPlan.Block a =>
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        ok (core.option.Option.Some (), host, out4, declarations)
-      | IrPlan.Lookup a b1 =>
-        if cfg.standalone
-        then
-          let s2 ← core.array.Array.as_slice b1
-          let o ← ir_emit.find_arg1 s2
-          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-          match cf with
-          | core.ops.control_flow.ControlFlow.Continue val =>
-            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
-            ok (core.option.Option.Some (), host, out4, declarations)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let o1 ←
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Unit residual
-            ok (o1, host, out3, declarations)
-        else
-          let s2 ← core.array.Array.as_slice a
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
-          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-          let s4 ← core.array.Array.as_slice b1
-          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-          ok (core.option.Option.Some (), host, out5, declarations)
-  else
-    let callee ←
-      match insn with
-      | Bpf.Arithmetic _ _ _ _ => ok args
-      | Bpf.Endian _ _ _ => ok args
-      | Bpf.Branch _ _ _ _ _ => ok args
-      | Bpf.Jump _ => ok args
-      | Bpf.Load _ _ _ _ _ => ok args
-      | Bpf.Store _ _ _ _ => ok args
-      | Bpf.Atomic _ _ _ _ _ _ => ok args
-      | Bpf.Immediate _ _ => ok args
-      | Bpf.Slot _ _ => ok args
-      | Bpf.Helper _ =>
-        do
-        let s2 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
-        let callee1 ← ir_emit.push_bytes args s2
-        let i1 ← lift (UScalar.cast .U64 pc)
-        let callee2 ← ir_emit.push_u64 callee1 i1
-        let s3 ←
-          core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 120#u8 ])
-        ir_emit.push_bytes callee2 s3
-      | Bpf.Local _ => ok args
-      | Bpf.Exit => ok args
-    let b ← Bpf.Insts.CoreCloneClone.clone insn
-    let plan ← lower_insn b
-    match plan with
-    | IrPlan.Short a =>
-      let s2 ← core.array.Array.as_slice a
-      let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee
-      let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-      ok (core.option.Option.Some (), host, out4, declarations)
-    | IrPlan.Calc a b1 c =>
-      let s2 ← core.array.Array.as_slice a
-      let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee
-      let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-      let s4 ← core.array.Array.as_slice b1
-      let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-      let s5 ← core.array.Array.as_slice c
-      let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
-      ok (core.option.Option.Some (), host, out6, declarations)
-    | IrPlan.Block a =>
-      let s2 ← core.array.Array.as_slice a
-      let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee
-      let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-      ok (core.option.Option.Some (), host, out4, declarations)
-    | IrPlan.Lookup a b1 =>
-      if cfg.standalone
-      then
-        let s2 ← core.array.Array.as_slice b1
-        let o ← ir_emit.find_arg1 s2
-        let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-        match cf with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee
-          let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
-          ok (core.option.Option.Some (), host, out4, declarations)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let o1 ←
-            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-              Unit residual
-          ok (o1, host, out3, declarations)
-      else
-        let s2 ← core.array.Array.as_slice a
-        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee
-        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
-        let s4 ← core.array.Array.as_slice b1
-        let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
-        ok (core.option.Option.Some (), host, out5, declarations)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 0:
-    Source: 'compiler/src/ir_emit.rs', lines 879:8-884:9
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop0.body
-  (out : alloc.vec.Vec Std.U8) (reg : Std.U64) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
-    Std.U8))
-  := do
-  if reg <= 9#u64
-  then
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 97#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let out2 ← ir_emit.push_u64 out1 reg
-    let s1 ←
-      core.array.Array.as_slice
-        (Array.make 16#usize [
-          32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8, 54#u8,
-          52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8, 10#u8
-          ])
-    let out3 ← ir_emit.push_bytes out2 s1
-    let reg1 ← reg + 1#u64
-    ok (cont (out3, reg1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 0:
-    Source: 'compiler/src/ir_emit.rs', lines 879:8-884:9
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop0
-  (out : alloc.vec.Vec Std.U8) (reg : Std.U64) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, reg1) => ir_emit.emit_ir_with_loop0.body out1 reg1)
-    (out, reg)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 1:
-    Source: 'compiler/src/ir_emit.rs', lines 897:4-906:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop1.body
-  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
-    Std.U8))
-  := do
-  if r <= 10#u64
-  then
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 114#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let out2 ← ir_emit.push_u64 out1 r
-    let s1 ←
-      core.array.Array.as_slice
-        (Array.make 26#usize [
-          32#u8, 61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
-          32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 115#u8, 116#u8, 111#u8, 114#u8,
-          101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8
-          ])
-    let out3 ← ir_emit.push_bytes out2 s1
-    let out4 ← ir_emit.push_u64 out3 r
-    let s2 ←
-      core.array.Array.as_slice
-        (Array.make 8#usize [
-          44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 114#u8
-          ])
-    let out5 ← ir_emit.push_bytes out4 s2
-    let out6 ← ir_emit.push_u64 out5 r
-    let out7 ← alloc.vec.Vec.push out6 10#u8
-    let r1 ← r + 1#u64
-    ok (cont (out7, r1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 1:
-    Source: 'compiler/src/ir_emit.rs', lines 897:4-906:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop1
-  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, r1) => ir_emit.emit_ir_with_loop1.body out1 r1)
-    (out, r)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 2:
-    Source: 'compiler/src/ir_emit.rs', lines 910:4-915:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop2.body
-  (m : Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) ((alloc.vec.Vec
-    (Std.Usize × Bpf)) × (alloc.vec.Vec Std.Usize)))
-  := do
-  let i ← alloc.vec.Vec.len m.ops
-  if idx < i
-  then
-    let (_, b) ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize × Bpf))
-        m.ops idx
-    let labels1 ←
-      match b with
-      | Bpf.Arithmetic _ _ _ _ => ok labels
-      | Bpf.Endian _ _ _ => ok labels
-      | Bpf.Branch _ _ _ _ _ => ok labels
-      | Bpf.Jump _ => ok labels
-      | Bpf.Load _ _ _ _ _ => ok labels
-      | Bpf.Store _ _ _ _ => ok labels
-      | Bpf.Atomic _ _ _ _ _ _ => ok labels
-      | Bpf.Immediate _ _ => ok labels
-      | Bpf.Slot _ _ => ok labels
-      | Bpf.Helper _ => ok labels
-      | Bpf.Local p => ir_emit.insert_unique_usize labels p
-      | Bpf.Exit => ok labels
-    let idx1 ← idx + 1#usize
-    ok (cont (labels1, idx1))
-  else ok (done (m.ops, labels))
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 2:
-    Source: 'compiler/src/ir_emit.rs', lines 910:4-915:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop2
-  (m : Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
-  RustM ((alloc.vec.Vec (Std.Usize × Bpf)) × (alloc.vec.Vec Std.Usize))
-  := do
-  loop
-    (fun (labels1, idx1) => ir_emit.emit_ir_with_loop2.body m labels1 idx1)
-    (labels, idx)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 3:
-    Source: 'compiler/src/ir_emit.rs', lines 917:4-924:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop3.body
-  (labels : alloc.vec.Vec Std.Usize) (out : alloc.vec.Vec Std.U8)
-  (li : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  let i ← alloc.vec.Vec.len labels
-  if li < i
-  then
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 4#usize [ 105#u8, 51#u8, 50#u8, 32#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i1 ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) labels li
-    let i2 ← lift (UScalar.cast .U64 i1)
-    let out2 ← ir_emit.push_u64 out1 i2
-    let s1 ←
-      core.array.Array.as_slice
-        (Array.make 10#usize [
-          44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
-          98#u8
-          ])
-    let out3 ← ir_emit.push_bytes out2 s1
-    let i3 ← lift (UScalar.cast .U64 i1)
-    let out4 ← ir_emit.push_u64 out3 i3
-    let out5 ← alloc.vec.Vec.push out4 10#u8
-    let li1 ← li + 1#usize
-    ok (cont (out5, li1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 3:
-    Source: 'compiler/src/ir_emit.rs', lines 917:4-924:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop3
-  (out : alloc.vec.Vec Std.U8) (labels : alloc.vec.Vec Std.Usize)
-  (li : Std.Usize) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, li1) => ir_emit.emit_ir_with_loop3.body labels out1 li1)
-    (out, li)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 4:
-    Source: 'compiler/src/ir_emit.rs', lines 929:4-944:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop4.body
-  {H : Type _} (IrHostInst : ir_emit.IrHost H)
-  (v : alloc.vec.Vec (Std.Usize × Bpf)) (bytes : Slice Std.U8) (b : Bool)
-  (b1 : Bool) (b2 : Bool) (b3 : Bool) (entry : alloc.vec.Vec Std.U8) 
-  (host : H) (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (op_idx : Std.Usize) (ok1 : Bool) :
-  RustM (ControlFlow (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) ×
-    (alloc.vec.Vec Std.U8) × Std.Usize × Bool) (H × (alloc.vec.Vec
-    (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8) × Bool))
-  := do
-  if ok1
-  then
-    let i ← alloc.vec.Vec.len v
-    if op_idx < i
-    then
-      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
-      let p ←
-        alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize × Bpf))
-          v op_idx
-      let (o, host1, out1, declarations1) ←
-        ir_emit.emit_one_insn IrHostInst host out declarations bytes
-          {
-            standalone := b,
-            context_only := b1,
-            symbolic_constants := b2,
-            object := b3
-          } s p
-      let b4 ← core.option.Option.is_none o
-      let ok2 ← if b4
-                  then ok false
-                  else ok ok1
-      let op_idx1 ← op_idx + 1#usize
-      ok (cont (host1, declarations1, out1, op_idx1, ok2))
-    else ok (done (host, declarations, out, ok1))
-  else ok (done (host, declarations, out, ok1))
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 4:
-    Source: 'compiler/src/ir_emit.rs', lines 929:4-944:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop4
-  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H)
-  (v : alloc.vec.Vec (Std.Usize × Bpf)) (bytes : Slice Std.U8) (b : Bool)
-  (b1 : Bool) (b2 : Bool) (b3 : Bool)
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (entry : alloc.vec.Vec Std.U8)
-  (op_idx : Std.Usize) (ok1 : Bool) :
-  RustM (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8)
-    × Bool)
-  := do
-  loop
-    (fun (host1, declarations1, out1, op_idx1, ok2) =>
-      ir_emit.emit_ir_with_loop4.body IrHostInst v bytes b b1 b2 b3 entry host1
-      declarations1 out1 op_idx1 ok2)
-    (host, declarations, out, op_idx, ok1)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 5:
-    Source: 'compiler/src/ir_emit.rs', lines 950:4-954:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop5.body
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  let i ← alloc.vec.Vec.len declarations
-  if di < i
-  then
-    let v ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
-        Std.U8)) declarations di
-    let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
-    let out1 ← ir_emit.push_bytes out s
-    let out2 ← alloc.vec.Vec.push out1 10#u8
-    let di1 ← di + 1#usize
-    ok (cont (out2, di1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 5:
-    Source: 'compiler/src/ir_emit.rs', lines 950:4-954:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop5
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, di1) => ir_emit.emit_ir_with_loop5.body declarations out1 di1)
-    (out, di)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 6:
-    Source: 'compiler/src/ir_emit.rs', lines 897:4-906:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop6.body
-  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
-    Std.U8))
-  := do
-  if r <= 10#u64
-  then
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 114#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let out2 ← ir_emit.push_u64 out1 r
-    let s1 ←
-      core.array.Array.as_slice
-        (Array.make 26#usize [
-          32#u8, 61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
-          32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 115#u8, 116#u8, 111#u8, 114#u8,
-          101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8
-          ])
-    let out3 ← ir_emit.push_bytes out2 s1
-    let out4 ← ir_emit.push_u64 out3 r
-    let s2 ←
-      core.array.Array.as_slice
-        (Array.make 8#usize [
-          44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 114#u8
-          ])
-    let out5 ← ir_emit.push_bytes out4 s2
-    let out6 ← ir_emit.push_u64 out5 r
-    let out7 ← alloc.vec.Vec.push out6 10#u8
-    let r1 ← r + 1#u64
-    ok (cont (out7, r1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 6:
-    Source: 'compiler/src/ir_emit.rs', lines 897:4-906:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop6
-  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, r1) => ir_emit.emit_ir_with_loop6.body out1 r1)
-    (out, r)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 7:
-    Source: 'compiler/src/ir_emit.rs', lines 910:4-915:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop7.body
-  (m : Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) ((alloc.vec.Vec
-    (Std.Usize × Bpf)) × (alloc.vec.Vec Std.Usize)))
-  := do
-  let i ← alloc.vec.Vec.len m.ops
-  if idx < i
-  then
-    let (_, b) ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize × Bpf))
-        m.ops idx
-    let labels1 ←
-      match b with
-      | Bpf.Arithmetic _ _ _ _ => ok labels
-      | Bpf.Endian _ _ _ => ok labels
-      | Bpf.Branch _ _ _ _ _ => ok labels
-      | Bpf.Jump _ => ok labels
-      | Bpf.Load _ _ _ _ _ => ok labels
-      | Bpf.Store _ _ _ _ => ok labels
-      | Bpf.Atomic _ _ _ _ _ _ => ok labels
-      | Bpf.Immediate _ _ => ok labels
-      | Bpf.Slot _ _ => ok labels
-      | Bpf.Helper _ => ok labels
-      | Bpf.Local p => ir_emit.insert_unique_usize labels p
-      | Bpf.Exit => ok labels
-    let idx1 ← idx + 1#usize
-    ok (cont (labels1, idx1))
-  else ok (done (m.ops, labels))
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 7:
-    Source: 'compiler/src/ir_emit.rs', lines 910:4-915:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop7
-  (m : Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
-  RustM ((alloc.vec.Vec (Std.Usize × Bpf)) × (alloc.vec.Vec Std.Usize))
-  := do
-  loop
-    (fun (labels1, idx1) => ir_emit.emit_ir_with_loop7.body m labels1 idx1)
-    (labels, idx)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 8:
-    Source: 'compiler/src/ir_emit.rs', lines 917:4-924:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop8.body
-  (labels : alloc.vec.Vec Std.Usize) (out : alloc.vec.Vec Std.U8)
-  (li : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  let i ← alloc.vec.Vec.len labels
-  if li < i
-  then
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 4#usize [ 105#u8, 51#u8, 50#u8, 32#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i1 ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) labels li
-    let i2 ← lift (UScalar.cast .U64 i1)
-    let out2 ← ir_emit.push_u64 out1 i2
-    let s1 ←
-      core.array.Array.as_slice
-        (Array.make 10#usize [
-          44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
-          98#u8
-          ])
-    let out3 ← ir_emit.push_bytes out2 s1
-    let i3 ← lift (UScalar.cast .U64 i1)
-    let out4 ← ir_emit.push_u64 out3 i3
-    let out5 ← alloc.vec.Vec.push out4 10#u8
-    let li1 ← li + 1#usize
-    ok (cont (out5, li1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 8:
-    Source: 'compiler/src/ir_emit.rs', lines 917:4-924:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop8
-  (out : alloc.vec.Vec Std.U8) (labels : alloc.vec.Vec Std.Usize)
-  (li : Std.Usize) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, li1) => ir_emit.emit_ir_with_loop8.body labels out1 li1)
-    (out, li)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 9:
-    Source: 'compiler/src/ir_emit.rs', lines 929:4-944:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop9.body
-  {H : Type _} (IrHostInst : ir_emit.IrHost H)
-  (v : alloc.vec.Vec (Std.Usize × Bpf)) (bytes : Slice Std.U8) (b : Bool)
-  (b1 : Bool) (b2 : Bool) (b3 : Bool) (entry : alloc.vec.Vec Std.U8) 
-  (host : H) (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (op_idx : Std.Usize) (ok1 : Bool) :
-  RustM (ControlFlow (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) ×
-    (alloc.vec.Vec Std.U8) × Std.Usize × Bool) (H × (alloc.vec.Vec
-    (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8) × Bool))
-  := do
-  if ok1
-  then
-    let i ← alloc.vec.Vec.len v
-    if op_idx < i
-    then
-      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
-      let p ←
-        alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize × Bpf))
-          v op_idx
-      let (o, host1, out1, declarations1) ←
-        ir_emit.emit_one_insn IrHostInst host out declarations bytes
-          {
-            standalone := b,
-            context_only := b1,
-            symbolic_constants := b2,
-            object := b3
-          } s p
-      let b4 ← core.option.Option.is_none o
-      let ok2 ← if b4
-                  then ok false
-                  else ok ok1
-      let op_idx1 ← op_idx + 1#usize
-      ok (cont (host1, declarations1, out1, op_idx1, ok2))
-    else ok (done (host, declarations, out, ok1))
-  else ok (done (host, declarations, out, ok1))
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 9:
-    Source: 'compiler/src/ir_emit.rs', lines 929:4-944:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop9
-  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H)
-  (v : alloc.vec.Vec (Std.Usize × Bpf)) (bytes : Slice Std.U8) (b : Bool)
-  (b1 : Bool) (b2 : Bool) (b3 : Bool)
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (entry : alloc.vec.Vec Std.U8)
-  (op_idx : Std.Usize) (ok1 : Bool) :
-  RustM (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8)
-    × Bool)
-  := do
-  loop
-    (fun (host1, declarations1, out1, op_idx1, ok2) =>
-      ir_emit.emit_ir_with_loop9.body IrHostInst v bytes b b1 b2 b3 entry host1
-      declarations1 out1 op_idx1 ok2)
-    (host, declarations, out, op_idx, ok1)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 10:
-    Source: 'compiler/src/ir_emit.rs', lines 950:4-954:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop10.body
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  let i ← alloc.vec.Vec.len declarations
-  if di < i
-  then
-    let v ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
-        Std.U8)) declarations di
-    let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
-    let out1 ← ir_emit.push_bytes out s
-    let out2 ← alloc.vec.Vec.push out1 10#u8
-    let di1 ← di + 1#usize
-    ok (cont (out2, di1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 10:
-    Source: 'compiler/src/ir_emit.rs', lines 950:4-954:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop10
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, di1) => ir_emit.emit_ir_with_loop10.body declarations out1 di1)
-    (out, di)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 11:
-    Source: 'compiler/src/ir_emit.rs', lines 879:8-884:9
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop11.body
-  (out : alloc.vec.Vec Std.U8) (reg : Std.U64) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
-    Std.U8))
-  := do
-  if reg <= 9#u64
-  then
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 97#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let out2 ← ir_emit.push_u64 out1 reg
-    let s1 ←
-      core.array.Array.as_slice
-        (Array.make 16#usize [
-          32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8, 54#u8,
-          52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8, 10#u8
-          ])
-    let out3 ← ir_emit.push_bytes out2 s1
-    let reg1 ← reg + 1#u64
-    ok (cont (out3, reg1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 11:
-    Source: 'compiler/src/ir_emit.rs', lines 879:8-884:9
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop11
-  (out : alloc.vec.Vec Std.U8) (reg : Std.U64) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, reg1) => ir_emit.emit_ir_with_loop11.body out1 reg1)
-    (out, reg)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 12:
-    Source: 'compiler/src/ir_emit.rs', lines 897:4-906:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop12.body
-  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
-    Std.U8))
-  := do
-  if r <= 10#u64
-  then
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 114#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let out2 ← ir_emit.push_u64 out1 r
-    let s1 ←
-      core.array.Array.as_slice
-        (Array.make 26#usize [
-          32#u8, 61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
-          32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 115#u8, 116#u8, 111#u8, 114#u8,
-          101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8
-          ])
-    let out3 ← ir_emit.push_bytes out2 s1
-    let out4 ← ir_emit.push_u64 out3 r
-    let s2 ←
-      core.array.Array.as_slice
-        (Array.make 8#usize [
-          44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 114#u8
-          ])
-    let out5 ← ir_emit.push_bytes out4 s2
-    let out6 ← ir_emit.push_u64 out5 r
-    let out7 ← alloc.vec.Vec.push out6 10#u8
-    let r1 ← r + 1#u64
-    ok (cont (out7, r1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 12:
-    Source: 'compiler/src/ir_emit.rs', lines 897:4-906:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop12
-  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, r1) => ir_emit.emit_ir_with_loop12.body out1 r1)
-    (out, r)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 13:
-    Source: 'compiler/src/ir_emit.rs', lines 910:4-915:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop13.body
-  (m : Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) ((alloc.vec.Vec
-    (Std.Usize × Bpf)) × (alloc.vec.Vec Std.Usize)))
-  := do
-  let i ← alloc.vec.Vec.len m.ops
-  if idx < i
-  then
-    let (_, b) ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize × Bpf))
-        m.ops idx
-    let labels1 ←
-      match b with
-      | Bpf.Arithmetic _ _ _ _ => ok labels
-      | Bpf.Endian _ _ _ => ok labels
-      | Bpf.Branch _ _ _ _ _ => ok labels
-      | Bpf.Jump _ => ok labels
-      | Bpf.Load _ _ _ _ _ => ok labels
-      | Bpf.Store _ _ _ _ => ok labels
-      | Bpf.Atomic _ _ _ _ _ _ => ok labels
-      | Bpf.Immediate _ _ => ok labels
-      | Bpf.Slot _ _ => ok labels
-      | Bpf.Helper _ => ok labels
-      | Bpf.Local p => ir_emit.insert_unique_usize labels p
-      | Bpf.Exit => ok labels
-    let idx1 ← idx + 1#usize
-    ok (cont (labels1, idx1))
-  else ok (done (m.ops, labels))
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 13:
-    Source: 'compiler/src/ir_emit.rs', lines 910:4-915:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop13
-  (m : Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
-  RustM ((alloc.vec.Vec (Std.Usize × Bpf)) × (alloc.vec.Vec Std.Usize))
-  := do
-  loop
-    (fun (labels1, idx1) => ir_emit.emit_ir_with_loop13.body m labels1 idx1)
-    (labels, idx)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 14:
-    Source: 'compiler/src/ir_emit.rs', lines 917:4-924:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop14.body
-  (labels : alloc.vec.Vec Std.Usize) (out : alloc.vec.Vec Std.U8)
-  (li : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  let i ← alloc.vec.Vec.len labels
-  if li < i
-  then
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 4#usize [ 105#u8, 51#u8, 50#u8, 32#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i1 ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) labels li
-    let i2 ← lift (UScalar.cast .U64 i1)
-    let out2 ← ir_emit.push_u64 out1 i2
-    let s1 ←
-      core.array.Array.as_slice
-        (Array.make 10#usize [
-          44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
-          98#u8
-          ])
-    let out3 ← ir_emit.push_bytes out2 s1
-    let i3 ← lift (UScalar.cast .U64 i1)
-    let out4 ← ir_emit.push_u64 out3 i3
-    let out5 ← alloc.vec.Vec.push out4 10#u8
-    let li1 ← li + 1#usize
-    ok (cont (out5, li1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 14:
-    Source: 'compiler/src/ir_emit.rs', lines 917:4-924:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop14
-  (out : alloc.vec.Vec Std.U8) (labels : alloc.vec.Vec Std.Usize)
-  (li : Std.Usize) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, li1) => ir_emit.emit_ir_with_loop14.body labels out1 li1)
-    (out, li)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 15:
-    Source: 'compiler/src/ir_emit.rs', lines 929:4-944:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop15.body
-  {H : Type _} (IrHostInst : ir_emit.IrHost H)
-  (v : alloc.vec.Vec (Std.Usize × Bpf)) (bytes : Slice Std.U8) (b : Bool)
-  (b1 : Bool) (b2 : Bool) (b3 : Bool) (entry : alloc.vec.Vec Std.U8) 
-  (host : H) (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (op_idx : Std.Usize) (ok1 : Bool) :
-  RustM (ControlFlow (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) ×
-    (alloc.vec.Vec Std.U8) × Std.Usize × Bool) (H × (alloc.vec.Vec
-    (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8) × Bool))
-  := do
-  if ok1
-  then
-    let i ← alloc.vec.Vec.len v
-    if op_idx < i
-    then
-      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
-      let p ←
-        alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize × Bpf))
-          v op_idx
-      let (o, host1, out1, declarations1) ←
-        ir_emit.emit_one_insn IrHostInst host out declarations bytes
-          {
-            standalone := b,
-            context_only := b1,
-            symbolic_constants := b2,
-            object := b3
-          } s p
-      let b4 ← core.option.Option.is_none o
-      let ok2 ← if b4
-                  then ok false
-                  else ok ok1
-      let op_idx1 ← op_idx + 1#usize
-      ok (cont (host1, declarations1, out1, op_idx1, ok2))
-    else ok (done (host, declarations, out, ok1))
-  else ok (done (host, declarations, out, ok1))
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 15:
-    Source: 'compiler/src/ir_emit.rs', lines 929:4-944:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop15
-  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H)
-  (v : alloc.vec.Vec (Std.Usize × Bpf)) (bytes : Slice Std.U8) (b : Bool)
-  (b1 : Bool) (b2 : Bool) (b3 : Bool)
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (entry : alloc.vec.Vec Std.U8)
-  (op_idx : Std.Usize) (ok1 : Bool) :
-  RustM (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8)
-    × Bool)
-  := do
-  loop
-    (fun (host1, declarations1, out1, op_idx1, ok2) =>
-      ir_emit.emit_ir_with_loop15.body IrHostInst v bytes b b1 b2 b3 entry
-      host1 declarations1 out1 op_idx1 ok2)
-    (host, declarations, out, op_idx, ok1)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 16:
-    Source: 'compiler/src/ir_emit.rs', lines 950:4-954:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop16.body
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  let i ← alloc.vec.Vec.len declarations
-  if di < i
-  then
-    let v ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
-        Std.U8)) declarations di
-    let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
-    let out1 ← ir_emit.push_bytes out s
-    let out2 ← alloc.vec.Vec.push out1 10#u8
-    let di1 ← di + 1#usize
-    ok (cont (out2, di1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 16:
-    Source: 'compiler/src/ir_emit.rs', lines 950:4-954:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop16
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, di1) => ir_emit.emit_ir_with_loop16.body declarations out1 di1)
-    (out, di)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 17:
-    Source: 'compiler/src/ir_emit.rs', lines 897:4-906:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop17.body
-  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
-    Std.U8))
-  := do
-  if r <= 10#u64
-  then
-    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 114#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let out2 ← ir_emit.push_u64 out1 r
-    let s1 ←
-      core.array.Array.as_slice
-        (Array.make 26#usize [
-          32#u8, 61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
-          32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 115#u8, 116#u8, 111#u8, 114#u8,
-          101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8
-          ])
-    let out3 ← ir_emit.push_bytes out2 s1
-    let out4 ← ir_emit.push_u64 out3 r
-    let s2 ←
-      core.array.Array.as_slice
-        (Array.make 8#usize [
-          44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 114#u8
-          ])
-    let out5 ← ir_emit.push_bytes out4 s2
-    let out6 ← ir_emit.push_u64 out5 r
-    let out7 ← alloc.vec.Vec.push out6 10#u8
-    let r1 ← r + 1#u64
-    ok (cont (out7, r1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 17:
-    Source: 'compiler/src/ir_emit.rs', lines 897:4-906:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop17
-  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, r1) => ir_emit.emit_ir_with_loop17.body out1 r1)
-    (out, r)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 18:
-    Source: 'compiler/src/ir_emit.rs', lines 910:4-915:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop18.body
-  (m : Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) ((alloc.vec.Vec
-    (Std.Usize × Bpf)) × (alloc.vec.Vec Std.Usize)))
-  := do
-  let i ← alloc.vec.Vec.len m.ops
-  if idx < i
-  then
-    let (_, b) ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize × Bpf))
-        m.ops idx
-    let labels1 ←
-      match b with
-      | Bpf.Arithmetic _ _ _ _ => ok labels
-      | Bpf.Endian _ _ _ => ok labels
-      | Bpf.Branch _ _ _ _ _ => ok labels
-      | Bpf.Jump _ => ok labels
-      | Bpf.Load _ _ _ _ _ => ok labels
-      | Bpf.Store _ _ _ _ => ok labels
-      | Bpf.Atomic _ _ _ _ _ _ => ok labels
-      | Bpf.Immediate _ _ => ok labels
-      | Bpf.Slot _ _ => ok labels
-      | Bpf.Helper _ => ok labels
-      | Bpf.Local p => ir_emit.insert_unique_usize labels p
-      | Bpf.Exit => ok labels
-    let idx1 ← idx + 1#usize
-    ok (cont (labels1, idx1))
-  else ok (done (m.ops, labels))
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 18:
-    Source: 'compiler/src/ir_emit.rs', lines 910:4-915:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop18
-  (m : Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
-  RustM ((alloc.vec.Vec (Std.Usize × Bpf)) × (alloc.vec.Vec Std.Usize))
-  := do
-  loop
-    (fun (labels1, idx1) => ir_emit.emit_ir_with_loop18.body m labels1 idx1)
-    (labels, idx)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 19:
-    Source: 'compiler/src/ir_emit.rs', lines 917:4-924:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop19.body
-  (labels : alloc.vec.Vec Std.Usize) (out : alloc.vec.Vec Std.U8)
-  (li : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  let i ← alloc.vec.Vec.len labels
-  if li < i
-  then
-    let s ←
-      core.array.Array.as_slice
-        (Array.make 4#usize [ 105#u8, 51#u8, 50#u8, 32#u8 ])
-    let out1 ← ir_emit.push_bytes out s
-    let i1 ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) labels li
-    let i2 ← lift (UScalar.cast .U64 i1)
-    let out2 ← ir_emit.push_u64 out1 i2
-    let s1 ←
-      core.array.Array.as_slice
-        (Array.make 10#usize [
-          44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
-          98#u8
-          ])
-    let out3 ← ir_emit.push_bytes out2 s1
-    let i3 ← lift (UScalar.cast .U64 i1)
-    let out4 ← ir_emit.push_u64 out3 i3
-    let out5 ← alloc.vec.Vec.push out4 10#u8
-    let li1 ← li + 1#usize
-    ok (cont (out5, li1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 19:
-    Source: 'compiler/src/ir_emit.rs', lines 917:4-924:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop19
-  (out : alloc.vec.Vec Std.U8) (labels : alloc.vec.Vec Std.Usize)
-  (li : Std.Usize) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, li1) => ir_emit.emit_ir_with_loop19.body labels out1 li1)
-    (out, li)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 20:
-    Source: 'compiler/src/ir_emit.rs', lines 929:4-944:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop20.body
-  {H : Type _} (IrHostInst : ir_emit.IrHost H)
-  (v : alloc.vec.Vec (Std.Usize × Bpf)) (bytes : Slice Std.U8) (b : Bool)
-  (b1 : Bool) (b2 : Bool) (b3 : Bool) (entry : alloc.vec.Vec Std.U8) 
-  (host : H) (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (op_idx : Std.Usize) (ok1 : Bool) :
-  RustM (ControlFlow (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) ×
-    (alloc.vec.Vec Std.U8) × Std.Usize × Bool) (H × (alloc.vec.Vec
-    (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8) × Bool))
-  := do
-  if ok1
-  then
-    let i ← alloc.vec.Vec.len v
-    if op_idx < i
-    then
-      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
-      let p ←
-        alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize × Bpf))
-          v op_idx
-      let (o, host1, out1, declarations1) ←
-        ir_emit.emit_one_insn IrHostInst host out declarations bytes
-          {
-            standalone := b,
-            context_only := b1,
-            symbolic_constants := b2,
-            object := b3
-          } s p
-      let b4 ← core.option.Option.is_none o
-      let ok2 ← if b4
-                  then ok false
-                  else ok ok1
-      let op_idx1 ← op_idx + 1#usize
-      ok (cont (host1, declarations1, out1, op_idx1, ok2))
-    else ok (done (host, declarations, out, ok1))
-  else ok (done (host, declarations, out, ok1))
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 20:
-    Source: 'compiler/src/ir_emit.rs', lines 929:4-944:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop20
-  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H)
-  (v : alloc.vec.Vec (Std.Usize × Bpf)) (bytes : Slice Std.U8) (b : Bool)
-  (b1 : Bool) (b2 : Bool) (b3 : Bool)
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (entry : alloc.vec.Vec Std.U8)
-  (op_idx : Std.Usize) (ok1 : Bool) :
-  RustM (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8)
-    × Bool)
-  := do
-  loop
-    (fun (host1, declarations1, out1, op_idx1, ok2) =>
-      ir_emit.emit_ir_with_loop20.body IrHostInst v bytes b b1 b2 b3 entry
-      host1 declarations1 out1 op_idx1 ok2)
-    (host, declarations, out, op_idx, ok1)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 21:
-    Source: 'compiler/src/ir_emit.rs', lines 950:4-954:5
-    Visibility: public -/
-@[rust_loop_body]
-def ir_emit.emit_ir_with_loop21.body
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  let i ← alloc.vec.Vec.len declarations
-  if di < i
-  then
-    let v ←
-      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
-        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
-        Std.U8)) declarations di
-    let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
-    let out1 ← ir_emit.push_bytes out s
-    let out2 ← alloc.vec.Vec.push out1 10#u8
-    let di1 ← di + 1#usize
-    ok (cont (out2, di1))
-  else ok (done out)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 21:
-    Source: 'compiler/src/ir_emit.rs', lines 950:4-954:5
-    Visibility: public -/
-@[rust_loop]
-def ir_emit.emit_ir_with_loop21
-  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
-  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
-  RustM (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (out1, di1) => ir_emit.emit_ir_with_loop21.body declarations out1 di1)
-    (out, di)
-
-/-- [llvmbpf_compiler::ir_emit::emit_ir_with]:
-    Source: 'compiler/src/ir_emit.rs', lines 845:0-956:1
-    Visibility: public -/
-def ir_emit.emit_ir_with
-  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H) (m : Module)
-  (bytes : Slice Std.U8) (entry_arg : Slice Std.U8) (cfg : ir_emit.EmitConfig)
-  :
-  RustM ((core.option.Option (alloc.vec.Vec Std.U8)) × H)
-  := do
-  let declarations ← alloc.vec.Vec.new (alloc.vec.Vec Std.U8)
-  let out ← alloc.vec.Vec.new Std.U8
-  let s ←
-    core.array.Array.as_slice
-      (Array.make 207#usize [
-        10#u8, 37#u8, 101#u8, 110#u8, 118#u8, 32#u8, 61#u8, 32#u8, 116#u8,
-        121#u8, 112#u8, 101#u8, 32#u8, 123#u8, 32#u8, 112#u8, 116#u8, 114#u8,
-        44#u8, 32#u8, 105#u8, 51#u8, 50#u8, 44#u8, 32#u8, 105#u8, 51#u8, 50#u8,
-        44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 125#u8, 10#u8, 100#u8,
-        101#u8, 99#u8, 108#u8, 97#u8, 114#u8, 101#u8, 32#u8, 118#u8, 111#u8,
-        105#u8, 100#u8, 32#u8, 64#u8, 108#u8, 108#u8, 118#u8, 109#u8, 46#u8,
-        109#u8, 101#u8, 109#u8, 115#u8, 101#u8, 116#u8, 46#u8, 105#u8, 110#u8,
-        108#u8, 105#u8, 110#u8, 101#u8, 46#u8, 112#u8, 48#u8, 46#u8, 105#u8,
-        54#u8, 52#u8, 40#u8, 112#u8, 116#u8, 114#u8, 44#u8, 32#u8, 105#u8,
-        56#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 105#u8, 109#u8,
-        109#u8, 97#u8, 114#u8, 103#u8, 44#u8, 32#u8, 105#u8, 49#u8, 32#u8,
-        105#u8, 109#u8, 109#u8, 97#u8, 114#u8, 103#u8, 41#u8, 10#u8, 100#u8,
-        101#u8, 99#u8, 108#u8, 97#u8, 114#u8, 101#u8, 32#u8, 105#u8, 49#u8,
-        54#u8, 32#u8, 64#u8, 108#u8, 108#u8, 118#u8, 109#u8, 46#u8, 98#u8,
-        115#u8, 119#u8, 97#u8, 112#u8, 46#u8, 105#u8, 49#u8, 54#u8, 40#u8,
-        105#u8, 49#u8, 54#u8, 41#u8, 10#u8, 100#u8, 101#u8, 99#u8, 108#u8,
-        97#u8, 114#u8, 101#u8, 32#u8, 105#u8, 51#u8, 50#u8, 32#u8, 64#u8,
-        108#u8, 108#u8, 118#u8, 109#u8, 46#u8, 98#u8, 115#u8, 119#u8, 97#u8,
-        112#u8, 46#u8, 105#u8, 51#u8, 50#u8, 40#u8, 105#u8, 51#u8, 50#u8,
-        41#u8, 10#u8, 100#u8, 101#u8, 99#u8, 108#u8, 97#u8, 114#u8, 101#u8,
-        32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 64#u8, 108#u8, 108#u8, 118#u8,
-        109#u8, 46#u8, 98#u8, 115#u8, 119#u8, 97#u8, 112#u8, 46#u8, 105#u8,
-        54#u8, 52#u8, 40#u8, 105#u8, 54#u8, 52#u8, 41#u8, 10#u8
-        ])
-  let out1 ← ir_emit.push_bytes out s
-  if cfg.standalone
-  then
-    let b ← core.slice.Slice.is_empty entry_arg
-    if b
-    then ok (core.option.Option.None, host)
-    else
-      let entry ← ir_emit.push_bytes out entry_arg
-      let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
-      let b1 ← ir_emit.symbol_valid s1
-      if b1
-      then
-        if cfg.standalone
-        then
-          let s2 ←
-            core.array.Array.as_slice
-              (Array.make 12#usize [
-                100#u8, 101#u8, 102#u8, 105#u8, 110#u8, 101#u8, 32#u8, 105#u8,
-                54#u8, 52#u8, 32#u8, 64#u8
-                ])
-          let out2 ← ir_emit.push_bytes out1 s2
-          let out3 ← ir_emit.push_bytes out2 s1
-          let s3 ←
-            core.array.Array.as_slice
-              (Array.make 9#usize [
-                40#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 109#u8, 101#u8,
-                109#u8
-                ])
-          let out4 ← ir_emit.push_bytes out3 s3
-          let out5 ←
-            if cfg.context_only
-            then ok out4
-            else
-              do
-              let s4 ←
-                core.array.Array.as_slice
-                  (Array.make 9#usize [
-                    44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8,
-                    50#u8
-                    ])
-              ir_emit.push_bytes out4 s4
-          let s4 ←
-            core.array.Array.as_slice
-              (Array.make 35#usize [
-                41#u8, 32#u8, 123#u8, 10#u8, 37#u8, 97#u8, 49#u8, 32#u8, 61#u8,
-                32#u8, 112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8, 110#u8,
-                116#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 109#u8,
-                101#u8, 109#u8, 32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 10#u8
-                ])
-          let out6 ← ir_emit.push_bytes out5 s4
-          let reg ← if cfg.context_only
-                      then ok 2#u64
-                      else ok 3#u64
-          let out7 ← ir_emit.emit_ir_with_loop0 out6 reg
-          let s5 ←
-            core.array.Array.as_slice
-              (Array.make 19#usize [
-                37#u8, 112#u8, 99#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8,
-                100#u8, 32#u8, 105#u8, 51#u8, 50#u8, 32#u8, 48#u8, 44#u8,
-                32#u8, 48#u8, 10#u8
-                ])
-          let out8 ← ir_emit.push_bytes out7 s5
-          let s6 ←
-            core.array.Array.as_slice
-              (Array.make 212#usize [
-                32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 32#u8,
-                61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
-                32#u8, 91#u8, 53#u8, 49#u8, 50#u8, 32#u8, 120#u8, 32#u8,
-                105#u8, 56#u8, 93#u8, 44#u8, 32#u8, 97#u8, 108#u8, 105#u8,
-                103#u8, 110#u8, 32#u8, 49#u8, 54#u8, 10#u8, 32#u8, 99#u8,
-                97#u8, 108#u8, 108#u8, 32#u8, 118#u8, 111#u8, 105#u8, 100#u8,
-                32#u8, 64#u8, 108#u8, 108#u8, 118#u8, 109#u8, 46#u8, 109#u8,
-                101#u8, 109#u8, 115#u8, 101#u8, 116#u8, 46#u8, 105#u8, 110#u8,
-                108#u8, 105#u8, 110#u8, 101#u8, 46#u8, 112#u8, 48#u8, 46#u8,
-                105#u8, 54#u8, 52#u8, 40#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8,
-                105#u8, 56#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 44#u8, 32#u8, 105#u8, 49#u8,
-                32#u8, 102#u8, 97#u8, 108#u8, 115#u8, 101#u8, 41#u8, 10#u8,
-                32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 61#u8, 32#u8,
-                103#u8, 101#u8, 116#u8, 101#u8, 108#u8, 101#u8, 109#u8, 101#u8,
-                110#u8, 116#u8, 112#u8, 116#u8, 114#u8, 32#u8, 105#u8, 56#u8,
-                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 115#u8,
-                116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 10#u8, 32#u8, 37#u8, 97#u8,
-                49#u8, 48#u8, 32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8,
-                116#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8,
-                114#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 116#u8,
-                111#u8, 32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8,
-                97#u8, 48#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8,
-                32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8,
-                10#u8
-                ])
-          let out9 ← ir_emit.push_bytes out8 s6
-          let out10 ← ir_emit.emit_ir_with_loop1 out9 0#u64
-          let s7 ←
-            core.array.Array.as_slice
-              (Array.make 28#usize [
-                115#u8, 119#u8, 105#u8, 116#u8, 99#u8, 104#u8, 32#u8, 105#u8,
-                51#u8, 50#u8, 32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8,
-                108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8,
-                48#u8, 32#u8, 91#u8, 10#u8
-                ])
-          let out11 ← ir_emit.push_bytes out10 s7
-          let labels ← alloc.vec.Vec.new Std.Usize
-          let (v, labels1) ← ir_emit.emit_ir_with_loop2 m labels 0#usize
-          let out12 ← ir_emit.emit_ir_with_loop3 out11 labels1 0#usize
-          let s8 ←
-            core.array.Array.as_slice
-              (Array.make 18#usize [
-                93#u8, 10#u8, 102#u8, 97#u8, 105#u8, 108#u8, 58#u8, 10#u8,
-                114#u8, 101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
-                48#u8, 10#u8
-                ])
-          let out13 ← ir_emit.push_bytes out12 s8
-          let (host1, declarations1, out14, ok1) ←
-            ir_emit.emit_ir_with_loop4 IrHostInst host v bytes cfg.standalone
-              cfg.context_only cfg.symbolic_constants cfg.object declarations
-              out13 entry 0#usize true
-          if ok1
-          then
-            let s9 ←
-              core.array.Array.as_slice (Array.make 2#usize [ 125#u8, 10#u8 ])
-            let out15 ← ir_emit.push_bytes out14 s9
-            let out16 ←
-              ir_emit.emit_ir_with_loop5 declarations1 out15 0#usize
-            ok (core.option.Option.Some out16, host1)
-          else ok (core.option.Option.None, host1)
-        else
-          let s2 ←
-            core.array.Array.as_slice
-              (Array.make 358#usize [
-                100#u8, 101#u8, 102#u8, 105#u8, 110#u8, 101#u8, 32#u8, 105#u8,
-                54#u8, 52#u8, 32#u8, 64#u8, 98#u8, 112#u8, 102#u8, 95#u8,
-                109#u8, 97#u8, 105#u8, 110#u8, 40#u8, 112#u8, 116#u8, 114#u8,
-                32#u8, 37#u8, 109#u8, 101#u8, 109#u8, 44#u8, 32#u8, 105#u8,
-                54#u8, 52#u8, 32#u8, 37#u8, 108#u8, 101#u8, 110#u8, 44#u8,
-                32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 101#u8, 41#u8,
-                32#u8, 115#u8, 101#u8, 99#u8, 116#u8, 105#u8, 111#u8, 110#u8,
-                32#u8, 34#u8, 46#u8, 116#u8, 101#u8, 120#u8, 116#u8, 46#u8,
-                98#u8, 112#u8, 102#u8, 95#u8, 109#u8, 97#u8, 105#u8, 110#u8,
-                34#u8, 32#u8, 123#u8, 10#u8, 32#u8, 37#u8, 98#u8, 97#u8,
-                115#u8, 101#u8, 32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8,
-                116#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8,
-                114#u8, 32#u8, 37#u8, 109#u8, 101#u8, 109#u8, 32#u8, 116#u8,
-                111#u8, 32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8,
-                114#u8, 101#u8, 116#u8, 32#u8, 61#u8, 32#u8, 99#u8, 97#u8,
-                108#u8, 108#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 64#u8,
-                114#u8, 117#u8, 110#u8, 40#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                37#u8, 101#u8, 44#u8, 32#u8, 105#u8, 51#u8, 50#u8, 32#u8,
-                48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 98#u8,
-                97#u8, 115#u8, 101#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8,
-                32#u8, 37#u8, 108#u8, 101#u8, 110#u8, 44#u8, 32#u8, 105#u8,
-                54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8,
-                32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8,
-                44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8,
-                105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8,
-                54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8,
-                32#u8, 48#u8, 41#u8, 10#u8, 32#u8, 114#u8, 101#u8, 116#u8,
-                32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 114#u8, 101#u8,
-                116#u8, 10#u8, 125#u8, 10#u8, 100#u8, 101#u8, 102#u8, 105#u8,
-                110#u8, 101#u8, 32#u8, 105#u8, 110#u8, 116#u8, 101#u8, 114#u8,
-                110#u8, 97#u8, 108#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
-                64#u8, 114#u8, 117#u8, 110#u8, 40#u8, 112#u8, 116#u8, 114#u8,
-                32#u8, 37#u8, 101#u8, 44#u8, 32#u8, 105#u8, 51#u8, 50#u8,
-                32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 37#u8, 97#u8, 49#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 37#u8, 97#u8, 50#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 37#u8, 97#u8, 51#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 37#u8, 97#u8, 52#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 37#u8, 97#u8, 53#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 37#u8, 97#u8, 54#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 37#u8, 97#u8, 55#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 37#u8, 97#u8, 56#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 37#u8, 97#u8, 57#u8, 41#u8, 32#u8, 123#u8, 10#u8
-                ])
-          let out2 ← ir_emit.push_bytes out1 s2
-          let s3 ←
-            core.array.Array.as_slice
-              (Array.make 212#usize [
-                32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 32#u8,
-                61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
-                32#u8, 91#u8, 53#u8, 49#u8, 50#u8, 32#u8, 120#u8, 32#u8,
-                105#u8, 56#u8, 93#u8, 44#u8, 32#u8, 97#u8, 108#u8, 105#u8,
-                103#u8, 110#u8, 32#u8, 49#u8, 54#u8, 10#u8, 32#u8, 99#u8,
-                97#u8, 108#u8, 108#u8, 32#u8, 118#u8, 111#u8, 105#u8, 100#u8,
-                32#u8, 64#u8, 108#u8, 108#u8, 118#u8, 109#u8, 46#u8, 109#u8,
-                101#u8, 109#u8, 115#u8, 101#u8, 116#u8, 46#u8, 105#u8, 110#u8,
-                108#u8, 105#u8, 110#u8, 101#u8, 46#u8, 112#u8, 48#u8, 46#u8,
-                105#u8, 54#u8, 52#u8, 40#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-                37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8,
-                105#u8, 56#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 44#u8, 32#u8, 105#u8, 49#u8,
-                32#u8, 102#u8, 97#u8, 108#u8, 115#u8, 101#u8, 41#u8, 10#u8,
-                32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 61#u8, 32#u8,
-                103#u8, 101#u8, 116#u8, 101#u8, 108#u8, 101#u8, 109#u8, 101#u8,
-                110#u8, 116#u8, 112#u8, 116#u8, 114#u8, 32#u8, 105#u8, 56#u8,
-                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 115#u8,
-                116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-                52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 10#u8, 32#u8, 37#u8, 97#u8,
-                49#u8, 48#u8, 32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8,
-                116#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8,
-                114#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 116#u8,
-                111#u8, 32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8,
-                97#u8, 48#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8,
-                32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8,
-                10#u8
-                ])
-          let out3 ← ir_emit.push_bytes out2 s3
-          let out4 ← ir_emit.emit_ir_with_loop6 out3 0#u64
-          let s4 ←
-            core.array.Array.as_slice
-              (Array.make 28#usize [
-                115#u8, 119#u8, 105#u8, 116#u8, 99#u8, 104#u8, 32#u8, 105#u8,
-                51#u8, 50#u8, 32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8,
-                108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8,
-                48#u8, 32#u8, 91#u8, 10#u8
-                ])
-          let out5 ← ir_emit.push_bytes out4 s4
-          let labels ← alloc.vec.Vec.new Std.Usize
-          let (v, labels1) ← ir_emit.emit_ir_with_loop7 m labels 0#usize
-          let out6 ← ir_emit.emit_ir_with_loop8 out5 labels1 0#usize
-          let s5 ←
-            core.array.Array.as_slice
-              (Array.make 18#usize [
-                93#u8, 10#u8, 102#u8, 97#u8, 105#u8, 108#u8, 58#u8, 10#u8,
-                114#u8, 101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
-                48#u8, 10#u8
-                ])
-          let out7 ← ir_emit.push_bytes out6 s5
-          let (host1, declarations1, out8, ok1) ←
-            ir_emit.emit_ir_with_loop9 IrHostInst host v bytes cfg.standalone
-              cfg.context_only cfg.symbolic_constants cfg.object declarations
-              out7 entry 0#usize true
-          if ok1
-          then
-            let s6 ←
-              core.array.Array.as_slice (Array.make 2#usize [ 125#u8, 10#u8 ])
-            let out9 ← ir_emit.push_bytes out8 s6
-            let out10 ←
-              ir_emit.emit_ir_with_loop10 declarations1 out9 0#usize
-            ok (core.option.Option.Some out10, host1)
-          else ok (core.option.Option.None, host1)
-      else ok (core.option.Option.None, host)
-  else
-    let s1 ←
-      core.array.Array.as_slice
-        (Array.make 8#usize [
-          98#u8, 112#u8, 102#u8, 95#u8, 109#u8, 97#u8, 105#u8, 110#u8
-          ])
-    let entry ← ir_emit.push_bytes out s1
-    let s2 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
-    let b ← ir_emit.symbol_valid s2
-    if b
-    then
-      if cfg.standalone
-      then
-        let s3 ←
-          core.array.Array.as_slice
-            (Array.make 12#usize [
-              100#u8, 101#u8, 102#u8, 105#u8, 110#u8, 101#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 64#u8
-              ])
-        let out2 ← ir_emit.push_bytes out1 s3
-        let out3 ← ir_emit.push_bytes out2 s2
-        let s4 ←
-          core.array.Array.as_slice
-            (Array.make 9#usize [
-              40#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 109#u8, 101#u8,
-              109#u8
-              ])
-        let out4 ← ir_emit.push_bytes out3 s4
-        let out5 ←
-          if cfg.context_only
-          then ok out4
-          else
-            do
-            let s5 ←
-              core.array.Array.as_slice
-                (Array.make 9#usize [
-                  44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8,
-                  50#u8
-                  ])
-            ir_emit.push_bytes out4 s5
-        let s5 ←
-          core.array.Array.as_slice
-            (Array.make 35#usize [
-              41#u8, 32#u8, 123#u8, 10#u8, 37#u8, 97#u8, 49#u8, 32#u8, 61#u8,
-              32#u8, 112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8, 110#u8,
-              116#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 109#u8,
-              101#u8, 109#u8, 32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
-              52#u8, 10#u8
-              ])
-        let out6 ← ir_emit.push_bytes out5 s5
-        let reg ← if cfg.context_only
-                    then ok 2#u64
-                    else ok 3#u64
-        let out7 ← ir_emit.emit_ir_with_loop11 out6 reg
-        let s6 ←
-          core.array.Array.as_slice
-            (Array.make 19#usize [
-              37#u8, 112#u8, 99#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8,
-              32#u8, 105#u8, 51#u8, 50#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8,
-              10#u8
-              ])
-        let out8 ← ir_emit.push_bytes out7 s6
-        let s7 ←
-          core.array.Array.as_slice
-            (Array.make 212#usize [
-              32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 32#u8, 61#u8,
-              32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8, 32#u8, 91#u8,
-              53#u8, 49#u8, 50#u8, 32#u8, 120#u8, 32#u8, 105#u8, 56#u8, 93#u8,
-              44#u8, 32#u8, 97#u8, 108#u8, 105#u8, 103#u8, 110#u8, 32#u8,
-              49#u8, 54#u8, 10#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8, 32#u8,
-              118#u8, 111#u8, 105#u8, 100#u8, 32#u8, 64#u8, 108#u8, 108#u8,
-              118#u8, 109#u8, 46#u8, 109#u8, 101#u8, 109#u8, 115#u8, 101#u8,
-              116#u8, 46#u8, 105#u8, 110#u8, 108#u8, 105#u8, 110#u8, 101#u8,
-              46#u8, 112#u8, 48#u8, 46#u8, 105#u8, 54#u8, 52#u8, 40#u8, 112#u8,
-              116#u8, 114#u8, 32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8,
-              107#u8, 44#u8, 32#u8, 105#u8, 56#u8, 32#u8, 48#u8, 44#u8, 32#u8,
-              105#u8, 54#u8, 52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 44#u8, 32#u8,
-              105#u8, 49#u8, 32#u8, 102#u8, 97#u8, 108#u8, 115#u8, 101#u8,
-              41#u8, 10#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 61#u8,
-              32#u8, 103#u8, 101#u8, 116#u8, 101#u8, 108#u8, 101#u8, 109#u8,
-              101#u8, 110#u8, 116#u8, 112#u8, 116#u8, 114#u8, 32#u8, 105#u8,
-              56#u8, 44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8,
-              115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 10#u8, 32#u8, 37#u8,
-              97#u8, 49#u8, 48#u8, 32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8,
-              116#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8,
-              114#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 116#u8,
-              111#u8, 32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8, 97#u8,
-              48#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8, 10#u8
-              ])
-        let out9 ← ir_emit.push_bytes out8 s7
-        let out10 ← ir_emit.emit_ir_with_loop12 out9 0#u64
-        let s8 ←
-          core.array.Array.as_slice
-            (Array.make 28#usize [
-              115#u8, 119#u8, 105#u8, 116#u8, 99#u8, 104#u8, 32#u8, 105#u8,
-              51#u8, 50#u8, 32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8, 108#u8,
-              97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8, 48#u8, 32#u8,
-              91#u8, 10#u8
-              ])
-        let out11 ← ir_emit.push_bytes out10 s8
-        let labels ← alloc.vec.Vec.new Std.Usize
-        let (v, labels1) ← ir_emit.emit_ir_with_loop13 m labels 0#usize
-        let out12 ← ir_emit.emit_ir_with_loop14 out11 labels1 0#usize
-        let s9 ←
-          core.array.Array.as_slice
-            (Array.make 18#usize [
-              93#u8, 10#u8, 102#u8, 97#u8, 105#u8, 108#u8, 58#u8, 10#u8,
-              114#u8, 101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
-              48#u8, 10#u8
-              ])
-        let out13 ← ir_emit.push_bytes out12 s9
-        let (host1, declarations1, out14, ok1) ←
-          ir_emit.emit_ir_with_loop15 IrHostInst host v bytes cfg.standalone
-            cfg.context_only cfg.symbolic_constants cfg.object declarations
-            out13 entry 0#usize true
-        if ok1
-        then
-          let s10 ←
-            core.array.Array.as_slice (Array.make 2#usize [ 125#u8, 10#u8 ])
-          let out15 ← ir_emit.push_bytes out14 s10
-          let out16 ← ir_emit.emit_ir_with_loop16 declarations1 out15 0#usize
-          ok (core.option.Option.Some out16, host1)
-        else ok (core.option.Option.None, host1)
-      else
-        let s3 ←
-          core.array.Array.as_slice
-            (Array.make 358#usize [
-              100#u8, 101#u8, 102#u8, 105#u8, 110#u8, 101#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 64#u8, 98#u8, 112#u8, 102#u8, 95#u8, 109#u8,
-              97#u8, 105#u8, 110#u8, 40#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-              37#u8, 109#u8, 101#u8, 109#u8, 44#u8, 32#u8, 105#u8, 54#u8,
-              52#u8, 32#u8, 37#u8, 108#u8, 101#u8, 110#u8, 44#u8, 32#u8,
-              112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 101#u8, 41#u8, 32#u8,
-              115#u8, 101#u8, 99#u8, 116#u8, 105#u8, 111#u8, 110#u8, 32#u8,
-              34#u8, 46#u8, 116#u8, 101#u8, 120#u8, 116#u8, 46#u8, 98#u8,
-              112#u8, 102#u8, 95#u8, 109#u8, 97#u8, 105#u8, 110#u8, 34#u8,
-              32#u8, 123#u8, 10#u8, 32#u8, 37#u8, 98#u8, 97#u8, 115#u8, 101#u8,
-              32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
-              105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
-              37#u8, 109#u8, 101#u8, 109#u8, 32#u8, 116#u8, 111#u8, 32#u8,
-              105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8, 114#u8, 101#u8,
-              116#u8, 32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8, 32#u8,
-              105#u8, 54#u8, 52#u8, 32#u8, 64#u8, 114#u8, 117#u8, 110#u8,
-              40#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 101#u8, 44#u8,
-              32#u8, 105#u8, 51#u8, 50#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 37#u8, 98#u8, 97#u8, 115#u8, 101#u8, 44#u8,
-              32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 108#u8, 101#u8,
-              110#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8,
-              32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8,
-              32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8,
-              44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8,
-              105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 41#u8, 10#u8, 32#u8, 114#u8,
-              101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8,
-              114#u8, 101#u8, 116#u8, 10#u8, 125#u8, 10#u8, 100#u8, 101#u8,
-              102#u8, 105#u8, 110#u8, 101#u8, 32#u8, 105#u8, 110#u8, 116#u8,
-              101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8, 105#u8, 54#u8,
-              52#u8, 32#u8, 64#u8, 114#u8, 117#u8, 110#u8, 40#u8, 112#u8,
-              116#u8, 114#u8, 32#u8, 37#u8, 101#u8, 44#u8, 32#u8, 105#u8,
-              51#u8, 50#u8, 32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 49#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 50#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 51#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 52#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 53#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 54#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 55#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 56#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 57#u8, 41#u8, 32#u8, 123#u8,
-              10#u8
-              ])
-        let out2 ← ir_emit.push_bytes out1 s3
-        let s4 ←
-          core.array.Array.as_slice
-            (Array.make 212#usize [
-              32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 32#u8, 61#u8,
-              32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8, 32#u8, 91#u8,
-              53#u8, 49#u8, 50#u8, 32#u8, 120#u8, 32#u8, 105#u8, 56#u8, 93#u8,
-              44#u8, 32#u8, 97#u8, 108#u8, 105#u8, 103#u8, 110#u8, 32#u8,
-              49#u8, 54#u8, 10#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8, 32#u8,
-              118#u8, 111#u8, 105#u8, 100#u8, 32#u8, 64#u8, 108#u8, 108#u8,
-              118#u8, 109#u8, 46#u8, 109#u8, 101#u8, 109#u8, 115#u8, 101#u8,
-              116#u8, 46#u8, 105#u8, 110#u8, 108#u8, 105#u8, 110#u8, 101#u8,
-              46#u8, 112#u8, 48#u8, 46#u8, 105#u8, 54#u8, 52#u8, 40#u8, 112#u8,
-              116#u8, 114#u8, 32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8,
-              107#u8, 44#u8, 32#u8, 105#u8, 56#u8, 32#u8, 48#u8, 44#u8, 32#u8,
-              105#u8, 54#u8, 52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 44#u8, 32#u8,
-              105#u8, 49#u8, 32#u8, 102#u8, 97#u8, 108#u8, 115#u8, 101#u8,
-              41#u8, 10#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 61#u8,
-              32#u8, 103#u8, 101#u8, 116#u8, 101#u8, 108#u8, 101#u8, 109#u8,
-              101#u8, 110#u8, 116#u8, 112#u8, 116#u8, 114#u8, 32#u8, 105#u8,
-              56#u8, 44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8,
-              115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 10#u8, 32#u8, 37#u8,
-              97#u8, 49#u8, 48#u8, 32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8,
-              116#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8,
-              114#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 116#u8,
-              111#u8, 32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8, 97#u8,
-              48#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8,
-              54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8, 10#u8
-              ])
-        let out3 ← ir_emit.push_bytes out2 s4
-        let out4 ← ir_emit.emit_ir_with_loop17 out3 0#u64
-        let s5 ←
-          core.array.Array.as_slice
-            (Array.make 28#usize [
-              115#u8, 119#u8, 105#u8, 116#u8, 99#u8, 104#u8, 32#u8, 105#u8,
-              51#u8, 50#u8, 32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8, 108#u8,
-              97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8, 48#u8, 32#u8,
-              91#u8, 10#u8
-              ])
-        let out5 ← ir_emit.push_bytes out4 s5
-        let labels ← alloc.vec.Vec.new Std.Usize
-        let (v, labels1) ← ir_emit.emit_ir_with_loop18 m labels 0#usize
-        let out6 ← ir_emit.emit_ir_with_loop19 out5 labels1 0#usize
-        let s6 ←
-          core.array.Array.as_slice
-            (Array.make 18#usize [
-              93#u8, 10#u8, 102#u8, 97#u8, 105#u8, 108#u8, 58#u8, 10#u8,
-              114#u8, 101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
-              48#u8, 10#u8
-              ])
-        let out7 ← ir_emit.push_bytes out6 s6
-        let (host1, declarations1, out8, ok1) ←
-          ir_emit.emit_ir_with_loop20 IrHostInst host v bytes cfg.standalone
-            cfg.context_only cfg.symbolic_constants cfg.object declarations
-            out7 entry 0#usize true
-        if ok1
-        then
-          let s7 ←
-            core.array.Array.as_slice (Array.make 2#usize [ 125#u8, 10#u8 ])
-          let out9 ← ir_emit.push_bytes out8 s7
-          let out10 ← ir_emit.emit_ir_with_loop21 declarations1 out9 0#usize
-          ok (core.option.Option.Some out10, host1)
-        else ok (core.option.Option.None, host1)
-    else ok (core.option.Option.None, host)
-
-/-- [llvmbpf_compiler::decode]:
-    Source: 'compiler/src/lib.rs', lines 28:0-37:1 -/
-def decode (b : Slice Std.U8) (pc : Std.Usize) : RustM Insn := do
+/-- [llvmbpf_compiler::core::decode]:
+    Source: 'compiler/src/core.rs', lines 13:0-22:1 -/
+def core.decode (b : Slice Std.U8) (pc : Std.Usize) : RustM core.Insn := do
   let p ← pc * 8#usize
   let i ← Slice.index_usize b p
   let i1 ← p + 1#usize
@@ -7100,33 +56,33 @@ def decode (b : Slice Std.U8) (pc : Std.Usize) : RustM Insn := do
     core.num.I32.from_le_bytes (Array.make 4#usize [ i12, i14, i16, i18 ])
   ok { op := i, dst := i3, src := i5, off := i10, imm := i19 }
 
-/-- [llvmbpf_compiler::registers]:
-    Source: 'compiler/src/lib.rs', lines 39:0-41:1
+/-- [llvmbpf_compiler::core::registers]:
+    Source: 'compiler/src/core.rs', lines 24:0-26:1
     Visibility: public -/
-def registers
-  (dst : Std.U8) (src : Std.U8) (writes_dst1 : Bool) (writes_src1 : Bool) :
+def core.registers
+  (dst : Std.U8) (src : Std.U8) (writes_dst : Bool) (writes_src : Bool) :
   RustM Bool
   := do
   if dst <= 10#u8
   then
     if src <= 10#u8
     then
-      if writes_dst1
+      if writes_dst
       then
         if dst != 10#u8
-        then if writes_src1
+        then if writes_src
              then ok (src != 10#u8)
              else ok true
         else ok false
-      else if writes_src1
+      else if writes_src
            then ok (src != 10#u8)
            else ok true
     else ok false
   else ok false
 
-/-- [llvmbpf_compiler::writes_dst]:
-    Source: 'compiler/src/lib.rs', lines 43:0-45:1 -/
-def writes_dst (op : Std.U8) : RustM Bool := do
+/-- [llvmbpf_compiler::core::writes_dst]:
+    Source: 'compiler/src/core.rs', lines 28:0-30:1 -/
+def core.writes_dst (op : Std.U8) : RustM Bool := do
   let i ← lift (op &&& 7#u8)
   let b ←
     match i with
@@ -7138,9 +94,9 @@ def writes_dst (op : Std.U8) : RustM Bool := do
   then ok true
   else ok (op = 24#u8)
 
-/-- [llvmbpf_compiler::writes_src]:
-    Source: 'compiler/src/lib.rs', lines 46:0-48:1 -/
-def writes_src (i : Insn) : RustM Bool := do
+/-- [llvmbpf_compiler::core::writes_src]:
+    Source: 'compiler/src/core.rs', lines 31:0-33:1 -/
+def core.writes_src (i : core.Insn) : RustM Bool := do
   if i.op = 195#u8
   then
     let i1 ← lift (i.imm &&& 1#i32)
@@ -7156,15 +112,15 @@ def writes_src (i : Insn) : RustM Bool := do
       else ok false
     else ok false
 
-/-- [llvmbpf_compiler::valid]:
-    Source: 'compiler/src/lib.rs', lines 50:0-88:1 -/
-def valid (i : Insn) : RustM Bool := do
+/-- [llvmbpf_compiler::core::valid]:
+    Source: 'compiler/src/core.rs', lines 35:0-73:1 -/
+def core.valid (i : core.Insn) : RustM Bool := do
   let c ← lift (i.op &&& 7#u8)
   let k ← i.op >>> 4#i32
   let i1 ← lift (i.op &&& 8#u8)
-  let b ← writes_dst i.op
-  let b1 ← writes_src i
-  let b2 ← registers i.dst i.src b b1
+  let b ← core.writes_dst i.op
+  let b1 ← core.writes_src i
+  let b2 ← core.registers i.dst i.src b b1
   if b2
   then
     if i1 != 0#u8
@@ -7710,9 +666,9 @@ def valid (i : Insn) : RustM Bool := do
         | _ => ok false
   else ok false
 
-/-- [llvmbpf_compiler::target]:
-    Source: 'compiler/src/lib.rs', lines 90:0-97:1 -/
-def target (i : Insn) (pc : Std.Usize) : RustM Std.I64 := do
+/-- [llvmbpf_compiler::core::target]:
+    Source: 'compiler/src/core.rs', lines 75:0-82:1 -/
+def core.target (i : core.Insn) (pc : Std.Usize) : RustM Std.I64 := do
   let delta ←
     if i.op = 6#u8
     then ok (IScalar.cast .I64 i.imm)
@@ -7724,18 +680,18 @@ def target (i : Insn) (pc : Std.Usize) : RustM Std.I64 := do
   let i2 ← i1 + 1#i64
   i2 + delta
 
-/-- [llvmbpf_compiler::target_ok]:
-    Source: 'compiler/src/lib.rs', lines 99:0-101:1
+/-- [llvmbpf_compiler::core::target_ok]:
+    Source: 'compiler/src/core.rs', lines 84:0-86:1
     Visibility: public -/
-def target_ok (t : Std.I64) (n : Std.Usize) : RustM Bool := do
+def core.target_ok (t : Std.I64) (n : Std.Usize) : RustM Bool := do
   if t >= 0#i64
   then let i ← lift (UScalar.hcast .I64 n)
        ok (t < i)
   else ok false
 
-/-- [llvmbpf_compiler::stack_bounds]:
-    Source: 'compiler/src/lib.rs', lines 103:0-105:1 -/
-def stack_bounds (off : Std.I16) (size : Std.I32) : RustM Bool := do
+/-- [llvmbpf_compiler::core::stack_bounds]:
+    Source: 'compiler/src/core.rs', lines 88:0-90:1 -/
+def core.stack_bounds (off : Std.I16) (size : Std.I32) : RustM Bool := do
   let i ← lift (IScalar.cast .I32 off)
   if i >= (-512)#i32
   then
@@ -7744,72 +700,89 @@ def stack_bounds (off : Std.I16) (size : Std.I32) : RustM Bool := do
     ok (i2 <= 0#i32)
   else ok false
 
-/-- [llvmbpf_compiler::stack_access_ok]:
-    Source: 'compiler/src/lib.rs', lines 109:0-122:1 -/
-def stack_access_ok (i : Insn) : RustM Bool := do
+/-- [llvmbpf_compiler::core::stack_access_ok]:
+    Source: 'compiler/src/core.rs', lines 94:0-107:1 -/
+def core.stack_access_ok (i : core.Insn) : RustM Bool := do
   match i.op with
-  | 113#uscalar => if i.src != 10#u8
-                   then ok true
-                   else stack_bounds i.off 1#i32
-  | 145#uscalar => if i.src != 10#u8
-                   then ok true
-                   else stack_bounds i.off 1#i32
-  | 105#uscalar => if i.src != 10#u8
-                   then ok true
-                   else stack_bounds i.off 2#i32
-  | 137#uscalar => if i.src != 10#u8
-                   then ok true
-                   else stack_bounds i.off 2#i32
-  | 97#uscalar => if i.src != 10#u8
-                  then ok true
-                  else stack_bounds i.off 4#i32
-  | 129#uscalar => if i.src != 10#u8
-                   then ok true
-                   else stack_bounds i.off 4#i32
-  | 121#uscalar => if i.src != 10#u8
-                   then ok true
-                   else stack_bounds i.off 8#i32
-  | 114#uscalar => if i.dst != 10#u8
-                   then ok true
-                   else stack_bounds i.off 1#i32
-  | 115#uscalar => if i.dst != 10#u8
-                   then ok true
-                   else stack_bounds i.off 1#i32
-  | 106#uscalar => if i.dst != 10#u8
-                   then ok true
-                   else stack_bounds i.off 2#i32
-  | 107#uscalar => if i.dst != 10#u8
-                   then ok true
-                   else stack_bounds i.off 2#i32
-  | 98#uscalar => if i.dst != 10#u8
-                  then ok true
-                  else stack_bounds i.off 4#i32
-  | 99#uscalar => if i.dst != 10#u8
-                  then ok true
-                  else stack_bounds i.off 4#i32
-  | 195#uscalar => if i.dst != 10#u8
-                   then ok true
-                   else stack_bounds i.off 4#i32
-  | 122#uscalar => if i.dst != 10#u8
-                   then ok true
-                   else stack_bounds i.off 8#i32
-  | 123#uscalar => if i.dst != 10#u8
-                   then ok true
-                   else stack_bounds i.off 8#i32
-  | 219#uscalar => if i.dst != 10#u8
-                   then ok true
-                   else stack_bounds i.off 8#i32
+  | 113#uscalar =>
+    if i.src != 10#u8
+    then ok true
+    else core.stack_bounds i.off 1#i32
+  | 145#uscalar =>
+    if i.src != 10#u8
+    then ok true
+    else core.stack_bounds i.off 1#i32
+  | 105#uscalar =>
+    if i.src != 10#u8
+    then ok true
+    else core.stack_bounds i.off 2#i32
+  | 137#uscalar =>
+    if i.src != 10#u8
+    then ok true
+    else core.stack_bounds i.off 2#i32
+  | 97#uscalar =>
+    if i.src != 10#u8
+    then ok true
+    else core.stack_bounds i.off 4#i32
+  | 129#uscalar =>
+    if i.src != 10#u8
+    then ok true
+    else core.stack_bounds i.off 4#i32
+  | 121#uscalar =>
+    if i.src != 10#u8
+    then ok true
+    else core.stack_bounds i.off 8#i32
+  | 114#uscalar =>
+    if i.dst != 10#u8
+    then ok true
+    else core.stack_bounds i.off 1#i32
+  | 115#uscalar =>
+    if i.dst != 10#u8
+    then ok true
+    else core.stack_bounds i.off 1#i32
+  | 106#uscalar =>
+    if i.dst != 10#u8
+    then ok true
+    else core.stack_bounds i.off 2#i32
+  | 107#uscalar =>
+    if i.dst != 10#u8
+    then ok true
+    else core.stack_bounds i.off 2#i32
+  | 98#uscalar =>
+    if i.dst != 10#u8
+    then ok true
+    else core.stack_bounds i.off 4#i32
+  | 99#uscalar =>
+    if i.dst != 10#u8
+    then ok true
+    else core.stack_bounds i.off 4#i32
+  | 195#uscalar =>
+    if i.dst != 10#u8
+    then ok true
+    else core.stack_bounds i.off 4#i32
+  | 122#uscalar =>
+    if i.dst != 10#u8
+    then ok true
+    else core.stack_bounds i.off 8#i32
+  | 123#uscalar =>
+    if i.dst != 10#u8
+    then ok true
+    else core.stack_bounds i.off 8#i32
+  | 219#uscalar =>
+    if i.dst != 10#u8
+    then ok true
+    else core.stack_bounds i.off 8#i32
   | _ => ok true
 
-/-- [llvmbpf_compiler::valid_at]:
-    Source: 'compiler/src/lib.rs', lines 124:0-147:1 -/
-def valid_at
+/-- [llvmbpf_compiler::core::valid_at]:
+    Source: 'compiler/src/core.rs', lines 109:0-132:1 -/
+def core.valid_at
   (b : Slice Std.U8) (pc : Std.Usize) (n : Std.Usize) : RustM Bool := do
-  let i ← decode b pc
-  let b1 ← valid i
+  let i ← core.decode b pc
+  let b1 ← core.valid i
   if b1
   then
-    let b2 ← stack_access_ok i
+    let b2 ← core.stack_access_ok i
     if b2
     then
       if i.op = 24#u8
@@ -7819,7 +792,7 @@ def valid_at
         then ok false
         else
           let i2 ← pc + 1#usize
-          let hi ← decode b i2
+          let hi ← core.decode b i2
           if hi.op = 0#u8
           then
             if hi.dst = 0#u8
@@ -7848,8 +821,8 @@ def valid_at
                        then ok true
                        else ok (i.op = 6#u8)
               else
-                let t ← target i pc
-                let b3 ← target_ok t n
+                let t ← core.target i pc
+                let b3 ← core.target_ok t n
                 if b3
                 then
                   let i1 ← lift (IScalar.hcast .Usize t)
@@ -7869,8 +842,8 @@ def valid_at
                            else ok (i.op = 6#u8)
                 else ok false
             else
-              let t ← target i pc
-              let b3 ← target_ok t n
+              let t ← core.target i pc
+              let b3 ← core.target_ok t n
               if b3
               then
                 let i1 ← lift (IScalar.hcast .Usize t)
@@ -7918,8 +891,8 @@ def valid_at
                          then ok true
                          else ok (i.op = 6#u8)
                 else
-                  let t ← target i pc
-                  let b3 ← target_ok t n
+                  let t ← core.target i pc
+                  let b3 ← core.target_ok t n
                   if b3
                   then
                     let i1 ← lift (IScalar.hcast .Usize t)
@@ -7939,8 +912,8 @@ def valid_at
                              else ok (i.op = 6#u8)
                   else ok false
               else
-                let t ← target i pc
-                let b3 ← target_ok t n
+                let t ← core.target i pc
+                let b3 ← core.target_ok t n
                 if b3
                 then
                   let i1 ← lift (IScalar.hcast .Usize t)
@@ -7982,11 +955,11 @@ def valid_at
     else ok false
   else ok false
 
-/-- [llvmbpf_compiler::valid_prog]: loop body 0:
-    Source: 'compiler/src/lib.rs', lines 1:0-156:5
+/-- [llvmbpf_compiler::core::valid_prog]: loop body 0:
+    Source: 'compiler/src/core.rs', lines 138:4-141:5
     Visibility: public -/
 @[rust_loop_body]
-def valid_prog_loop.body
+def core.valid_prog_loop.body
   (b : Slice Std.U8) (n : Std.Usize) (ok1 : Bool) (pc : Std.Usize) :
   RustM (ControlFlow (Bool × Std.Usize) Bool)
   := do
@@ -7994,7 +967,7 @@ def valid_prog_loop.body
   then
     if ok1
     then
-      let ok2 ← valid_at b pc n
+      let ok2 ← core.valid_at b pc n
       let i ← pc * 8#usize
       let i1 ← Slice.index_usize b i
       let i2 ← if i1 = 24#u8
@@ -8005,22 +978,22 @@ def valid_prog_loop.body
     else ok (done ok1)
   else ok (done ok1)
 
-/-- [llvmbpf_compiler::valid_prog]: loop 0:
-    Source: 'compiler/src/lib.rs', lines 1:0-156:5
+/-- [llvmbpf_compiler::core::valid_prog]: loop 0:
+    Source: 'compiler/src/core.rs', lines 138:4-141:5
     Visibility: public -/
 @[rust_loop]
-def valid_prog_loop
+def core.valid_prog_loop
   (b : Slice Std.U8) (n : Std.Usize) (ok1 : Bool) (pc : Std.Usize) :
   RustM Bool
   := do
   loop
-    (fun (ok2, pc1) => valid_prog_loop.body b n ok2 pc1)
+    (fun (ok2, pc1) => core.valid_prog_loop.body b n ok2 pc1)
     (ok1, pc)
 
-/-- [llvmbpf_compiler::valid_prog]:
-    Source: 'compiler/src/lib.rs', lines 149:0-158:1
+/-- [llvmbpf_compiler::core::valid_prog]:
+    Source: 'compiler/src/core.rs', lines 134:0-143:1
     Visibility: public -/
-def valid_prog (b : Slice Std.U8) : RustM Bool := do
+def core.valid_prog (b : Slice Std.U8) : RustM Bool := do
   let i ← core.slice.Slice.len b
   let n ← i / 8#usize
   let i1 ← lift (i &&& 7#usize)
@@ -8030,53 +1003,191 @@ def valid_prog (b : Slice Std.U8) : RustM Bool := do
          then ok (n <= 1000000#usize)
          else ok false
     else ok false
-  valid_prog_loop b n ok1 0#usize
+  core.valid_prog_loop b n ok1 0#usize
 
-/-- Trait implementation: [llvmbpf_compiler::{impl core::clone::Clone for llvmbpf_compiler::Arg}]
-    Source: 'compiler/src/lib.rs', lines 160:9-160:14 -/
+/-- [llvmbpf_compiler::core::{impl core::clone::Clone for llvmbpf_compiler::core::Arg}::clone]:
+    Source: 'compiler/src/core.rs', lines 145:9-145:14
+    Visibility: public -/
+def core.Arg.Insts.CoreCloneClone.clone
+  (self : core.Arg) : RustM core.Arg := do
+  match self with
+  | core.Arg.Reg __self_0 =>
+    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
+    ok (core.Arg.Reg i)
+  | core.Arg.Imm __self_0 =>
+    let i ← core.I32.Insts.CoreCloneClone.clone __self_0
+    ok (core.Arg.Imm i)
+
+/-- Trait implementation: [llvmbpf_compiler::core::{impl core::clone::Clone for llvmbpf_compiler::core::Arg}]
+    Source: 'compiler/src/core.rs', lines 145:9-145:14 -/
 @[reducible]
-impl_def Arg.Insts.CoreCloneClone : core.clone.Clone Arg := {
-  clone := Arg.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default Arg.Insts.CoreCloneClone
+impl_def core.Arg.Insts.CoreCloneClone : core.clone.Clone core.Arg := {
+  clone := core.Arg.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    core.Arg.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [llvmbpf_compiler::{impl core::clone::Clone for llvmbpf_compiler::Alu}]
-    Source: 'compiler/src/lib.rs', lines 165:9-165:14 -/
+/-- [llvmbpf_compiler::core::{impl core::clone::Clone for llvmbpf_compiler::core::Alu}::clone]:
+    Source: 'compiler/src/core.rs', lines 150:9-150:14
+    Visibility: public -/
+def core.Alu.Insts.CoreCloneClone.clone
+  (self : core.Alu) : RustM core.Alu := do
+  match self with
+  | core.Alu.Add => ok core.Alu.Add
+  | core.Alu.Sub => ok core.Alu.Sub
+  | core.Alu.Mul => ok core.Alu.Mul
+  | core.Alu.Div __self_0 __self_1 =>
+    let b ← core.Bool.Insts.CoreCloneClone.clone __self_0
+    let b1 ← core.Bool.Insts.CoreCloneClone.clone __self_1
+    ok (core.Alu.Div b b1)
+  | core.Alu.Or => ok core.Alu.Or
+  | core.Alu.And => ok core.Alu.And
+  | core.Alu.Lsh => ok core.Alu.Lsh
+  | core.Alu.Rsh => ok core.Alu.Rsh
+  | core.Alu.Neg => ok core.Alu.Neg
+  | core.Alu.Xor => ok core.Alu.Xor
+  | core.Alu.Mov => ok core.Alu.Mov
+  | core.Alu.Sx __self_0 =>
+    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
+    ok (core.Alu.Sx i)
+  | core.Alu.Arsh => ok core.Alu.Arsh
+
+/-- Trait implementation: [llvmbpf_compiler::core::{impl core::clone::Clone for llvmbpf_compiler::core::Alu}]
+    Source: 'compiler/src/core.rs', lines 150:9-150:14 -/
 @[reducible]
-impl_def Alu.Insts.CoreCloneClone : core.clone.Clone Alu := {
-  clone := Alu.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default Alu.Insts.CoreCloneClone
+impl_def core.Alu.Insts.CoreCloneClone : core.clone.Clone core.Alu := {
+  clone := core.Alu.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    core.Alu.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [llvmbpf_compiler::{impl core::clone::Clone for llvmbpf_compiler::Pred}]
-    Source: 'compiler/src/lib.rs', lines 181:9-181:14 -/
+/-- [llvmbpf_compiler::core::{impl core::clone::Clone for llvmbpf_compiler::core::Pred}::clone]:
+    Source: 'compiler/src/core.rs', lines 166:9-166:14
+    Visibility: public -/
+def core.Pred.Insts.CoreCloneClone.clone
+  (self : core.Pred) : RustM core.Pred := do
+  match self with
+  | core.Pred.Eq => ok core.Pred.Eq
+  | core.Pred.Ne => ok core.Pred.Ne
+  | core.Pred.Ugt => ok core.Pred.Ugt
+  | core.Pred.Uge => ok core.Pred.Uge
+  | core.Pred.Ult => ok core.Pred.Ult
+  | core.Pred.Ule => ok core.Pred.Ule
+  | core.Pred.Sgt => ok core.Pred.Sgt
+  | core.Pred.Sge => ok core.Pred.Sge
+  | core.Pred.Slt => ok core.Pred.Slt
+  | core.Pred.Sle => ok core.Pred.Sle
+  | core.Pred.Set => ok core.Pred.Set
+
+/-- Trait implementation: [llvmbpf_compiler::core::{impl core::clone::Clone for llvmbpf_compiler::core::Pred}]
+    Source: 'compiler/src/core.rs', lines 166:9-166:14 -/
 @[reducible]
-impl_def Pred.Insts.CoreCloneClone : core.clone.Clone Pred := {
-  clone := Pred.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default Pred.Insts.CoreCloneClone
+impl_def core.Pred.Insts.CoreCloneClone : core.clone.Clone core.Pred := {
+  clone := core.Pred.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    core.Pred.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [llvmbpf_compiler::{impl core::clone::Clone for llvmbpf_compiler::Rmw}]
-    Source: 'compiler/src/lib.rs', lines 195:9-195:14 -/
+/-- [llvmbpf_compiler::core::{impl core::clone::Clone for llvmbpf_compiler::core::Rmw}::clone]:
+    Source: 'compiler/src/core.rs', lines 180:9-180:14
+    Visibility: public -/
+def core.Rmw.Insts.CoreCloneClone.clone
+  (self : core.Rmw) : RustM core.Rmw := do
+  match self with
+  | core.Rmw.Add => ok core.Rmw.Add
+  | core.Rmw.Or => ok core.Rmw.Or
+  | core.Rmw.And => ok core.Rmw.And
+  | core.Rmw.Xor => ok core.Rmw.Xor
+  | core.Rmw.Xchg => ok core.Rmw.Xchg
+  | core.Rmw.Cmp => ok core.Rmw.Cmp
+
+/-- Trait implementation: [llvmbpf_compiler::core::{impl core::clone::Clone for llvmbpf_compiler::core::Rmw}]
+    Source: 'compiler/src/core.rs', lines 180:9-180:14 -/
 @[reducible]
-impl_def Rmw.Insts.CoreCloneClone : core.clone.Clone Rmw := {
-  clone := Rmw.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default Rmw.Insts.CoreCloneClone
+impl_def core.Rmw.Insts.CoreCloneClone : core.clone.Clone core.Rmw := {
+  clone := core.Rmw.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    core.Rmw.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [llvmbpf_compiler::{impl core::clone::Clone for llvmbpf_compiler::Bpf}]
-    Source: 'compiler/src/lib.rs', lines 204:9-204:14 -/
+/-- [llvmbpf_compiler::core::{impl core::clone::Clone for llvmbpf_compiler::core::Bpf}::clone]:
+    Source: 'compiler/src/core.rs', lines 189:9-189:14
+    Visibility: public -/
+def core.Bpf.Insts.CoreCloneClone.clone
+  (self : core.Bpf) : RustM core.Bpf := do
+  match self with
+  | core.Bpf.Arithmetic __self_0 __self_1 __self_2 __self_3 =>
+    let b ← core.Bool.Insts.CoreCloneClone.clone __self_0
+    let a ← core.Alu.Insts.CoreCloneClone.clone __self_1
+    let i ← core.U8.Insts.CoreCloneClone.clone __self_2
+    let a1 ← core.Arg.Insts.CoreCloneClone.clone __self_3
+    ok (core.Bpf.Arithmetic b a i a1)
+  | core.Bpf.Endian __self_0 __self_1 __self_2 =>
+    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
+    let i1 ← core.U8.Insts.CoreCloneClone.clone __self_1
+    let b ← core.Bool.Insts.CoreCloneClone.clone __self_2
+    ok (core.Bpf.Endian i i1 b)
+  | core.Bpf.Branch __self_0 __self_1 __self_2 __self_3 __self_4 =>
+    let b ← core.Bool.Insts.CoreCloneClone.clone __self_0
+    let p ← core.Pred.Insts.CoreCloneClone.clone __self_1
+    let i ← core.U8.Insts.CoreCloneClone.clone __self_2
+    let a ← core.Arg.Insts.CoreCloneClone.clone __self_3
+    let i1 ← core.Usize.Insts.CoreCloneClone.clone __self_4
+    ok (core.Bpf.Branch b p i a i1)
+  | core.Bpf.Jump __self_0 =>
+    let i ← core.Usize.Insts.CoreCloneClone.clone __self_0
+    ok (core.Bpf.Jump i)
+  | core.Bpf.Load __self_0 __self_1 __self_2 __self_3 __self_4 =>
+    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
+    let i1 ← core.U8.Insts.CoreCloneClone.clone __self_1
+    let i2 ← core.I16.Insts.CoreCloneClone.clone __self_2
+    let i3 ← core.U8.Insts.CoreCloneClone.clone __self_3
+    let b ← core.Bool.Insts.CoreCloneClone.clone __self_4
+    ok (core.Bpf.Load i i1 i2 i3 b)
+  | core.Bpf.Store __self_0 __self_1 __self_2 __self_3 =>
+    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
+    let i1 ← core.I16.Insts.CoreCloneClone.clone __self_1
+    let i2 ← core.U8.Insts.CoreCloneClone.clone __self_2
+    let a ← core.Arg.Insts.CoreCloneClone.clone __self_3
+    ok (core.Bpf.Store i i1 i2 a)
+  | core.Bpf.Atomic __self_0 __self_1 __self_2 __self_3 __self_4 __self_5 =>
+    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
+    let i1 ← core.I16.Insts.CoreCloneClone.clone __self_1
+    let b ← core.Bool.Insts.CoreCloneClone.clone __self_2
+    let i2 ← core.U8.Insts.CoreCloneClone.clone __self_3
+    let r ← core.Rmw.Insts.CoreCloneClone.clone __self_4
+    let b1 ← core.Bool.Insts.CoreCloneClone.clone __self_5
+    ok (core.Bpf.Atomic i i1 b i2 r b1)
+  | core.Bpf.Immediate __self_0 __self_1 =>
+    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
+    let i1 ← core.I64.Insts.CoreCloneClone.clone __self_1
+    ok (core.Bpf.Immediate i i1)
+  | core.Bpf.Slot __self_0 __self_1 =>
+    let i ← core.U8.Insts.CoreCloneClone.clone __self_0
+    let i1 ← core.U32.Insts.CoreCloneClone.clone __self_1
+    ok (core.Bpf.Slot i i1)
+  | core.Bpf.Helper __self_0 =>
+    let i ← core.U32.Insts.CoreCloneClone.clone __self_0
+    ok (core.Bpf.Helper i)
+  | core.Bpf.Local __self_0 =>
+    let i ← core.Usize.Insts.CoreCloneClone.clone __self_0
+    ok (core.Bpf.Local i)
+  | core.Bpf.Exit => ok core.Bpf.Exit
+
+/-- Trait implementation: [llvmbpf_compiler::core::{impl core::clone::Clone for llvmbpf_compiler::core::Bpf}]
+    Source: 'compiler/src/core.rs', lines 189:9-189:14 -/
 @[reducible]
-impl_def Bpf.Insts.CoreCloneClone : core.clone.Clone Bpf := {
-  clone := Bpf.Insts.CoreCloneClone.clone
-  clone_from := core.clone.Clone.clone_from.default Bpf.Insts.CoreCloneClone
+impl_def core.Bpf.Insts.CoreCloneClone : core.clone.Clone core.Bpf := {
+  clone := core.Bpf.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    core.Bpf.Insts.CoreCloneClone
 }
 
-/-- [llvmbpf_compiler::instruction]:
-    Source: 'compiler/src/lib.rs', lines 219:0-311:1 -/
-def instruction
-  (b : Slice Std.U8) (pc : Std.Usize) (slot : Std.U32) : RustM Bpf := do
-  let i ← decode b pc
+/-- [llvmbpf_compiler::core::instruction]:
+    Source: 'compiler/src/core.rs', lines 204:0-296:1 -/
+def core.instruction
+  (b : Slice Std.U8) (pc : Std.Usize) (slot : Std.U32) : RustM core.Bpf := do
+  let i ← core.decode b pc
   let c ← lift (i.op &&& 7#u8)
   let k ← i.op >>> 4#i32
   let i1 ← lift (i.op &&& 24#u8)
@@ -8088,161 +1199,608 @@ def instruction
     | _ => ok 64#u8
   let x ←
     if c = 1#u8
-    then ok (Arg.Reg i.src)
+    then ok (core.Arg.Reg i.src)
     else
       if c = 3#u8
-      then ok (Arg.Reg i.src)
+      then ok (core.Arg.Reg i.src)
       else
         if c != 2#u8
         then
           do
           let i2 ← lift (i.op &&& 8#u8)
           if i2 != 0#u8
-          then ok (Arg.Reg i.src)
-          else ok (Arg.Imm i.imm)
-        else ok (Arg.Imm i.imm)
+          then ok (core.Arg.Reg i.src)
+          else ok (core.Arg.Imm i.imm)
+        else ok (core.Arg.Imm i.imm)
   match i.op with
   | 24#uscalar =>
     if i.src = 0#u8
     then
       let i2 ← pc + 1#usize
-      let hi ← decode b i2
+      let hi ← core.decode b i2
       let i3 ← lift (IScalar.cast .I64 hi.imm)
       let i4 ← i3 <<< 32#i32
       let i5 ← lift (IScalar.hcast .U32 i.imm)
       let i6 ← lift (UScalar.hcast .I64 i5)
       let i7 ← lift (i4 ||| i6)
-      ok (Bpf.Immediate i.dst i7)
-    else ok (Bpf.Slot i.dst slot)
-  | 149#uscalar => ok Bpf.Exit
+      ok (core.Bpf.Immediate i.dst i7)
+    else ok (core.Bpf.Slot i.dst slot)
+  | 149#uscalar => ok core.Bpf.Exit
   | 5#uscalar =>
-    let i2 ← target i pc
+    let i2 ← core.target i pc
     let i3 ← lift (IScalar.hcast .Usize i2)
-    ok (Bpf.Jump i3)
+    ok (core.Bpf.Jump i3)
   | 6#uscalar =>
-    let i2 ← target i pc
+    let i2 ← core.target i pc
     let i3 ← lift (IScalar.hcast .Usize i2)
-    ok (Bpf.Jump i3)
+    ok (core.Bpf.Jump i3)
   | 133#uscalar =>
     if i.src = 1#u8
     then
-      let i2 ← target i pc
+      let i2 ← core.target i pc
       let i3 ← lift (IScalar.hcast .Usize i2)
-      ok (Bpf.Local i3)
+      ok (core.Bpf.Local i3)
     else let i2 ← lift (IScalar.hcast .U32 i.imm)
-         ok (Bpf.Helper i2)
+         ok (core.Bpf.Helper i2)
   | 212#uscalar =>
     let i2 ← lift (IScalar.hcast .U8 i.imm)
-    ok (Bpf.Endian i.dst i2 (i.op != 212#u8))
+    ok (core.Bpf.Endian i.dst i2 (i.op != 212#u8))
   | 220#uscalar =>
     let i2 ← lift (IScalar.hcast .U8 i.imm)
-    ok (Bpf.Endian i.dst i2 (i.op != 212#u8))
+    ok (core.Bpf.Endian i.dst i2 (i.op != 212#u8))
   | 215#uscalar =>
     let i2 ← lift (IScalar.hcast .U8 i.imm)
-    ok (Bpf.Endian i.dst i2 (i.op != 212#u8))
+    ok (core.Bpf.Endian i.dst i2 (i.op != 212#u8))
   | 195#uscalar =>
     let i2 ← i.imm >>> 4#i32
     let op ←
       match i2 with
-      | 0#iscalar => ok Rmw.Add
-      | 4#iscalar => ok Rmw.Or
-      | 5#iscalar => ok Rmw.And
-      | 10#iscalar => ok Rmw.Xor
-      | 14#iscalar => ok Rmw.Xchg
-      | _ => ok Rmw.Cmp
+      | 0#iscalar => ok core.Rmw.Add
+      | 4#iscalar => ok core.Rmw.Or
+      | 5#iscalar => ok core.Rmw.And
+      | 10#iscalar => ok core.Rmw.Xor
+      | 14#iscalar => ok core.Rmw.Xchg
+      | _ => ok core.Rmw.Cmp
     let i3 ← lift (i.imm &&& 1#i32)
-    ok (Bpf.Atomic i.dst i.off (w = 64#u8) i.src op (i3 != 0#i32))
+    ok (core.Bpf.Atomic i.dst i.off (w = 64#u8) i.src op (i3 != 0#i32))
   | 219#uscalar =>
     let i2 ← i.imm >>> 4#i32
     let op ←
       match i2 with
-      | 0#iscalar => ok Rmw.Add
-      | 4#iscalar => ok Rmw.Or
-      | 5#iscalar => ok Rmw.And
-      | 10#iscalar => ok Rmw.Xor
-      | 14#iscalar => ok Rmw.Xchg
-      | _ => ok Rmw.Cmp
+      | 0#iscalar => ok core.Rmw.Add
+      | 4#iscalar => ok core.Rmw.Or
+      | 5#iscalar => ok core.Rmw.And
+      | 10#iscalar => ok core.Rmw.Xor
+      | 14#iscalar => ok core.Rmw.Xchg
+      | _ => ok core.Rmw.Cmp
     let i3 ← lift (i.imm &&& 1#i32)
-    ok (Bpf.Atomic i.dst i.off (w = 64#u8) i.src op (i3 != 0#i32))
+    ok (core.Bpf.Atomic i.dst i.off (w = 64#u8) i.src op (i3 != 0#i32))
   | _ =>
     match c with
     | 1#uscalar =>
       let i2 ← lift (i.op &&& 128#u8)
-      ok (Bpf.Load i.dst i.src i.off w (i2 != 0#u8))
-    | 2#uscalar => ok (Bpf.Store i.dst i.off w x)
-    | 3#uscalar => ok (Bpf.Store i.dst i.off w x)
+      ok (core.Bpf.Load i.dst i.src i.off w (i2 != 0#u8))
+    | 2#uscalar => ok (core.Bpf.Store i.dst i.off w x)
+    | 3#uscalar => ok (core.Bpf.Store i.dst i.off w x)
     | 4#uscalar =>
       let op ←
         match k with
-        | 0#uscalar => ok Alu.Add
-        | 1#uscalar => ok Alu.Sub
-        | 2#uscalar => ok Alu.Mul
-        | 3#uscalar => ok (Alu.Div (i.off = 1#i16) (k = 9#u8))
-        | 9#uscalar => ok (Alu.Div (i.off = 1#i16) (k = 9#u8))
-        | 4#uscalar => ok Alu.Or
-        | 5#uscalar => ok Alu.And
-        | 6#uscalar => ok Alu.Lsh
-        | 7#uscalar => ok Alu.Rsh
-        | 8#uscalar => ok Alu.Neg
-        | 10#uscalar => ok Alu.Xor
+        | 0#uscalar => ok core.Alu.Add
+        | 1#uscalar => ok core.Alu.Sub
+        | 2#uscalar => ok core.Alu.Mul
+        | 3#uscalar => ok (core.Alu.Div (i.off = 1#i16) (k = 9#u8))
+        | 9#uscalar => ok (core.Alu.Div (i.off = 1#i16) (k = 9#u8))
+        | 4#uscalar => ok core.Alu.Or
+        | 5#uscalar => ok core.Alu.And
+        | 6#uscalar => ok core.Alu.Lsh
+        | 7#uscalar => ok core.Alu.Rsh
+        | 8#uscalar => ok core.Alu.Neg
+        | 10#uscalar => ok core.Alu.Xor
         | 11#uscalar =>
           if i.off = 0#i16
-          then ok Alu.Mov
+          then ok core.Alu.Mov
           else do
                let i2 ← lift (IScalar.hcast .U8 i.off)
-               ok (Alu.Sx i2)
-        | _ => ok Alu.Arsh
-      ok (Bpf.Arithmetic (c = 7#u8) op i.dst x)
+               ok (core.Alu.Sx i2)
+        | _ => ok core.Alu.Arsh
+      ok (core.Bpf.Arithmetic (c = 7#u8) op i.dst x)
     | 7#uscalar =>
       let op ←
         match k with
-        | 0#uscalar => ok Alu.Add
-        | 1#uscalar => ok Alu.Sub
-        | 2#uscalar => ok Alu.Mul
-        | 3#uscalar => ok (Alu.Div (i.off = 1#i16) (k = 9#u8))
-        | 9#uscalar => ok (Alu.Div (i.off = 1#i16) (k = 9#u8))
-        | 4#uscalar => ok Alu.Or
-        | 5#uscalar => ok Alu.And
-        | 6#uscalar => ok Alu.Lsh
-        | 7#uscalar => ok Alu.Rsh
-        | 8#uscalar => ok Alu.Neg
-        | 10#uscalar => ok Alu.Xor
+        | 0#uscalar => ok core.Alu.Add
+        | 1#uscalar => ok core.Alu.Sub
+        | 2#uscalar => ok core.Alu.Mul
+        | 3#uscalar => ok (core.Alu.Div (i.off = 1#i16) (k = 9#u8))
+        | 9#uscalar => ok (core.Alu.Div (i.off = 1#i16) (k = 9#u8))
+        | 4#uscalar => ok core.Alu.Or
+        | 5#uscalar => ok core.Alu.And
+        | 6#uscalar => ok core.Alu.Lsh
+        | 7#uscalar => ok core.Alu.Rsh
+        | 8#uscalar => ok core.Alu.Neg
+        | 10#uscalar => ok core.Alu.Xor
         | 11#uscalar =>
           if i.off = 0#i16
-          then ok Alu.Mov
+          then ok core.Alu.Mov
           else do
                let i2 ← lift (IScalar.hcast .U8 i.off)
-               ok (Alu.Sx i2)
-        | _ => ok Alu.Arsh
-      ok (Bpf.Arithmetic (c = 7#u8) op i.dst x)
+               ok (core.Alu.Sx i2)
+        | _ => ok core.Alu.Arsh
+      ok (core.Bpf.Arithmetic (c = 7#u8) op i.dst x)
     | _ =>
       let pred ←
         match k with
-        | 1#uscalar => ok Pred.Eq
-        | 2#uscalar => ok Pred.Ugt
-        | 3#uscalar => ok Pred.Uge
-        | 4#uscalar => ok Pred.Set
-        | 5#uscalar => ok Pred.Ne
-        | 6#uscalar => ok Pred.Sgt
-        | 7#uscalar => ok Pred.Sge
-        | 10#uscalar => ok Pred.Ult
-        | 11#uscalar => ok Pred.Ule
-        | 12#uscalar => ok Pred.Slt
-        | _ => ok Pred.Sle
-      let i2 ← target i pc
+        | 1#uscalar => ok core.Pred.Eq
+        | 2#uscalar => ok core.Pred.Ugt
+        | 3#uscalar => ok core.Pred.Uge
+        | 4#uscalar => ok core.Pred.Set
+        | 5#uscalar => ok core.Pred.Ne
+        | 6#uscalar => ok core.Pred.Sgt
+        | 7#uscalar => ok core.Pred.Sge
+        | 10#uscalar => ok core.Pred.Ult
+        | 11#uscalar => ok core.Pred.Ule
+        | 12#uscalar => ok core.Pred.Slt
+        | _ => ok core.Pred.Sle
+      let i2 ← core.target i pc
       let i3 ← lift (IScalar.hcast .Usize i2)
-      ok (Bpf.Branch (c = 5#u8) pred i.dst x i3)
+      ok (core.Bpf.Branch (c = 5#u8) pred i.dst x i3)
 
-/-- [llvmbpf_compiler::decode_program]: loop body 0:
-    Source: 'compiler/src/lib.rs', lines 667:4-685:5
+/-- [llvmbpf_compiler::core::inputs]:
+    Source: 'compiler/src/core.rs', lines 382:0-393:1 -/
+def core.inputs
+  (wide : Bool) (d : Std.U8) (x : core.Arg) :
+  RustM (Array core.IrOp 4#usize)
+  := do
+  if wide
+  then
+    ok
+      (Array.make 4#usize [
+        core.IrOp.Read core.V.A (core.Arg.Reg d), core.IrOp.Read core.V.B x,
+        core.IrOp.Skip, core.IrOp.Skip
+        ])
+  else
+    ok
+      (Array.make 4#usize [
+        core.IrOp.Read core.V.X (core.Arg.Reg d), core.IrOp.Read core.V.Y x,
+        core.IrOp.Trunc core.V.A 64#u8 core.V.X 32#u8, core.IrOp.Trunc core.V.B
+        64#u8 core.V.Y 32#u8
+        ])
+
+/-- [llvmbpf_compiler::core::result]:
+    Source: 'compiler/src/core.rs', lines 394:0-400:1 -/
+def core.result
+  (d : Std.U8) (w : Std.U8) (v : core.V) (sign : Bool) (step : Std.U8) :
+  RustM (Array core.IrOp 4#usize)
+  := do
+  if w = 64#u8
+  then
+    ok
+      (Array.make 4#usize [
+        core.IrOp.Skip, core.IrOp.Write d v, core.IrOp.Next step,
+        core.IrOp.Skip
+        ])
+  else
+    ok
+      (Array.make 4#usize [
+        core.IrOp.Extend core.V.Z sign w v 64#u8, core.IrOp.Write d core.V.Z,
+        core.IrOp.Next step, core.IrOp.Skip
+        ])
+
+/-- [llvmbpf_compiler::core::calculation]:
+    Source: 'compiler/src/core.rs', lines 401:0-461:1 -/
+def core.calculation
+  (op : core.Alu) (w : Std.U8) : RustM (Array core.IrOp 8#usize) := do
+  let mask ← if w = 64#u8
+               then ok core.V.Mask64
+               else ok core.V.Mask32
+  match op with
+  | core.Alu.Add =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Skip, core.IrOp.Binary core.V.Q core.Bin.Add w core.V.A
+        core.V.B, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+        ])
+  | core.Alu.Sub =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Skip, core.IrOp.Binary core.V.Q core.Bin.Sub w core.V.A
+        core.V.B, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+        ])
+  | core.Alu.Mul =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Skip, core.IrOp.Binary core.V.Q core.Bin.Mul w core.V.A
+        core.V.B, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+        ])
+  | core.Alu.Div s r =>
+    let div ←
+      if s
+      then if r
+           then ok core.Bin.Srem
+           else ok core.Bin.Sdiv
+      else if r
+           then ok core.Bin.Urem
+           else ok core.Bin.Udiv
+    let min ← if w = 64#u8
+                then ok core.V.Min64
+                else ok core.V.Min32
+    let io ←
+      if s
+      then ok (core.IrOp.Compare core.V.D core.Pred.Eq w core.V.A min)
+      else ok core.IrOp.Skip
+    let io1 ←
+      if s
+      then ok (core.IrOp.Compare core.V.E core.Pred.Eq w core.V.B core.V.Minus)
+      else ok core.IrOp.Skip
+    let io2 ←
+      if s
+      then ok (core.IrOp.Binary core.V.F core.Bin.And 1#u8 core.V.D core.V.E)
+      else ok core.IrOp.Skip
+    let io3 ←
+      if s
+      then ok (core.IrOp.Binary core.V.G core.Bin.Or 1#u8 core.V.C core.V.F)
+      else ok core.IrOp.Skip
+    let v ← if s
+              then ok core.V.G
+              else ok core.V.C
+    if r
+    then
+      ok
+        (Array.make 8#usize [
+          core.IrOp.Compare core.V.C core.Pred.Eq w core.V.B core.V.Zero, io,
+          io1, io2, io3, core.IrOp.Select core.V.H w v core.V.One core.V.B,
+          core.IrOp.Binary core.V.R div w core.V.A core.V.H, core.IrOp.Select
+          core.V.Q w core.V.C core.V.A core.V.R
+          ])
+    else
+      ok
+        (Array.make 8#usize [
+          core.IrOp.Compare core.V.C core.Pred.Eq w core.V.B core.V.Zero, io,
+          io1, io2, io3, core.IrOp.Select core.V.H w v core.V.One core.V.B,
+          core.IrOp.Binary core.V.R div w core.V.A core.V.H, core.IrOp.Select
+          core.V.Q w core.V.C core.V.Zero core.V.R
+          ])
+  | core.Alu.Or =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Skip, core.IrOp.Binary core.V.Q core.Bin.Or w core.V.A
+        core.V.B, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+        ])
+  | core.Alu.And =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Skip, core.IrOp.Binary core.V.Q core.Bin.And w core.V.A
+        core.V.B, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+        ])
+  | core.Alu.Lsh =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Binary core.V.C core.Bin.And w core.V.B mask,
+        core.IrOp.Binary core.V.Q core.Bin.Shl w core.V.A core.V.C,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip
+        ])
+  | core.Alu.Rsh =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Binary core.V.C core.Bin.And w core.V.B mask,
+        core.IrOp.Binary core.V.Q core.Bin.Lshr w core.V.A core.V.C,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip
+        ])
+  | core.Alu.Neg =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Skip, core.IrOp.Binary core.V.Q core.Bin.Sub w core.V.Zero
+        core.V.A, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+        ])
+  | core.Alu.Xor =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Skip, core.IrOp.Binary core.V.Q core.Bin.Xor w core.V.A
+        core.V.B, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+        ])
+  | core.Alu.Mov =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Skip, core.IrOp.Binary core.V.Q core.Bin.Add w core.V.Zero
+        core.V.B, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+        ])
+  | core.Alu.Sx n =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Trunc core.V.C w core.V.B n, core.IrOp.Extend core.V.Q true n
+        core.V.C w, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+        ])
+  | core.Alu.Arsh =>
+    ok
+      (Array.make 8#usize [
+        core.IrOp.Binary core.V.C core.Bin.And w core.V.B mask,
+        core.IrOp.Binary core.V.Q core.Bin.Ashr w core.V.A core.V.C,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip
+        ])
+
+/-- [llvmbpf_compiler::core::table]:
+    Source: 'compiler/src/core.rs', lines 462:0-478:1 -/
+def core.table
+  (helper : Bool) (k : Std.U32) : RustM (Array core.IrOp 13#usize) := do
+  let i ← if helper
+            then ok 1#u8
+            else ok 2#u8
+  if helper
+  then
+    ok
+      (Array.make 13#usize [
+        core.IrOp.EnvPresent, core.IrOp.Guard core.V.A 0#u8, core.IrOp.Label
+        0#u8, core.IrOp.Field core.V.B i, core.IrOp.Count, core.IrOp.Field
+        core.V.D 0#u8, core.IrOp.Table, core.IrOp.Bound k, core.IrOp.Present
+        core.V.G core.V.E, core.IrOp.Binary core.V.H core.Bin.And 1#u8 core.V.F
+        core.V.G, core.IrOp.Guard core.V.H 1#u8, core.IrOp.Label 1#u8,
+        core.IrOp.Element k
+        ])
+  else
+    ok
+      (Array.make 13#usize [
+        core.IrOp.EnvPresent, core.IrOp.Guard core.V.A 0#u8, core.IrOp.Label
+        0#u8, core.IrOp.Field core.V.B i, core.IrOp.Count, core.IrOp.Field
+        core.V.D 3#u8, core.IrOp.Table, core.IrOp.Bound k, core.IrOp.Present
+        core.V.G core.V.E, core.IrOp.Binary core.V.H core.Bin.And 1#u8 core.V.F
+        core.V.G, core.IrOp.Guard core.V.H 1#u8, core.IrOp.Label 1#u8,
+        core.IrOp.Element k
+        ])
+
+/-- [llvmbpf_compiler::core::lower_insn]:
+    Source: 'compiler/src/core.rs', lines 479:0-638:1
+    Visibility: public -/
+def core.lower_insn (i : core.Bpf) : RustM core.IrPlan := do
+  match i with
+  | core.Bpf.Arithmetic wide op d x =>
+    let w ← if wide
+              then ok 64#u8
+              else ok 32#u8
+    let a ← core.inputs wide d x
+    let a1 ← core.calculation op w
+    let a2 ← core.result d w core.V.Q false 1#u8
+    ok (core.IrPlan.Calc a a1 a2)
+  | core.Bpf.Endian d w swap =>
+    let v ← if w = 64#u8
+              then ok core.V.A
+              else ok core.V.X
+    let io ←
+      if w = 64#u8
+      then ok core.IrOp.Skip
+      else ok (core.IrOp.Trunc core.V.A 64#u8 core.V.X w)
+    let io1 ←
+      if swap
+      then ok (core.IrOp.Swap w core.V.A)
+      else ok core.IrOp.Skip
+    let v1 ← if swap
+               then ok core.V.Q
+               else ok core.V.A
+    let a ← core.result d w v1 false 1#u8
+    ok (core.IrPlan.Calc
+      (Array.make 4#usize [
+        core.IrOp.Read v (core.Arg.Reg d), io, core.IrOp.Skip, core.IrOp.Skip
+        ])
+      (Array.make 8#usize [
+        io1, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+        ]) a)
+  | core.Bpf.Branch wide p d x t =>
+    let w ← if wide
+              then ok 64#u8
+              else ok 32#u8
+    let (a, p1, v, v1) ←
+      match p with
+      | core.Pred.Eq => ok (core.IrOp.Skip, core.Pred.Eq, core.V.A, core.V.B)
+      | core.Pred.Ne => ok (core.IrOp.Skip, core.Pred.Ne, core.V.A, core.V.B)
+      | core.Pred.Ugt => ok (core.IrOp.Skip, core.Pred.Ugt, core.V.A, core.V.B)
+      | core.Pred.Uge => ok (core.IrOp.Skip, core.Pred.Uge, core.V.A, core.V.B)
+      | core.Pred.Ult => ok (core.IrOp.Skip, core.Pred.Ult, core.V.A, core.V.B)
+      | core.Pred.Ule => ok (core.IrOp.Skip, core.Pred.Ule, core.V.A, core.V.B)
+      | core.Pred.Sgt => ok (core.IrOp.Skip, core.Pred.Sgt, core.V.A, core.V.B)
+      | core.Pred.Sge => ok (core.IrOp.Skip, core.Pred.Sge, core.V.A, core.V.B)
+      | core.Pred.Slt => ok (core.IrOp.Skip, core.Pred.Slt, core.V.A, core.V.B)
+      | core.Pred.Sle => ok (core.IrOp.Skip, core.Pred.Sle, core.V.A, core.V.B)
+      | core.Pred.Set =>
+        ok (core.IrOp.Binary core.V.C core.Bin.And w core.V.A core.V.B,
+          core.Pred.Ne, core.V.C, core.V.Zero)
+    let a1 ← core.inputs wide d x
+    ok (core.IrPlan.Calc a1
+      (Array.make 8#usize [
+        a, core.IrOp.Compare core.V.Q p1 w v v1, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip
+        ])
+      (Array.make 4#usize [
+        core.IrOp.BranchIf core.V.Q t, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip
+        ]))
+  | core.Bpf.Jump t =>
+    ok (core.IrPlan.Short
+      (Array.make 3#usize [
+        core.IrOp.JumpTo t, core.IrOp.Skip, core.IrOp.Skip
+        ]))
+  | core.Bpf.Load d s k w sign =>
+    let a ← core.result d w core.V.Q sign 1#u8
+    ok (core.IrPlan.Calc
+      (Array.make 4#usize [
+        core.IrOp.Read core.V.X (core.Arg.Reg s), core.IrOp.Offset k,
+        core.IrOp.Pointer, core.IrOp.LoadMem w
+        ])
+      (Array.make 8#usize [
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+        ]) a)
+  | core.Bpf.Store d k w x =>
+    let io ←
+      if w = 64#u8
+      then ok core.IrOp.Skip
+      else ok (core.IrOp.Trunc core.V.B 64#u8 core.V.Y w)
+    if w = 64#u8
+    then
+      ok (core.IrPlan.Block
+        (Array.make 12#usize [
+          core.IrOp.Read core.V.X (core.Arg.Reg d), core.IrOp.Offset k,
+          core.IrOp.Pointer, core.IrOp.Read core.V.Y x, io, core.IrOp.StoreMem
+          w core.V.Y, core.IrOp.Next 1#u8, core.IrOp.Skip, core.IrOp.Skip,
+          core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+          ]))
+    else
+      ok (core.IrPlan.Block
+        (Array.make 12#usize [
+          core.IrOp.Read core.V.X (core.Arg.Reg d), core.IrOp.Offset k,
+          core.IrOp.Pointer, core.IrOp.Read core.V.Y x, io, core.IrOp.StoreMem
+          w core.V.B, core.IrOp.Next 1#u8, core.IrOp.Skip, core.IrOp.Skip,
+          core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip
+          ]))
+  | core.Bpf.Atomic d k wide s op fetch =>
+    let w ← if wide
+              then ok 64#u8
+              else ok 32#u8
+    let v ← if wide
+              then ok core.V.Y
+              else ok core.V.B
+    let (rmw, extract, r) ←
+      match op with
+      | core.Rmw.Add =>
+        ok (core.IrOp.AtomicRmw core.Rmw.Add w v, core.IrOp.Skip, s)
+      | core.Rmw.Or =>
+        ok (core.IrOp.AtomicRmw core.Rmw.Or w v, core.IrOp.Skip, s)
+      | core.Rmw.And =>
+        ok (core.IrOp.AtomicRmw core.Rmw.And w v, core.IrOp.Skip, s)
+      | core.Rmw.Xor =>
+        ok (core.IrOp.AtomicRmw core.Rmw.Xor w v, core.IrOp.Skip, s)
+      | core.Rmw.Xchg =>
+        ok (core.IrOp.AtomicRmw core.Rmw.Xchg w v, core.IrOp.Skip, s)
+      | core.Rmw.Cmp =>
+        do
+        let v1 ← if wide
+                   then ok core.V.C
+                   else ok core.V.D
+        ok (core.IrOp.CmpXchg w v v1, core.IrOp.Extract w, 0#u8)
+    let io ←
+      if wide
+      then ok core.IrOp.Skip
+      else ok (core.IrOp.Trunc core.V.B 64#u8 core.V.Y w)
+    let io1 ←
+      if wide
+      then ok core.IrOp.Skip
+      else ok (core.IrOp.Trunc core.V.D 64#u8 core.V.C w)
+    let io2 ←
+      if fetch
+      then
+        if wide
+        then ok core.IrOp.Skip
+        else ok (core.IrOp.Extend core.V.Z false 32#u8 core.V.Q 64#u8)
+      else ok core.IrOp.Skip
+    if fetch
+    then
+      if wide
+      then
+        ok (core.IrPlan.Calc
+          (Array.make 4#usize [
+            core.IrOp.Read core.V.X (core.Arg.Reg d), core.IrOp.Offset k,
+            core.IrOp.Pointer, core.IrOp.AlignedMask w
+            ])
+          (Array.make 8#usize [
+            core.IrOp.Compare core.V.F core.Pred.Eq 64#u8 core.V.E core.V.Zero,
+            core.IrOp.Guard core.V.F 0#u8, core.IrOp.Label 0#u8, core.IrOp.Read
+            core.V.Y (core.Arg.Reg s), io, core.IrOp.Read core.V.C
+            (core.Arg.Reg 0#u8), io1, rmw
+            ])
+          (Array.make 4#usize [
+            extract, io2, core.IrOp.Write r core.V.Q, core.IrOp.Next 1#u8
+            ]))
+      else
+        ok (core.IrPlan.Calc
+          (Array.make 4#usize [
+            core.IrOp.Read core.V.X (core.Arg.Reg d), core.IrOp.Offset k,
+            core.IrOp.Pointer, core.IrOp.AlignedMask w
+            ])
+          (Array.make 8#usize [
+            core.IrOp.Compare core.V.F core.Pred.Eq 64#u8 core.V.E core.V.Zero,
+            core.IrOp.Guard core.V.F 0#u8, core.IrOp.Label 0#u8, core.IrOp.Read
+            core.V.Y (core.Arg.Reg s), io, core.IrOp.Read core.V.C
+            (core.Arg.Reg 0#u8), io1, rmw
+            ])
+          (Array.make 4#usize [
+            extract, io2, core.IrOp.Write r core.V.Z, core.IrOp.Next 1#u8
+            ]))
+    else
+      ok (core.IrPlan.Calc
+        (Array.make 4#usize [
+          core.IrOp.Read core.V.X (core.Arg.Reg d), core.IrOp.Offset k,
+          core.IrOp.Pointer, core.IrOp.AlignedMask w
+          ])
+        (Array.make 8#usize [
+          core.IrOp.Compare core.V.F core.Pred.Eq 64#u8 core.V.E core.V.Zero,
+          core.IrOp.Guard core.V.F 0#u8, core.IrOp.Label 0#u8, core.IrOp.Read
+          core.V.Y (core.Arg.Reg s), io, core.IrOp.Read core.V.C (core.Arg.Reg
+          0#u8), io1, rmw
+          ])
+        (Array.make 4#usize [
+          extract, io2, core.IrOp.Skip, core.IrOp.Next 1#u8
+          ]))
+  | core.Bpf.Immediate d x =>
+    ok (core.IrPlan.Short
+      (Array.make 3#usize [
+        core.IrOp.Constant x, core.IrOp.Write d core.V.A, core.IrOp.Next 2#u8
+        ]))
+  | core.Bpf.Slot d k =>
+    let a ← core.table false k
+    ok (core.IrPlan.Lookup a
+      (Array.make 12#usize [
+        core.IrOp.Lookup false, core.IrOp.Write d core.V.Q, core.IrOp.Next
+        2#u8, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip, core.IrOp.Skip,
+        core.IrOp.Skip
+        ]))
+  | core.Bpf.Helper k =>
+    let a ← core.table true k
+    ok (core.IrPlan.Lookup a
+      (Array.make 12#usize [
+        core.IrOp.Lookup true, core.IrOp.Present core.V.Y core.V.X,
+        core.IrOp.Guard core.V.Y 2#u8, core.IrOp.Label 2#u8, core.IrOp.Argument
+        1#u8, core.IrOp.Argument 2#u8, core.IrOp.Argument 3#u8,
+        core.IrOp.Argument 4#u8, core.IrOp.Argument 5#u8, core.IrOp.Invoke,
+        core.IrOp.Write 0#u8 core.V.Q, core.IrOp.Next 1#u8
+        ]))
+  | core.Bpf.Local t =>
+    ok (core.IrPlan.Block
+      (Array.make 12#usize [
+        core.IrOp.Argument 1#u8, core.IrOp.Argument 2#u8, core.IrOp.Argument
+        3#u8, core.IrOp.Argument 4#u8, core.IrOp.Argument 5#u8,
+        core.IrOp.Argument 6#u8, core.IrOp.Argument 7#u8, core.IrOp.Argument
+        8#u8, core.IrOp.Argument 9#u8, core.IrOp.Call t, core.IrOp.Write 0#u8
+        core.V.Q, core.IrOp.Next 1#u8
+        ]))
+  | core.Bpf.Exit =>
+    ok (core.IrPlan.Short
+      (Array.make 3#usize [
+        core.IrOp.Read core.V.A (core.Arg.Reg 0#u8), core.IrOp.Return core.V.A,
+        core.IrOp.Skip
+        ]))
+
+/-- [llvmbpf_compiler::core::decode_program]: loop body 0:
+    Source: 'compiler/src/core.rs', lines 652:4-670:5
     Visibility: public -/
 @[rust_loop_body]
-def decode_program_loop.body
-  (b : Slice Std.U8) (ops : alloc.vec.Vec (Std.Usize × Bpf))
+def core.decode_program_loop.body
+  (b : Slice Std.U8) (ops : alloc.vec.Vec (Std.Usize × core.Bpf))
   (slots : alloc.vec.Vec Std.Usize) (helpers : Std.U32) (pc : Std.Usize) :
-  RustM (ControlFlow ((alloc.vec.Vec (Std.Usize × Bpf)) × (alloc.vec.Vec
-    Std.Usize) × Std.U32 × Std.Usize) ((alloc.vec.Vec (Std.Usize × Bpf)) ×
-    (alloc.vec.Vec Std.Usize) × Std.U32))
+  RustM (ControlFlow ((alloc.vec.Vec (Std.Usize × core.Bpf)) × (alloc.vec.Vec
+    Std.Usize) × Std.U32 × Std.Usize) ((alloc.vec.Vec (Std.Usize ×
+    core.Bpf)) × (alloc.vec.Vec Std.Usize) × Std.U32))
   := do
   let i ← core.slice.Slice.len b
   let i1 ← i / 8#usize
@@ -8250,62 +1808,6887 @@ def decode_program_loop.body
   then
     let i2 ← alloc.vec.Vec.len slots
     let i3 ← lift (UScalar.cast .U32 i2)
-    let i4 ← instruction b pc i3
+    let i4 ← core.instruction b pc i3
     let (slots1, helpers1, step) ←
       match i4 with
-      | Bpf.Arithmetic _ _ _ _ => ok (slots, helpers, 1#usize)
-      | Bpf.Endian _ _ _ => ok (slots, helpers, 1#usize)
-      | Bpf.Branch _ _ _ _ _ => ok (slots, helpers, 1#usize)
-      | Bpf.Jump _ => ok (slots, helpers, 1#usize)
-      | Bpf.Load _ _ _ _ _ => ok (slots, helpers, 1#usize)
-      | Bpf.Store _ _ _ _ => ok (slots, helpers, 1#usize)
-      | Bpf.Atomic _ _ _ _ _ _ => ok (slots, helpers, 1#usize)
-      | Bpf.Immediate _ _ => ok (slots, helpers, 2#usize)
-      | Bpf.Slot _ _ =>
+      | core.Bpf.Arithmetic _ _ _ _ => ok (slots, helpers, 1#usize)
+      | core.Bpf.Endian _ _ _ => ok (slots, helpers, 1#usize)
+      | core.Bpf.Branch _ _ _ _ _ => ok (slots, helpers, 1#usize)
+      | core.Bpf.Jump _ => ok (slots, helpers, 1#usize)
+      | core.Bpf.Load _ _ _ _ _ => ok (slots, helpers, 1#usize)
+      | core.Bpf.Store _ _ _ _ => ok (slots, helpers, 1#usize)
+      | core.Bpf.Atomic _ _ _ _ _ _ => ok (slots, helpers, 1#usize)
+      | core.Bpf.Immediate _ _ => ok (slots, helpers, 2#usize)
+      | core.Bpf.Slot _ _ =>
         do
         let slots2 ← alloc.vec.Vec.push slots pc
         ok (slots2, helpers, 2#usize)
-      | Bpf.Helper id =>
+      | core.Bpf.Helper id =>
         do
         let i5 ← if helpers <= id
                    then id + 1#u32
                    else ok helpers
         ok (slots, i5, 1#usize)
-      | Bpf.Local _ => ok (slots, helpers, 1#usize)
-      | Bpf.Exit => ok (slots, helpers, 1#usize)
+      | core.Bpf.Local _ => ok (slots, helpers, 1#usize)
+      | core.Bpf.Exit => ok (slots, helpers, 1#usize)
     let ops1 ← alloc.vec.Vec.push ops (pc, i4)
     let pc1 ← pc + step
     ok (cont (ops1, slots1, helpers1, pc1))
   else ok (done (ops, slots, helpers))
 
-/-- [llvmbpf_compiler::decode_program]: loop 0:
-    Source: 'compiler/src/lib.rs', lines 667:4-685:5
+/-- [llvmbpf_compiler::core::decode_program]: loop 0:
+    Source: 'compiler/src/core.rs', lines 652:4-670:5
     Visibility: public -/
 @[rust_loop]
-def decode_program_loop
-  (b : Slice Std.U8) (ops : alloc.vec.Vec (Std.Usize × Bpf))
+def core.decode_program_loop
+  (b : Slice Std.U8) (ops : alloc.vec.Vec (Std.Usize × core.Bpf))
   (slots : alloc.vec.Vec Std.Usize) (helpers : Std.U32) (pc : Std.Usize) :
-  RustM ((alloc.vec.Vec (Std.Usize × Bpf)) × (alloc.vec.Vec Std.Usize) ×
-    Std.U32)
+  RustM ((alloc.vec.Vec (Std.Usize × core.Bpf)) × (alloc.vec.Vec Std.Usize)
+    × Std.U32)
   := do
   loop
-    (fun (ops1, slots1, helpers1, pc1) => decode_program_loop.body b ops1
+    (fun (ops1, slots1, helpers1, pc1) => core.decode_program_loop.body b ops1
       slots1 helpers1 pc1)
     (ops, slots, helpers, pc)
 
-/-- [llvmbpf_compiler::decode_program]:
-    Source: 'compiler/src/lib.rs', lines 659:0-691:1
+/-- [llvmbpf_compiler::core::decode_program]:
+    Source: 'compiler/src/core.rs', lines 644:0-676:1
     Visibility: public -/
-def decode_program (b : Slice Std.U8) : RustM (core.option.Option Module) := do
-  let b1 ← valid_prog b
+def core.decode_program
+  (b : Slice Std.U8) : RustM (core.option.Option core.Module) := do
+  let b1 ← core.valid_prog b
   if b1
   then
-    let ops ← alloc.vec.Vec.new (Std.Usize × Bpf)
+    let ops ← alloc.vec.Vec.new (Std.Usize × core.Bpf)
     let slots ← alloc.vec.Vec.new Std.Usize
     let (ops1, slots1, helpers) ←
-      decode_program_loop b ops slots 0#u32 0#usize
+      core.decode_program_loop b ops slots 0#u32 0#usize
     ok (core.option.Option.Some { ops := ops1, helpers, slots := slots1 })
   else ok core.option.Option.None
+
+/-- [llvmbpf_compiler::ir_emit::{impl core::clone::Clone for llvmbpf_compiler::ir_emit::EmitConfig}::clone]:
+    Source: 'compiler/src/ir_emit.rs', lines 10:9-10:14
+    Visibility: public -/
+def ir_emit.EmitConfig.Insts.CoreCloneClone.clone
+  (self : ir_emit.EmitConfig) : RustM ir_emit.EmitConfig := do
+  ok self
+
+/-- Trait implementation: [llvmbpf_compiler::ir_emit::{impl core::clone::Clone for llvmbpf_compiler::ir_emit::EmitConfig}]
+    Source: 'compiler/src/ir_emit.rs', lines 10:9-10:14 -/
+@[reducible]
+impl_def ir_emit.EmitConfig.Insts.CoreCloneClone : core.clone.Clone
+  ir_emit.EmitConfig := {
+  clone := ir_emit.EmitConfig.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    ir_emit.EmitConfig.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [llvmbpf_compiler::ir_emit::{impl core::marker::Copy for llvmbpf_compiler::ir_emit::EmitConfig}]
+    Source: 'compiler/src/ir_emit.rs', lines 10:16-10:20 -/
+@[reducible]
+def ir_emit.EmitConfig.Insts.CoreMarkerCopy : core.marker.Copy
+  ir_emit.EmitConfig := {
+  cloneCloneInst := ir_emit.EmitConfig.Insts.CoreCloneClone
+}
+
+/-- [llvmbpf_compiler::ir_emit::is_ascii_alpha]:
+    Source: 'compiler/src/ir_emit.rs', lines 18:0-20:1 -/
+def ir_emit.is_ascii_alpha (b : Std.U8) : RustM Bool := do
+  if 97#u8 <= b
+  then
+    if b <= 122#u8
+    then ok true
+    else
+      if 65#u8 <= b
+      then if b <= 90#u8
+           then ok true
+           else ok false
+      else ok false
+  else
+    if 65#u8 <= b
+    then if b <= 90#u8
+         then ok true
+         else ok false
+    else ok false
+
+/-- [llvmbpf_compiler::ir_emit::is_ascii_digit]:
+    Source: 'compiler/src/ir_emit.rs', lines 22:0-24:1 -/
+def ir_emit.is_ascii_digit (b : Std.U8) : RustM Bool := do
+  if 48#u8 <= b
+  then if b <= 57#u8
+       then ok true
+       else ok false
+  else ok false
+
+/-- [llvmbpf_compiler::ir_emit::bytes_eq]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 32:4-37:5 -/
+@[rust_loop_body]
+def ir_emit.bytes_eq_loop.body
+  (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) (eq : Bool) :
+  RustM (ControlFlow (Std.Usize × Bool) Bool)
+  := do
+  if eq
+  then
+    let i1 ← core.slice.Slice.len a
+    if i < i1
+    then
+      let i2 ← Slice.index_usize a i
+      let i3 ← Slice.index_usize b i
+      let eq1 ← if i2 != i3
+                  then ok false
+                  else ok eq
+      let i4 ← i + 1#usize
+      ok (cont (i4, eq1))
+    else ok (done eq)
+  else ok (done eq)
+
+/-- [llvmbpf_compiler::ir_emit::bytes_eq]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 32:4-37:5 -/
+@[rust_loop]
+def ir_emit.bytes_eq_loop
+  (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) (eq : Bool) :
+  RustM Bool
+  := do
+  loop
+    (fun (i1, eq1) => ir_emit.bytes_eq_loop.body a b i1 eq1)
+    (i, eq)
+
+/-- [llvmbpf_compiler::ir_emit::bytes_eq]:
+    Source: 'compiler/src/ir_emit.rs', lines 26:0-39:1 -/
+def ir_emit.bytes_eq (a : Slice Std.U8) (b : Slice Std.U8) : RustM Bool := do
+  let i ← core.slice.Slice.len a
+  let i1 ← core.slice.Slice.len b
+  if i != i1
+  then ok false
+  else ir_emit.bytes_eq_loop a b 0#usize true
+
+/-- [llvmbpf_compiler::ir_emit::bytes_starts_with]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 47:4-52:5 -/
+@[rust_loop_body]
+def ir_emit.bytes_starts_with_loop.body
+  (a : Slice Std.U8) («prefix» : Slice Std.U8) (i : Std.Usize) (eq : Bool) :
+  RustM (ControlFlow (Std.Usize × Bool) Bool)
+  := do
+  if eq
+  then
+    let i1 ← core.slice.Slice.len «prefix»
+    if i < i1
+    then
+      let i2 ← Slice.index_usize a i
+      let i3 ← Slice.index_usize «prefix» i
+      let eq1 ← if i2 != i3
+                  then ok false
+                  else ok eq
+      let i4 ← i + 1#usize
+      ok (cont (i4, eq1))
+    else ok (done eq)
+  else ok (done eq)
+
+/-- [llvmbpf_compiler::ir_emit::bytes_starts_with]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 47:4-52:5 -/
+@[rust_loop]
+def ir_emit.bytes_starts_with_loop
+  (a : Slice Std.U8) («prefix» : Slice Std.U8) (i : Std.Usize) (eq : Bool) :
+  RustM Bool
+  := do
+  loop
+    (fun (i1, eq1) => ir_emit.bytes_starts_with_loop.body a «prefix» i1 eq1)
+    (i, eq)
+
+/-- [llvmbpf_compiler::ir_emit::bytes_starts_with]:
+    Source: 'compiler/src/ir_emit.rs', lines 41:0-54:1 -/
+def ir_emit.bytes_starts_with
+  (a : Slice Std.U8) («prefix» : Slice Std.U8) : RustM Bool := do
+  let i ← core.slice.Slice.len a
+  let i1 ← core.slice.Slice.len «prefix»
+  if i < i1
+  then ok false
+  else ir_emit.bytes_starts_with_loop a «prefix» 0#usize true
+
+/-- [llvmbpf_compiler::ir_emit::bytes_lt]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 61:4-67:5 -/
+@[rust_loop_body]
+def ir_emit.bytes_lt_loop.body
+  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) (i : Std.Usize)
+  (decided : Bool) (lt : Bool) :
+  RustM (ControlFlow (Std.Usize × Bool × Bool) (Bool × Bool))
+  := do
+  if decided
+  then ok (done (decided, lt))
+  else
+    if i < n
+    then
+      let i1 ← Slice.index_usize a i
+      let i2 ← Slice.index_usize b i
+      let (decided1, lt1) ←
+        if i1 != i2
+        then ok (true, i1 < i2)
+        else ok (decided, lt)
+      let i3 ← i + 1#usize
+      ok (cont (i3, decided1, lt1))
+    else ok (done (decided, lt))
+
+/-- [llvmbpf_compiler::ir_emit::bytes_lt]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 61:4-67:5 -/
+@[rust_loop]
+def ir_emit.bytes_lt_loop
+  (a : Slice Std.U8) (b : Slice Std.U8) (n : Std.Usize) (i : Std.Usize)
+  (decided : Bool) (lt : Bool) :
+  RustM (Bool × Bool)
+  := do
+  loop
+    (fun (i1, decided1, lt1) => ir_emit.bytes_lt_loop.body a b n i1 decided1
+      lt1)
+    (i, decided, lt)
+
+/-- [llvmbpf_compiler::ir_emit::bytes_lt]:
+    Source: 'compiler/src/ir_emit.rs', lines 56:0-73:1 -/
+def ir_emit.bytes_lt (a : Slice Std.U8) (b : Slice Std.U8) : RustM Bool := do
+  let i ← core.slice.Slice.len a
+  let i1 ← core.slice.Slice.len b
+  let n ← if i < i1
+            then ok i
+            else ok i1
+  let (decided, lt) ← ir_emit.bytes_lt_loop a b n 0#usize false false
+  if decided
+  then ok lt
+  else
+    let i2 ← core.slice.Slice.len a
+    let i3 ← core.slice.Slice.len b
+    ok (i2 < i3)
+
+/-- [llvmbpf_compiler::ir_emit::symbol_valid]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 85:4-91:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.symbol_valid_loop0.body
+  («name» : Slice Std.U8) (i : Std.Usize) (ok1 : Bool) :
+  RustM (ControlFlow (Std.Usize × Bool) Bool)
+  := do
+  if ok1
+  then
+    let i1 ← core.slice.Slice.len «name»
+    if i < i1
+    then
+      let b ← Slice.index_usize «name» i
+      let b1 ← ir_emit.is_ascii_alpha b
+      let ok2 ←
+        if b1
+        then ok ok1
+        else
+          do
+          let b2 ← ir_emit.is_ascii_digit b
+          if b2
+          then ok ok1
+          else if b != 95#u8
+               then ok false
+               else ok ok1
+      let i2 ← i + 1#usize
+      ok (cont (i2, ok2))
+    else ok (done ok1)
+  else ok (done ok1)
+
+/-- [llvmbpf_compiler::ir_emit::symbol_valid]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 85:4-91:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.symbol_valid_loop0
+  («name» : Slice Std.U8) (i : Std.Usize) (ok1 : Bool) : RustM Bool := do
+  loop
+    (fun (i1, ok2) => ir_emit.symbol_valid_loop0.body «name» i1 ok2)
+    (i, ok1)
+
+/-- [llvmbpf_compiler::ir_emit::symbol_valid]: loop body 1:
+    Source: 'compiler/src/ir_emit.rs', lines 85:4-91:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.symbol_valid_loop1.body
+  («name» : Slice Std.U8) (i : Std.Usize) (ok1 : Bool) :
+  RustM (ControlFlow (Std.Usize × Bool) Bool)
+  := do
+  if ok1
+  then
+    let i1 ← core.slice.Slice.len «name»
+    if i < i1
+    then
+      let b ← Slice.index_usize «name» i
+      let b1 ← ir_emit.is_ascii_alpha b
+      let ok2 ←
+        if b1
+        then ok ok1
+        else
+          do
+          let b2 ← ir_emit.is_ascii_digit b
+          if b2
+          then ok ok1
+          else if b != 95#u8
+               then ok false
+               else ok ok1
+      let i2 ← i + 1#usize
+      ok (cont (i2, ok2))
+    else ok (done ok1)
+  else ok (done ok1)
+
+/-- [llvmbpf_compiler::ir_emit::symbol_valid]: loop 1:
+    Source: 'compiler/src/ir_emit.rs', lines 85:4-91:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.symbol_valid_loop1
+  («name» : Slice Std.U8) (i : Std.Usize) (ok1 : Bool) : RustM Bool := do
+  loop
+    (fun (i1, ok2) => ir_emit.symbol_valid_loop1.body «name» i1 ok2)
+    (i, ok1)
+
+/-- [llvmbpf_compiler::ir_emit::symbol_valid]:
+    Source: 'compiler/src/ir_emit.rs', lines 75:0-99:1
+    Visibility: public -/
+def ir_emit.symbol_valid («name» : Slice Std.U8) : RustM Bool := do
+  let b ← core.slice.Slice.is_empty «name»
+  if b
+  then ok false
+  else
+    let b0 ← Slice.index_usize «name» 0#usize
+    let b1 ← ir_emit.is_ascii_alpha b0
+    if b1
+    then
+      let ok1 ← ir_emit.symbol_valid_loop0 «name» 1#usize true
+      if ok1
+      then
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 17#usize [
+              95#u8, 95#u8, 108#u8, 108#u8, 118#u8, 109#u8, 98#u8, 112#u8,
+              102#u8, 95#u8, 112#u8, 115#u8, 101#u8, 117#u8, 100#u8, 111#u8,
+              95#u8
+              ])
+        let b2 ← ir_emit.bytes_starts_with «name» s
+        if b2
+        then ok false
+        else
+          let s1 ←
+            core.array.Array.as_slice
+              (Array.make 21#usize [
+                95#u8, 95#u8, 108#u8, 100#u8, 100#u8, 119#u8, 95#u8, 104#u8,
+                101#u8, 108#u8, 112#u8, 101#u8, 114#u8, 95#u8, 109#u8, 97#u8,
+                112#u8, 95#u8, 118#u8, 97#u8, 108#u8
+                ])
+          let b3 ← ir_emit.bytes_eq «name» s1
+          ok (¬ b3)
+      else ok false
+    else
+      if b0 != 95#u8
+      then ok false
+      else
+        let ok1 ← ir_emit.symbol_valid_loop1 «name» 1#usize true
+        if ok1
+        then
+          let s ←
+            core.array.Array.as_slice
+              (Array.make 17#usize [
+                95#u8, 95#u8, 108#u8, 108#u8, 118#u8, 109#u8, 98#u8, 112#u8,
+                102#u8, 95#u8, 112#u8, 115#u8, 101#u8, 117#u8, 100#u8, 111#u8,
+                95#u8
+                ])
+          let b2 ← ir_emit.bytes_starts_with «name» s
+          if b2
+          then ok false
+          else
+            let s1 ←
+              core.array.Array.as_slice
+                (Array.make 21#usize [
+                  95#u8, 95#u8, 108#u8, 100#u8, 100#u8, 119#u8, 95#u8, 104#u8,
+                  101#u8, 108#u8, 112#u8, 101#u8, 114#u8, 95#u8, 109#u8, 97#u8,
+                  112#u8, 95#u8, 118#u8, 97#u8, 108#u8
+                  ])
+            let b3 ← ir_emit.bytes_eq «name» s1
+            ok (¬ b3)
+        else ok false
+
+/-- [llvmbpf_compiler::ir_emit::push_bytes]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 103:4-106:5 -/
+@[rust_loop_body]
+def ir_emit.push_bytes_loop.body
+  (s : Slice Std.U8) (out : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i1 ← core.slice.Slice.len s
+  if i < i1
+  then
+    let i2 ← Slice.index_usize s i
+    let out1 ← alloc.vec.Vec.push out i2
+    let i3 ← i + 1#usize
+    ok (cont (out1, i3))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::push_bytes]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 103:4-106:5 -/
+@[rust_loop]
+def ir_emit.push_bytes_loop
+  (out : alloc.vec.Vec Std.U8) (s : Slice Std.U8) (i : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, i1) => ir_emit.push_bytes_loop.body s out1 i1)
+    (out, i)
+
+/-- [llvmbpf_compiler::ir_emit::push_bytes]:
+    Source: 'compiler/src/ir_emit.rs', lines 101:0-107:1 -/
+@[reducible]
+def ir_emit.push_bytes
+  (out : alloc.vec.Vec Std.U8) (s : Slice Std.U8) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  ir_emit.push_bytes_loop out s 0#usize
+
+/-- [llvmbpf_compiler::ir_emit::push_u64]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 116:4-120:5 -/
+@[rust_loop_body]
+def ir_emit.push_u64_loop0.body
+  (v : Std.U64) (buf : Array Std.U8 20#usize) (n : Std.Usize) :
+  RustM (ControlFlow (Std.U64 × (Array Std.U8 20#usize) × Std.Usize) ((Array
+    Std.U8 20#usize) × Std.Usize))
+  := do
+  if v > 0#u64
+  then
+    if n < 20#usize
+    then
+      let i ← v % 10#u64
+      let i1 ← lift (UScalar.cast .U8 i)
+      let i2 ← 48#u8 + i1
+      let a ← Array.update buf n i2
+      let v1 ← v / 10#u64
+      let n1 ← n + 1#usize
+      ok (cont (v1, a, n1))
+    else ok (done (buf, n))
+  else ok (done (buf, n))
+
+/-- [llvmbpf_compiler::ir_emit::push_u64]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 116:4-120:5 -/
+@[rust_loop]
+def ir_emit.push_u64_loop0
+  (v : Std.U64) (buf : Array Std.U8 20#usize) (n : Std.Usize) :
+  RustM ((Array Std.U8 20#usize) × Std.Usize)
+  := do
+  loop
+    (fun (v1, buf1, n1) => ir_emit.push_u64_loop0.body v1 buf1 n1)
+    (v, buf, n)
+
+/-- [llvmbpf_compiler::ir_emit::push_u64]: loop body 1:
+    Source: 'compiler/src/ir_emit.rs', lines 121:4-124:5 -/
+@[rust_loop_body]
+def ir_emit.push_u64_loop1.body
+  (buf : Array Std.U8 20#usize) (out : alloc.vec.Vec Std.U8) (n : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if n > 0#usize
+  then
+    let n1 ← n - 1#usize
+    let i ← Array.index_usize buf n1
+    let out1 ← alloc.vec.Vec.push out i
+    ok (cont (out1, n1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::push_u64]: loop 1:
+    Source: 'compiler/src/ir_emit.rs', lines 121:4-124:5 -/
+@[rust_loop]
+def ir_emit.push_u64_loop1
+  (out : alloc.vec.Vec Std.U8) (buf : Array Std.U8 20#usize) (n : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, n1) => ir_emit.push_u64_loop1.body buf out1 n1)
+    (out, n)
+
+/-- [llvmbpf_compiler::ir_emit::push_u64]:
+    Source: 'compiler/src/ir_emit.rs', lines 109:0-125:1 -/
+def ir_emit.push_u64
+  (out : alloc.vec.Vec Std.U8) (v : Std.U64) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let buf ← core.array.repeat 20#usize core.U8.Insts.CoreCloneClone 0#u8
+  if v = 0#u64
+  then alloc.vec.Vec.push out 48#u8
+  else
+    let (buf1, n) ← ir_emit.push_u64_loop0 v buf 0#usize
+    ir_emit.push_u64_loop1 out buf1 n
+
+/-- [llvmbpf_compiler::ir_emit::push_i64]:
+    Source: 'compiler/src/ir_emit.rs', lines 127:0-134:1 -/
+def ir_emit.push_i64
+  (out : alloc.vec.Vec Std.U8) (v : Std.I64) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  if v < 0#i64
+  then
+    let out1 ← alloc.vec.Vec.push out 45#u8
+    let i ← core.num.I64.wrapping_neg v
+    let i1 ← lift (IScalar.hcast .U64 i)
+    ir_emit.push_u64 out1 i1
+  else let i ← lift (IScalar.hcast .U64 v)
+       ir_emit.push_u64 out i
+
+/-- [llvmbpf_compiler::ir_emit::hex_char]:
+    Source: 'compiler/src/ir_emit.rs', lines 136:0-143:1 -/
+def ir_emit.hex_char (n : Std.U8) : RustM Std.U8 := do
+  let d ← lift (n &&& 15#u8)
+  if d < 10#u8
+  then 48#u8 + d
+  else let i ← d - 10#u8
+       97#u8 + i
+
+/-- [llvmbpf_compiler::ir_emit::push_hex_u32]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 147:4-151:5 -/
+@[rust_loop_body]
+def ir_emit.push_hex_u32_loop.body
+  (v : Std.U32) (out : alloc.vec.Vec Std.U8) (step : Std.U32) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if step < 8#u32
+  then
+    let i ← step * 4#u32
+    let shift ← 28#u32 - i
+    let i1 ← v >>> shift
+    let i2 ← lift (i1 &&& 15#u32)
+    let i3 ← lift (UScalar.cast .U8 i2)
+    let i4 ← ir_emit.hex_char i3
+    let out1 ← alloc.vec.Vec.push out i4
+    let step1 ← step + 1#u32
+    ok (cont (out1, step1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::push_hex_u32]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 147:4-151:5 -/
+@[rust_loop]
+def ir_emit.push_hex_u32_loop
+  (out : alloc.vec.Vec Std.U8) (v : Std.U32) (step : Std.U32) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, step1) => ir_emit.push_hex_u32_loop.body v out1 step1)
+    (out, step)
+
+/-- [llvmbpf_compiler::ir_emit::push_hex_u32]:
+    Source: 'compiler/src/ir_emit.rs', lines 145:0-152:1 -/
+@[reducible]
+def ir_emit.push_hex_u32
+  (out : alloc.vec.Vec Std.U8) (v : Std.U32) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  ir_emit.push_hex_u32_loop out v 0#u32
+
+/-- [llvmbpf_compiler::ir_emit::push_dec4_u32]:
+    Source: 'compiler/src/ir_emit.rs', lines 154:0-165:1 -/
+def ir_emit.push_dec4_u32
+  (out : alloc.vec.Vec Std.U8) (v : Std.U32) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  let out1 ← if v < 1000#u32
+               then alloc.vec.Vec.push out 48#u8
+               else ok out
+  let out2 ← if v < 100#u32
+               then alloc.vec.Vec.push out1 48#u8
+               else ok out1
+  let out3 ← if v < 10#u32
+               then alloc.vec.Vec.push out2 48#u8
+               else ok out2
+  let i ← lift (UScalar.cast .U64 v)
+  ir_emit.push_u64 out3 i
+
+/-- [llvmbpf_compiler::ir_emit::sift_down_usize]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 169:4-189:5 -/
+@[rust_loop_body]
+def ir_emit.sift_down_usize_loop.body
+  («end» : Std.Usize) (list : Slice Std.Usize) (root : Std.Usize)
+  (done1 : Bool) :
+  RustM (ControlFlow ((Slice Std.Usize) × Std.Usize × Bool) (Slice
+    Std.Usize))
+  := do
+  if done1
+  then ok (done list)
+  else
+    let i ← core.num.Usize.saturating_mul root 2#usize
+    let left ← core.num.Usize.saturating_add i 1#usize
+    if left >= «end»
+    then ok (cont (list, root, true))
+    else
+      let right ← core.num.Usize.saturating_add left 1#usize
+      let i1 ← Slice.index_usize list root
+      let i2 ← Slice.index_usize list left
+      let largest ← if i1 < i2
+                      then ok left
+                      else ok root
+      let largest1 ←
+        if right < «end»
+        then
+          do
+          let i3 ← Slice.index_usize list largest
+          let i4 ← Slice.index_usize list right
+          if i3 < i4
+          then ok right
+          else ok largest
+        else ok largest
+      if largest1 = root
+      then ok (cont (list, root, true))
+      else
+        let list1 ← core.slice.Slice.swap list root largest1
+        ok (cont (list1, largest1, done1))
+
+/-- [llvmbpf_compiler::ir_emit::sift_down_usize]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 169:4-189:5 -/
+@[rust_loop]
+def ir_emit.sift_down_usize_loop
+  (list : Slice Std.Usize) (root : Std.Usize) («end» : Std.Usize)
+  (done1 : Bool) :
+  RustM (Slice Std.Usize)
+  := do
+  loop
+    (fun (list1, root1, done2) => ir_emit.sift_down_usize_loop.body «end»
+      list1 root1 done2)
+    (list, root, done1)
+
+/-- [llvmbpf_compiler::ir_emit::sift_down_usize]:
+    Source: 'compiler/src/ir_emit.rs', lines 167:0-190:1 -/
+@[reducible]
+def ir_emit.sift_down_usize
+  (list : Slice Std.Usize) (root : Std.Usize) («end» : Std.Usize) :
+  RustM (Slice Std.Usize)
+  := do
+  ir_emit.sift_down_usize_loop list root «end» false
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_usize]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 198:4-201:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.sort_dedup_usize_loop0.body
+  (n : Std.Usize) (list : alloc.vec.Vec Std.Usize) (start : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) (alloc.vec.Vec
+    Std.Usize))
+  := do
+  if start > 0#usize
+  then
+    let start1 ← start - 1#usize
+    let (s, as_mut_slice_back) ← alloc.vec.Vec.as_mut_slice list
+    let s1 ← ir_emit.sift_down_usize s start1 n
+    let list1 := as_mut_slice_back s1
+    ok (cont (list1, start1))
+  else ok (done list)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_usize]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 198:4-201:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.sort_dedup_usize_loop0
+  (list : alloc.vec.Vec Std.Usize) (n : Std.Usize) (start : Std.Usize) :
+  RustM (alloc.vec.Vec Std.Usize)
+  := do
+  loop
+    (fun (list1, start1) => ir_emit.sort_dedup_usize_loop0.body n list1 start1)
+    (list, start)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_usize]: loop body 1:
+    Source: 'compiler/src/ir_emit.rs', lines 203:4-207:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.sort_dedup_usize_loop1.body
+  (list : alloc.vec.Vec Std.Usize) («end» : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) (alloc.vec.Vec
+    Std.Usize))
+  := do
+  if «end» > 1#usize
+  then
+    let end1 ← «end» - 1#usize
+    let (s, as_mut_slice_back) ← alloc.vec.Vec.as_mut_slice list
+    let s1 ← core.slice.Slice.swap s 0#usize end1
+    let list1 := as_mut_slice_back s1
+    let (s2, as_mut_slice_back1) ← alloc.vec.Vec.as_mut_slice list1
+    let s3 ← ir_emit.sift_down_usize s2 0#usize end1
+    let list2 := as_mut_slice_back1 s3
+    ok (cont (list2, end1))
+  else ok (done list)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_usize]: loop 1:
+    Source: 'compiler/src/ir_emit.rs', lines 203:4-207:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.sort_dedup_usize_loop1
+  (list : alloc.vec.Vec Std.Usize) («end» : Std.Usize) :
+  RustM (alloc.vec.Vec Std.Usize)
+  := do
+  loop
+    (fun (list1, end1) => ir_emit.sort_dedup_usize_loop1.body list1 end1)
+    (list, «end»)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_usize]: loop body 2:
+    Source: 'compiler/src/ir_emit.rs', lines 210:4-218:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.sort_dedup_usize_loop2.body
+  (n : Std.Usize) (list : alloc.vec.Vec Std.Usize) (write : Std.Usize)
+  (read : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize × Std.Usize)
+    ((alloc.vec.Vec Std.Usize) × Std.Usize))
+  := do
+  if read < n
+  then
+    let i ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) list read
+    let i1 ← write - 1#usize
+    let i2 ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) list i1
+    let (list1, write1) ←
+      if i != i2
+      then
+        do
+        let list2 ←
+          if write != read
+          then
+            do
+            let (s, as_mut_slice_back) ← alloc.vec.Vec.as_mut_slice list
+            let s1 ← core.slice.Slice.swap s write read
+            ok (as_mut_slice_back s1)
+          else ok list
+        let write2 ← write + 1#usize
+        ok (list2, write2)
+      else ok (list, write)
+    let read1 ← read + 1#usize
+    ok (cont (list1, write1, read1))
+  else ok (done (list, write))
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_usize]: loop 2:
+    Source: 'compiler/src/ir_emit.rs', lines 210:4-218:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.sort_dedup_usize_loop2
+  (list : alloc.vec.Vec Std.Usize) (n : Std.Usize) (write : Std.Usize)
+  (read : Std.Usize) :
+  RustM ((alloc.vec.Vec Std.Usize) × Std.Usize)
+  := do
+  loop
+    (fun (list1, write1, read1) => ir_emit.sort_dedup_usize_loop2.body n list1
+      write1 read1)
+    (list, write, read)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_usize]: loop body 3:
+    Source: 'compiler/src/ir_emit.rs', lines 219:4-221:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.sort_dedup_usize_loop3.body
+  (write : Std.Usize) (list : alloc.vec.Vec Std.Usize) :
+  RustM (ControlFlow (alloc.vec.Vec Std.Usize) (alloc.vec.Vec Std.Usize))
+  := do
+  let i ← alloc.vec.Vec.len list
+  if i > write
+  then let (_, list1) ← alloc.vec.Vec.pop list
+       ok (cont list1)
+  else ok (done list)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_usize]: loop 3:
+    Source: 'compiler/src/ir_emit.rs', lines 219:4-221:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.sort_dedup_usize_loop3
+  (list : alloc.vec.Vec Std.Usize) (write : Std.Usize) :
+  RustM (alloc.vec.Vec Std.Usize)
+  := do
+  loop
+    (fun list1 => ir_emit.sort_dedup_usize_loop3.body write list1)
+    list
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_usize]:
+    Source: 'compiler/src/ir_emit.rs', lines 192:0-222:1
+    Visibility: public -/
+def ir_emit.sort_dedup_usize
+  (list : alloc.vec.Vec Std.Usize) : RustM (alloc.vec.Vec Std.Usize) := do
+  let n ← alloc.vec.Vec.len list
+  if n <= 1#usize
+  then ok list
+  else
+    let start ← n / 2#usize
+    let list1 ← ir_emit.sort_dedup_usize_loop0 list n start
+    let list2 ← ir_emit.sort_dedup_usize_loop1 list1 n
+    let (list3, write) ←
+      ir_emit.sort_dedup_usize_loop2 list2 n 1#usize 1#usize
+    ir_emit.sort_dedup_usize_loop3 list3 write
+
+/-- [llvmbpf_compiler::ir_emit::sift_down_decl]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 226:4-246:5 -/
+@[rust_loop_body]
+def ir_emit.sift_down_decl_loop.body
+  («end» : Std.Usize) (list : Slice (alloc.vec.Vec Std.U8))
+  (root : Std.Usize) (done1 : Bool) :
+  RustM (ControlFlow ((Slice (alloc.vec.Vec Std.U8)) × Std.Usize × Bool)
+    (Slice (alloc.vec.Vec Std.U8)))
+  := do
+  if done1
+  then ok (done list)
+  else
+    let i ← core.num.Usize.saturating_mul root 2#usize
+    let left ← core.num.Usize.saturating_add i 1#usize
+    if left >= «end»
+    then ok (cont (list, root, true))
+    else
+      let right ← core.num.Usize.saturating_add left 1#usize
+      let v ← Slice.index_usize list root
+      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
+      let v1 ← Slice.index_usize list left
+      let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v1
+      let b ← ir_emit.bytes_lt s s1
+      let largest ← if b
+                      then ok left
+                      else ok root
+      let largest1 ←
+        if right < «end»
+        then
+          do
+          let v2 ← Slice.index_usize list largest
+          let s2 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v2
+          let v3 ← Slice.index_usize list right
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v3
+          let b1 ← ir_emit.bytes_lt s2 s3
+          if b1
+          then ok right
+          else ok largest
+        else ok largest
+      if largest1 = root
+      then ok (cont (list, root, true))
+      else
+        let list1 ← core.slice.Slice.swap list root largest1
+        ok (cont (list1, largest1, done1))
+
+/-- [llvmbpf_compiler::ir_emit::sift_down_decl]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 226:4-246:5 -/
+@[rust_loop]
+def ir_emit.sift_down_decl_loop
+  (list : Slice (alloc.vec.Vec Std.U8)) (root : Std.Usize)
+  («end» : Std.Usize) (done1 : Bool) :
+  RustM (Slice (alloc.vec.Vec Std.U8))
+  := do
+  loop
+    (fun (list1, root1, done2) => ir_emit.sift_down_decl_loop.body «end»
+      list1 root1 done2)
+    (list, root, done1)
+
+/-- [llvmbpf_compiler::ir_emit::sift_down_decl]:
+    Source: 'compiler/src/ir_emit.rs', lines 224:0-247:1 -/
+@[reducible]
+def ir_emit.sift_down_decl
+  (list : Slice (alloc.vec.Vec Std.U8)) (root : Std.Usize)
+  («end» : Std.Usize) :
+  RustM (Slice (alloc.vec.Vec Std.U8))
+  := do
+  ir_emit.sift_down_decl_loop list root «end» false
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_decls]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 255:4-258:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.sort_dedup_decls_loop0.body
+  (n : Std.Usize) (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (start : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec (alloc.vec.Vec Std.U8)) × Std.Usize)
+    (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
+  := do
+  if start > 0#usize
+  then
+    let start1 ← start - 1#usize
+    let (s, as_mut_slice_back) ← alloc.vec.Vec.as_mut_slice list
+    let s1 ← ir_emit.sift_down_decl s start1 n
+    let list1 := as_mut_slice_back s1
+    ok (cont (list1, start1))
+  else ok (done list)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_decls]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 255:4-258:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.sort_dedup_decls_loop0
+  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (n : Std.Usize)
+  (start : Std.Usize) :
+  RustM (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  loop
+    (fun (list1, start1) => ir_emit.sort_dedup_decls_loop0.body n list1 start1)
+    (list, start)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_decls]: loop body 1:
+    Source: 'compiler/src/ir_emit.rs', lines 260:4-264:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.sort_dedup_decls_loop1.body
+  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) («end» : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec (alloc.vec.Vec Std.U8)) × Std.Usize)
+    (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
+  := do
+  if «end» > 1#usize
+  then
+    let end1 ← «end» - 1#usize
+    let (s, as_mut_slice_back) ← alloc.vec.Vec.as_mut_slice list
+    let s1 ← core.slice.Slice.swap s 0#usize end1
+    let list1 := as_mut_slice_back s1
+    let (s2, as_mut_slice_back1) ← alloc.vec.Vec.as_mut_slice list1
+    let s3 ← ir_emit.sift_down_decl s2 0#usize end1
+    let list2 := as_mut_slice_back1 s3
+    ok (cont (list2, end1))
+  else ok (done list)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_decls]: loop 1:
+    Source: 'compiler/src/ir_emit.rs', lines 260:4-264:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.sort_dedup_decls_loop1
+  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) («end» : Std.Usize) :
+  RustM (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  loop
+    (fun (list1, end1) => ir_emit.sort_dedup_decls_loop1.body list1 end1)
+    (list, «end»)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_decls]: loop body 2:
+    Source: 'compiler/src/ir_emit.rs', lines 267:4-275:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.sort_dedup_decls_loop2.body
+  (n : Std.Usize) (list : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (write : Std.Usize) (read : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec (alloc.vec.Vec Std.U8)) × Std.Usize ×
+    Std.Usize) ((alloc.vec.Vec (alloc.vec.Vec Std.U8)) × Std.Usize))
+  := do
+  if read < n
+  then
+    let v ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
+        Std.U8)) list read
+    let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
+    let i ← write - 1#usize
+    let v1 ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
+        Std.U8)) list i
+    let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v1
+    let b ← ir_emit.bytes_eq s s1
+    let (list1, write1) ←
+      if b
+      then ok (list, write)
+      else
+        do
+        let list2 ←
+          if write != read
+          then
+            do
+            let (s2, as_mut_slice_back) ← alloc.vec.Vec.as_mut_slice list
+            let s3 ← core.slice.Slice.swap s2 write read
+            ok (as_mut_slice_back s3)
+          else ok list
+        let write2 ← write + 1#usize
+        ok (list2, write2)
+    let read1 ← read + 1#usize
+    ok (cont (list1, write1, read1))
+  else ok (done (list, write))
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_decls]: loop 2:
+    Source: 'compiler/src/ir_emit.rs', lines 267:4-275:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.sort_dedup_decls_loop2
+  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (n : Std.Usize)
+  (write : Std.Usize) (read : Std.Usize) :
+  RustM ((alloc.vec.Vec (alloc.vec.Vec Std.U8)) × Std.Usize)
+  := do
+  loop
+    (fun (list1, write1, read1) => ir_emit.sort_dedup_decls_loop2.body n list1
+      write1 read1)
+    (list, write, read)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_decls]: loop body 3:
+    Source: 'compiler/src/ir_emit.rs', lines 276:4-278:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.sort_dedup_decls_loop3.body
+  (write : Std.Usize) (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) :
+  RustM (ControlFlow (alloc.vec.Vec (alloc.vec.Vec Std.U8)) (alloc.vec.Vec
+    (alloc.vec.Vec Std.U8)))
+  := do
+  let i ← alloc.vec.Vec.len list
+  if i > write
+  then let (_, list1) ← alloc.vec.Vec.pop list
+       ok (cont list1)
+  else ok (done list)
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_decls]: loop 3:
+    Source: 'compiler/src/ir_emit.rs', lines 276:4-278:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.sort_dedup_decls_loop3
+  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (write : Std.Usize) :
+  RustM (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  loop
+    (fun list1 => ir_emit.sort_dedup_decls_loop3.body write list1)
+    list
+
+/-- [llvmbpf_compiler::ir_emit::sort_dedup_decls]:
+    Source: 'compiler/src/ir_emit.rs', lines 249:0-279:1
+    Visibility: public -/
+def ir_emit.sort_dedup_decls
+  (list : alloc.vec.Vec (alloc.vec.Vec Std.U8)) :
+  RustM (alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  := do
+  let n ← alloc.vec.Vec.len list
+  if n <= 1#usize
+  then ok list
+  else
+    let start ← n / 2#usize
+    let list1 ← ir_emit.sort_dedup_decls_loop0 list n start
+    let list2 ← ir_emit.sort_dedup_decls_loop1 list1 n
+    let (list3, write) ←
+      ir_emit.sort_dedup_decls_loop2 list2 n 1#usize 1#usize
+    ir_emit.sort_dedup_decls_loop3 list3 write
+
+/-- [llvmbpf_compiler::ir_emit::push_bin_name]:
+    Source: 'compiler/src/ir_emit.rs', lines 281:0-297:1 -/
+def ir_emit.push_bin_name
+  (out : alloc.vec.Vec Std.U8) (op : core.Bin) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  match op with
+  | core.Bin.Add =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 97#u8, 100#u8, 100#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.Sub =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 117#u8, 98#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.Mul =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 109#u8, 117#u8, 108#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.And =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 97#u8, 110#u8, 100#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.Or =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 111#u8, 114#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.Xor =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 120#u8, 111#u8, 114#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.Shl =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 104#u8, 108#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.Lshr =>
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 108#u8, 115#u8, 104#u8, 114#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.Ashr =>
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 97#u8, 115#u8, 104#u8, 114#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.Udiv =>
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 117#u8, 100#u8, 105#u8, 118#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.Urem =>
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 117#u8, 114#u8, 101#u8, 109#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.Sdiv =>
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 115#u8, 100#u8, 105#u8, 118#u8 ])
+    ir_emit.push_bytes out s
+  | core.Bin.Srem =>
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 115#u8, 114#u8, 101#u8, 109#u8 ])
+    ir_emit.push_bytes out s
+
+/-- [llvmbpf_compiler::ir_emit::push_pred_name]:
+    Source: 'compiler/src/ir_emit.rs', lines 299:0-313:1 -/
+def ir_emit.push_pred_name
+  (out : alloc.vec.Vec Std.U8) (p : core.Pred) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  match p with
+  | core.Pred.Eq =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 101#u8, 113#u8 ])
+    ir_emit.push_bytes out s
+  | core.Pred.Ne =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 110#u8, 101#u8 ])
+    ir_emit.push_bytes out s
+  | core.Pred.Ugt =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 117#u8, 103#u8, 116#u8 ])
+    ir_emit.push_bytes out s
+  | core.Pred.Uge =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 117#u8, 103#u8, 101#u8 ])
+    ir_emit.push_bytes out s
+  | core.Pred.Ult =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 117#u8, 108#u8, 116#u8 ])
+    ir_emit.push_bytes out s
+  | core.Pred.Ule =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 117#u8, 108#u8, 101#u8 ])
+    ir_emit.push_bytes out s
+  | core.Pred.Sgt =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 103#u8, 116#u8 ])
+    ir_emit.push_bytes out s
+  | core.Pred.Sge =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 103#u8, 101#u8 ])
+    ir_emit.push_bytes out s
+  | core.Pred.Slt =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 108#u8, 116#u8 ])
+    ir_emit.push_bytes out s
+  | core.Pred.Sle =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 108#u8, 101#u8 ])
+    ir_emit.push_bytes out s
+  | core.Pred.Set =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 115#u8, 101#u8, 116#u8 ])
+    ir_emit.push_bytes out s
+
+/-- [llvmbpf_compiler::ir_emit::push_rmw_name]:
+    Source: 'compiler/src/ir_emit.rs', lines 315:0-324:1 -/
+def ir_emit.push_rmw_name
+  (out : alloc.vec.Vec Std.U8) (op : core.Rmw) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  match op with
+  | core.Rmw.Add =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 97#u8, 100#u8, 100#u8 ])
+    ir_emit.push_bytes out s
+  | core.Rmw.Or =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 111#u8, 114#u8 ])
+    ir_emit.push_bytes out s
+  | core.Rmw.And =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 97#u8, 110#u8, 100#u8 ])
+    ir_emit.push_bytes out s
+  | core.Rmw.Xor =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 120#u8, 111#u8, 114#u8 ])
+    ir_emit.push_bytes out s
+  | core.Rmw.Xchg =>
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 120#u8, 99#u8, 104#u8, 103#u8 ])
+    ir_emit.push_bytes out s
+  | core.Rmw.Cmp =>
+    let s ←
+      core.array.Array.as_slice (Array.make 3#usize [ 99#u8, 109#u8, 112#u8 ])
+    ir_emit.push_bytes out s
+
+/-- [llvmbpf_compiler::ir_emit::push_val]:
+    Source: 'compiler/src/ir_emit.rs', lines 326:0-356:1 -/
+def ir_emit.push_val
+  (out : alloc.vec.Vec Std.U8) (pc : Std.Usize) (x : core.V) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  match x with
+  | core.V.X =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 120#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.Y =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 121#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.R =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 114#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.A =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 97#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.B =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 98#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.C =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 99#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.D =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 100#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.E =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 101#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.F =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 102#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.G =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 103#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.H =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 104#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.Q =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 113#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.Z =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i ← lift (UScalar.cast .U64 pc)
+    let out2 ← ir_emit.push_u64 out1 i
+    let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 122#u8 ])
+    ir_emit.push_bytes out2 s1
+  | core.V.Zero =>
+    let s ← core.array.Array.as_slice (Array.make 1#usize [ 48#u8 ])
+    ir_emit.push_bytes out s
+  | core.V.One =>
+    let s ← core.array.Array.as_slice (Array.make 1#usize [ 49#u8 ])
+    ir_emit.push_bytes out s
+  | core.V.Minus =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 45#u8, 49#u8 ])
+    ir_emit.push_bytes out s
+  | core.V.Min32 =>
+    let i ← lift (IScalar.cast .I64 core.num.I32.MIN)
+    ir_emit.push_i64 out i
+  | core.V.Min64 => ir_emit.push_i64 out core.num.I64.MIN
+  | core.V.Mask32 =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 51#u8, 49#u8 ])
+    ir_emit.push_bytes out s
+  | core.V.Mask64 =>
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 54#u8, 51#u8 ])
+    ir_emit.push_bytes out s
+
+/-- [llvmbpf_compiler::ir_emit::emit_ops]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 367:4-690:5 -/
+@[rust_loop_body]
+def ir_emit.emit_ops_loop.body
+  (ops : Slice core.IrOp) (pc : Std.Usize) (callee : Slice Std.U8)
+  (out : alloc.vec.Vec Std.U8) (args : alloc.vec.Vec Std.U8) (k : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8) ×
+    Std.Usize) ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8)))
+  := do
+  let i ← core.slice.Slice.len ops
+  if k < i
+  then
+    let io ← Slice.index_usize ops k
+    let (out1, args1) ←
+      match io with
+      | core.IrOp.Skip => ok (out, args)
+      | core.IrOp.Read t a =>
+        do
+        let v ←
+          match a with
+          | core.Arg.Reg r =>
+            do
+            let out2 ← ir_emit.push_val out pc t
+            let s ←
+              core.array.Array.as_slice
+                (Array.make 19#usize [
+                  32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8, 100#u8, 32#u8,
+                  105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+                  32#u8, 37#u8, 114#u8
+                  ])
+            let out3 ← ir_emit.push_bytes out2 s
+            let i1 ← lift (UScalar.cast .U64 r)
+            let out4 ← ir_emit.push_u64 out3 i1
+            alloc.vec.Vec.push out4 10#u8
+          | core.Arg.Imm i1 =>
+            do
+            let out2 ← ir_emit.push_val out pc t
+            let s ←
+              core.array.Array.as_slice
+                (Array.make 14#usize [
+                  32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8,
+                  54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8
+                  ])
+            let out3 ← ir_emit.push_bytes out2 s
+            let i2 ← lift (IScalar.cast .I64 i1)
+            let out4 ← ir_emit.push_i64 out3 i2
+            alloc.vec.Vec.push out4 10#u8
+        ok (v, args)
+      | core.IrOp.Constant x =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 16#usize [
+              95#u8, 97#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8,
+              105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let out5 ← ir_emit.push_i64 out4 x
+        let out6 ← alloc.vec.Vec.push out5 10#u8
+        ok (out6, args)
+      | core.IrOp.Write r a =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 10#usize [
+              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8, 105#u8, 54#u8,
+              52#u8, 32#u8
+              ])
+        let out2 ← ir_emit.push_bytes out s
+        let out3 ← ir_emit.push_val out2 pc a
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 8#usize [
+              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 114#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i1 ← lift (UScalar.cast .U64 r)
+        let out5 ← ir_emit.push_u64 out4 i1
+        let out6 ← alloc.vec.Vec.push out5 10#u8
+        ok (out6, args)
+      | core.IrOp.Binary t op w a b =>
+        do
+        let out2 ← ir_emit.push_val out pc t
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 3#usize [ 32#u8, 61#u8, 32#u8 ])
+        let out3 ← ir_emit.push_bytes out2 s
+        let out4 ← ir_emit.push_bin_name out3 op
+        let s1 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 32#u8, 105#u8 ])
+        let out5 ← ir_emit.push_bytes out4 s1
+        let i1 ← lift (UScalar.cast .U64 w)
+        let out6 ← ir_emit.push_u64 out5 i1
+        let out7 ← alloc.vec.Vec.push out6 32#u8
+        let out8 ← ir_emit.push_val out7 pc a
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 44#u8, 32#u8 ])
+        let out9 ← ir_emit.push_bytes out8 s2
+        let out10 ← ir_emit.push_val out9 pc b
+        let out11 ← alloc.vec.Vec.push out10 10#u8
+        ok (out11, args)
+      | core.IrOp.Compare t p w a b =>
+        do
+        let out2 ← ir_emit.push_val out pc t
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 8#usize [
+              32#u8, 61#u8, 32#u8, 105#u8, 99#u8, 109#u8, 112#u8, 32#u8
+              ])
+        let out3 ← ir_emit.push_bytes out2 s
+        let out4 ← ir_emit.push_pred_name out3 p
+        let s1 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 32#u8, 105#u8 ])
+        let out5 ← ir_emit.push_bytes out4 s1
+        let i1 ← lift (UScalar.cast .U64 w)
+        let out6 ← ir_emit.push_u64 out5 i1
+        let out7 ← alloc.vec.Vec.push out6 32#u8
+        let out8 ← ir_emit.push_val out7 pc a
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 44#u8, 32#u8 ])
+        let out9 ← ir_emit.push_bytes out8 s2
+        let out10 ← ir_emit.push_val out9 pc b
+        let out11 ← alloc.vec.Vec.push out10 10#u8
+        ok (out11, args)
+      | core.IrOp.Select t w c a b =>
+        do
+        let out2 ← ir_emit.push_val out pc t
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 13#usize [
+              32#u8, 61#u8, 32#u8, 115#u8, 101#u8, 108#u8, 101#u8, 99#u8,
+              116#u8, 32#u8, 105#u8, 49#u8, 32#u8
+              ])
+        let out3 ← ir_emit.push_bytes out2 s
+        let out4 ← ir_emit.push_val out3 pc c
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 3#usize [ 44#u8, 32#u8, 105#u8 ])
+        let out5 ← ir_emit.push_bytes out4 s1
+        let i1 ← lift (UScalar.cast .U64 w)
+        let out6 ← ir_emit.push_u64 out5 i1
+        let out7 ← alloc.vec.Vec.push out6 32#u8
+        let out8 ← ir_emit.push_val out7 pc a
+        let out9 ← ir_emit.push_bytes out8 s1
+        let i2 ← lift (UScalar.cast .U64 w)
+        let out10 ← ir_emit.push_u64 out9 i2
+        let out11 ← alloc.vec.Vec.push out10 32#u8
+        let out12 ← ir_emit.push_val out11 pc b
+        let out13 ← alloc.vec.Vec.push out12 10#u8
+        ok (out13, args)
+      | core.IrOp.Trunc t w a n =>
+        do
+        let out2 ← ir_emit.push_val out pc t
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 10#usize [
+              32#u8, 61#u8, 32#u8, 116#u8, 114#u8, 117#u8, 110#u8, 99#u8,
+              32#u8, 105#u8
+              ])
+        let out3 ← ir_emit.push_bytes out2 s
+        let i1 ← lift (UScalar.cast .U64 w)
+        let out4 ← ir_emit.push_u64 out3 i1
+        let out5 ← alloc.vec.Vec.push out4 32#u8
+        let out6 ← ir_emit.push_val out5 pc a
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 5#usize [ 32#u8, 116#u8, 111#u8, 32#u8, 105#u8 ])
+        let out7 ← ir_emit.push_bytes out6 s1
+        let i2 ← lift (UScalar.cast .U64 n)
+        let out8 ← ir_emit.push_u64 out7 i2
+        let out9 ← alloc.vec.Vec.push out8 10#u8
+        ok (out9, args)
+      | core.IrOp.Extend t sign w a n =>
+        do
+        let out2 ← ir_emit.push_val out pc t
+        let out3 ←
+          if sign
+          then
+            do
+            let s ←
+              core.array.Array.as_slice
+                (Array.make 9#usize [
+                  32#u8, 61#u8, 32#u8, 115#u8, 101#u8, 120#u8, 116#u8, 32#u8,
+                  105#u8
+                  ])
+            ir_emit.push_bytes out2 s
+          else
+            do
+            let s ←
+              core.array.Array.as_slice
+                (Array.make 9#usize [
+                  32#u8, 61#u8, 32#u8, 122#u8, 101#u8, 120#u8, 116#u8, 32#u8,
+                  105#u8
+                  ])
+            ir_emit.push_bytes out2 s
+        let i1 ← lift (UScalar.cast .U64 w)
+        let out4 ← ir_emit.push_u64 out3 i1
+        let out5 ← alloc.vec.Vec.push out4 32#u8
+        let out6 ← ir_emit.push_val out5 pc a
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 5#usize [ 32#u8, 116#u8, 111#u8, 32#u8, 105#u8 ])
+        let out7 ← ir_emit.push_bytes out6 s
+        let i2 ← lift (UScalar.cast .U64 n)
+        let out8 ← ir_emit.push_u64 out7 i2
+        let out9 ← alloc.vec.Vec.push out8 10#u8
+        ok (out9, args)
+      | core.IrOp.Swap w a =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 11#usize [
+              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8,
+              32#u8, 105#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 w)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 14#usize [
+              32#u8, 64#u8, 108#u8, 108#u8, 118#u8, 109#u8, 46#u8, 98#u8,
+              115#u8, 119#u8, 97#u8, 112#u8, 46#u8, 105#u8
+              ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        let i3 ← lift (UScalar.cast .U64 w)
+        let out7 ← ir_emit.push_u64 out6 i3
+        let s3 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 40#u8, 105#u8 ])
+        let out8 ← ir_emit.push_bytes out7 s3
+        let i4 ← lift (UScalar.cast .U64 w)
+        let out9 ← ir_emit.push_u64 out8 i4
+        let out10 ← alloc.vec.Vec.push out9 32#u8
+        let out11 ← ir_emit.push_val out10 pc a
+        let s4 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 41#u8, 10#u8 ])
+        let out12 ← ir_emit.push_bytes out11 s4
+        ok (out12, args)
+      | core.IrOp.Offset off =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 5#usize [ 37#u8, 97#u8, 100#u8, 100#u8, 114#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 13#usize [
+              32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8, 54#u8,
+              52#u8, 32#u8, 37#u8, 118#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 4#usize [ 95#u8, 120#u8, 44#u8, 32#u8 ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        let i3 ← lift (IScalar.cast .I64 off)
+        let out7 ← ir_emit.push_i64 out6 i3
+        let out8 ← alloc.vec.Vec.push out7 10#u8
+        ok (out8, args)
+      | core.IrOp.Pointer =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 112#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 21#usize [
+              32#u8, 61#u8, 32#u8, 105#u8, 110#u8, 116#u8, 116#u8, 111#u8,
+              112#u8, 116#u8, 114#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
+              37#u8, 97#u8, 100#u8, 100#u8, 114#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 8#usize [
+              32#u8, 116#u8, 111#u8, 32#u8, 112#u8, 116#u8, 114#u8, 10#u8
+              ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        ok (out6, args)
+      | core.IrOp.LoadMem w =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 11#usize [
+              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8,
+              100#u8, 32#u8, 105#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 w)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 8#usize [
+              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 112#u8
+              ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        let i3 ← lift (UScalar.cast .U64 pc)
+        let out7 ← ir_emit.push_u64 out6 i3
+        let s3 ←
+          core.array.Array.as_slice
+            (Array.make 10#usize [
+              44#u8, 32#u8, 97#u8, 108#u8, 105#u8, 103#u8, 110#u8, 32#u8,
+              49#u8, 10#u8
+              ])
+        let out8 ← ir_emit.push_bytes out7 s3
+        ok (out8, args)
+      | core.IrOp.StoreMem w a =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 7#usize [
+              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8, 105#u8
+              ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 w)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let out4 ← alloc.vec.Vec.push out3 32#u8
+        let out5 ← ir_emit.push_val out4 pc a
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 8#usize [
+              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 112#u8
+              ])
+        let out6 ← ir_emit.push_bytes out5 s1
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out7 ← ir_emit.push_u64 out6 i2
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 10#usize [
+              44#u8, 32#u8, 97#u8, 108#u8, 105#u8, 103#u8, 110#u8, 32#u8,
+              49#u8, 10#u8
+              ])
+        let out8 ← ir_emit.push_bytes out7 s2
+        ok (out8, args)
+      | core.IrOp.AlignedMask w =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 18#usize [
+              95#u8, 101#u8, 32#u8, 61#u8, 32#u8, 97#u8, 110#u8, 100#u8, 32#u8,
+              105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 100#u8, 100#u8, 114#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 44#u8, 32#u8 ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        let i3 ← lift (UScalar.cast .U64 w)
+        let i4 ← i3 / 8#u64
+        let i5 ← i4 - 1#u64
+        let out7 ← ir_emit.push_u64 out6 i5
+        let out8 ← alloc.vec.Vec.push out7 10#u8
+        ok (out8, args)
+      | core.IrOp.Guard a i1 =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 6#usize [ 98#u8, 114#u8, 32#u8, 105#u8, 49#u8, 32#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let out3 ← ir_emit.push_val out2 pc a
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 11#usize [
+              44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
+              111#u8, 107#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let out6 ← alloc.vec.Vec.push out5 95#u8
+        let i3 ← lift (UScalar.cast .U64 i1)
+        let out7 ← ir_emit.push_u64 out6 i3
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 14#usize [
+              44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
+              102#u8, 97#u8, 105#u8, 108#u8, 10#u8
+              ])
+        let out8 ← ir_emit.push_bytes out7 s2
+        ok (out8, args)
+      | core.IrOp.Label i1 =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 111#u8, 107#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i2
+        let out4 ← alloc.vec.Vec.push out3 95#u8
+        let i3 ← lift (UScalar.cast .U64 i1)
+        let out5 ← ir_emit.push_u64 out4 i3
+        let s1 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 58#u8, 10#u8 ])
+        let out6 ← ir_emit.push_bytes out5 s1
+        ok (out6, args)
+      | core.IrOp.AtomicRmw op w a =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 15#usize [
+              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 97#u8, 116#u8, 111#u8,
+              109#u8, 105#u8, 99#u8, 114#u8, 109#u8, 119#u8, 32#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let out5 ← ir_emit.push_rmw_name out4 op
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 7#usize [
+              32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 112#u8
+              ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out7 ← ir_emit.push_u64 out6 i2
+        let s3 ←
+          core.array.Array.as_slice
+            (Array.make 3#usize [ 44#u8, 32#u8, 105#u8 ])
+        let out8 ← ir_emit.push_bytes out7 s3
+        let i3 ← lift (UScalar.cast .U64 w)
+        let out9 ← ir_emit.push_u64 out8 i3
+        let out10 ← alloc.vec.Vec.push out9 32#u8
+        let out11 ← ir_emit.push_val out10 pc a
+        let s4 ←
+          core.array.Array.as_slice
+            (Array.make 9#usize [
+              32#u8, 115#u8, 101#u8, 113#u8, 95#u8, 99#u8, 115#u8, 116#u8,
+              10#u8
+              ])
+        let out12 ← ir_emit.push_bytes out11 s4
+        ok (out12, args)
+      | core.IrOp.CmpXchg w a c =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 5#usize [ 37#u8, 112#u8, 97#u8, 105#u8, 114#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 17#usize [
+              32#u8, 61#u8, 32#u8, 99#u8, 109#u8, 112#u8, 120#u8, 99#u8,
+              104#u8, 103#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8,
+              112#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 3#usize [ 44#u8, 32#u8, 105#u8 ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        let i3 ← lift (UScalar.cast .U64 w)
+        let out7 ← ir_emit.push_u64 out6 i3
+        let out8 ← alloc.vec.Vec.push out7 32#u8
+        let out9 ← ir_emit.push_val out8 pc c
+        let out10 ← ir_emit.push_bytes out9 s2
+        let i4 ← lift (UScalar.cast .U64 w)
+        let out11 ← ir_emit.push_u64 out10 i4
+        let out12 ← alloc.vec.Vec.push out11 32#u8
+        let out13 ← ir_emit.push_val out12 pc a
+        let s3 ←
+          core.array.Array.as_slice
+            (Array.make 17#usize [
+              32#u8, 115#u8, 101#u8, 113#u8, 95#u8, 99#u8, 115#u8, 116#u8,
+              32#u8, 115#u8, 101#u8, 113#u8, 95#u8, 99#u8, 115#u8, 116#u8,
+              10#u8
+              ])
+        let out14 ← ir_emit.push_bytes out13 s3
+        ok (out14, args)
+      | core.IrOp.Extract w =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 20#usize [
+              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+              114#u8, 97#u8, 99#u8, 116#u8, 118#u8, 97#u8, 108#u8, 117#u8,
+              101#u8, 32#u8, 123#u8, 105#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 w)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 11#usize [
+              44#u8, 32#u8, 105#u8, 49#u8, 125#u8, 32#u8, 37#u8, 112#u8, 97#u8,
+              105#u8, 114#u8
+              ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        let i3 ← lift (UScalar.cast .U64 pc)
+        let out7 ← ir_emit.push_u64 out6 i3
+        let s3 ←
+          core.array.Array.as_slice
+            (Array.make 4#usize [ 44#u8, 32#u8, 48#u8, 10#u8 ])
+        let out8 ← ir_emit.push_bytes out7 s3
+        ok (out8, args)
+      | core.IrOp.EnvPresent =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 26#usize [
+              95#u8, 97#u8, 32#u8, 61#u8, 32#u8, 105#u8, 99#u8, 109#u8, 112#u8,
+              32#u8, 110#u8, 101#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+              37#u8, 101#u8, 44#u8, 32#u8, 110#u8, 117#u8, 108#u8, 108#u8,
+              10#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        ok (out4, args)
+      | core.IrOp.Field t i1 =>
+        do
+        let out2 ← ir_emit.push_val out pc t
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 42#usize [
+              32#u8, 61#u8, 32#u8, 103#u8, 101#u8, 116#u8, 101#u8, 108#u8,
+              101#u8, 109#u8, 101#u8, 110#u8, 116#u8, 112#u8, 116#u8, 114#u8,
+              32#u8, 37#u8, 101#u8, 110#u8, 118#u8, 44#u8, 32#u8, 112#u8,
+              116#u8, 114#u8, 32#u8, 37#u8, 101#u8, 44#u8, 32#u8, 105#u8,
+              51#u8, 50#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 51#u8, 50#u8,
+              32#u8
+              ])
+        let out3 ← ir_emit.push_bytes out2 s
+        let i2 ← lift (UScalar.cast .U64 i1)
+        let out4 ← ir_emit.push_u64 out3 i2
+        let out5 ← alloc.vec.Vec.push out4 10#u8
+        ok (out5, args)
+      | core.IrOp.Count =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 21#usize [
+              95#u8, 99#u8, 32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8, 100#u8,
+              32#u8, 105#u8, 51#u8, 50#u8, 44#u8, 32#u8, 112#u8, 116#u8,
+              114#u8, 32#u8, 37#u8, 118#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 3#usize [ 95#u8, 98#u8, 10#u8 ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        ok (out6, args)
+      | core.IrOp.Table =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 21#usize [
+              95#u8, 101#u8, 32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8,
+              100#u8, 32#u8, 112#u8, 116#u8, 114#u8, 44#u8, 32#u8, 112#u8,
+              116#u8, 114#u8, 32#u8, 37#u8, 118#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 3#usize [ 95#u8, 100#u8, 10#u8 ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        ok (out6, args)
+      | core.IrOp.Bound bound =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 20#usize [
+              95#u8, 102#u8, 32#u8, 61#u8, 32#u8, 105#u8, 99#u8, 109#u8,
+              112#u8, 32#u8, 117#u8, 103#u8, 116#u8, 32#u8, 105#u8, 51#u8,
+              50#u8, 32#u8, 37#u8, 118#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 4#usize [ 95#u8, 99#u8, 44#u8, 32#u8 ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        let i3 ← lift (UScalar.cast .U64 bound)
+        let out7 ← ir_emit.push_u64 out6 i3
+        let out8 ← alloc.vec.Vec.push out7 10#u8
+        ok (out8, args)
+      | core.IrOp.Present t a =>
+        do
+        let out2 ← ir_emit.push_val out pc t
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 15#usize [
+              32#u8, 61#u8, 32#u8, 105#u8, 99#u8, 109#u8, 112#u8, 32#u8,
+              110#u8, 101#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8
+              ])
+        let out3 ← ir_emit.push_bytes out2 s
+        let out4 ← ir_emit.push_val out3 pc a
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 7#usize [
+              44#u8, 32#u8, 110#u8, 117#u8, 108#u8, 108#u8, 10#u8
+              ])
+        let out5 ← ir_emit.push_bytes out4 s1
+        ok (out5, args)
+      | core.IrOp.Element idx =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 5#usize [ 37#u8, 115#u8, 108#u8, 111#u8, 116#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 28#usize [
+              32#u8, 61#u8, 32#u8, 103#u8, 101#u8, 116#u8, 101#u8, 108#u8,
+              101#u8, 109#u8, 101#u8, 110#u8, 116#u8, 112#u8, 116#u8, 114#u8,
+              32#u8, 105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 112#u8, 116#u8,
+              114#u8, 32#u8, 37#u8, 118#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 pc)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 8#usize [
+              95#u8, 101#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+              ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        let i3 ← lift (UScalar.cast .U64 idx)
+        let out7 ← ir_emit.push_u64 out6 i3
+        let out8 ← alloc.vec.Vec.push out7 10#u8
+        ok (out8, args)
+      | core.IrOp.Lookup b =>
+        do
+        let v ←
+          if b
+          then
+            do
+            let s ←
+              core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+            let out2 ← ir_emit.push_bytes out s
+            let i1 ← lift (UScalar.cast .U64 pc)
+            let out3 ← ir_emit.push_u64 out2 i1
+            let s1 ←
+              core.array.Array.as_slice
+                (Array.make 24#usize [
+                  95#u8, 120#u8, 32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8,
+                  100#u8, 32#u8, 112#u8, 116#u8, 114#u8, 44#u8, 32#u8, 112#u8,
+                  116#u8, 114#u8, 32#u8, 37#u8, 115#u8, 108#u8, 111#u8, 116#u8
+                  ])
+            let out4 ← ir_emit.push_bytes out3 s1
+            let i2 ← lift (UScalar.cast .U64 pc)
+            let out5 ← ir_emit.push_u64 out4 i2
+            alloc.vec.Vec.push out5 10#u8
+          else
+            do
+            let s ←
+              core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+            let out2 ← ir_emit.push_bytes out s
+            let i1 ← lift (UScalar.cast .U64 pc)
+            let out3 ← ir_emit.push_u64 out2 i1
+            let s1 ←
+              core.array.Array.as_slice
+                (Array.make 24#usize [
+                  95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8,
+                  100#u8, 32#u8, 105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 112#u8,
+                  116#u8, 114#u8, 32#u8, 37#u8, 115#u8, 108#u8, 111#u8, 116#u8
+                  ])
+            let out4 ← ir_emit.push_bytes out3 s1
+            let i2 ← lift (UScalar.cast .U64 pc)
+            let out5 ← ir_emit.push_u64 out4 i2
+            alloc.vec.Vec.push out5 10#u8
+        ok (v, args)
+      | core.IrOp.Argument r =>
+        do
+        let b ← alloc.vec.Vec.is_empty args
+        let args2 ←
+          if b
+          then ok args
+          else
+            do
+            let s ←
+              core.array.Array.as_slice (Array.make 2#usize [ 44#u8, 32#u8 ])
+            ir_emit.push_bytes args s
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 8#usize [
+              105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 114#u8, 103#u8
+              ])
+        let args3 ← ir_emit.push_bytes args2 s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let args4 ← ir_emit.push_u64 args3 i1
+        let args5 ← alloc.vec.Vec.push args4 95#u8
+        let i2 ← lift (UScalar.cast .U64 r)
+        let args6 ← ir_emit.push_u64 args5 i2
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 4#usize [ 37#u8, 97#u8, 114#u8, 103#u8 ])
+        let out2 ← ir_emit.push_bytes out s1
+        let i3 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i3
+        let out4 ← alloc.vec.Vec.push out3 95#u8
+        let i4 ← lift (UScalar.cast .U64 r)
+        let out5 ← ir_emit.push_u64 out4 i4
+        let s2 ←
+          core.array.Array.as_slice
+            (Array.make 19#usize [
+              32#u8, 61#u8, 32#u8, 108#u8, 111#u8, 97#u8, 100#u8, 32#u8,
+              105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+              32#u8, 37#u8, 114#u8
+              ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        let i5 ← lift (UScalar.cast .U64 r)
+        let out7 ← ir_emit.push_u64 out6 i5
+        let out8 ← alloc.vec.Vec.push out7 10#u8
+        ok (out8, args6)
+      | core.IrOp.Invoke =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 14#usize [
+              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8,
+              32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let out5 ← ir_emit.push_bytes out4 callee
+        let out6 ← alloc.vec.Vec.push out5 40#u8
+        let s2 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let out7 ← ir_emit.push_bytes out6 s2
+        let s3 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 41#u8, 10#u8 ])
+        let out8 ← ir_emit.push_bytes out7 s3
+        ok (out8, args)
+      | core.IrOp.Call t =>
+        do
+        let s ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 31#usize [
+              95#u8, 113#u8, 32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8,
+              32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 64#u8, 114#u8, 117#u8,
+              110#u8, 40#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 101#u8,
+              44#u8, 32#u8, 105#u8, 51#u8, 50#u8, 32#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i2 ← lift (UScalar.cast .U64 t)
+        let out5 ← ir_emit.push_u64 out4 i2
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 44#u8, 32#u8 ])
+        let out6 ← ir_emit.push_bytes out5 s2
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let out7 ← ir_emit.push_bytes out6 s3
+        let s4 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 41#u8, 10#u8 ])
+        let out8 ← ir_emit.push_bytes out7 s4
+        ok (out8, args)
+      | core.IrOp.Return a =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 8#usize [
+              114#u8, 101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+              ])
+        let out2 ← ir_emit.push_bytes out s
+        let out3 ← ir_emit.push_val out2 pc a
+        let out4 ← alloc.vec.Vec.push out3 10#u8
+        ok (out4, args)
+      | core.IrOp.JumpTo t =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 11#usize [
+              98#u8, 114#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8,
+              32#u8, 37#u8, 98#u8
+              ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .U64 t)
+        let out3 ← ir_emit.push_u64 out2 i1
+        let out4 ← alloc.vec.Vec.push out3 10#u8
+        ok (out4, args)
+      | core.IrOp.Next n =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 11#usize [
+              98#u8, 114#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8,
+              32#u8, 37#u8, 98#u8
+              ])
+        let out2 ← ir_emit.push_bytes out s
+        let i1 ← lift (UScalar.cast .Usize n)
+        let i2 ← core.num.Usize.saturating_add pc i1
+        let i3 ← lift (UScalar.cast .U64 i2)
+        let out3 ← ir_emit.push_u64 out2 i3
+        let out4 ← alloc.vec.Vec.push out3 10#u8
+        ok (out4, args)
+      | core.IrOp.BranchIf a t =>
+        do
+        let s ←
+          core.array.Array.as_slice
+            (Array.make 6#usize [ 98#u8, 114#u8, 32#u8, 105#u8, 49#u8, 32#u8 ])
+        let out2 ← ir_emit.push_bytes out s
+        let out3 ← ir_emit.push_val out2 pc a
+        let s1 ←
+          core.array.Array.as_slice
+            (Array.make 10#usize [
+              44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
+              98#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s1
+        let i1 ← lift (UScalar.cast .U64 t)
+        let out5 ← ir_emit.push_u64 out4 i1
+        let out6 ← ir_emit.push_bytes out5 s1
+        let i2 ← core.num.Usize.saturating_add pc 1#usize
+        let i3 ← lift (UScalar.cast .U64 i2)
+        let out7 ← ir_emit.push_u64 out6 i3
+        let out8 ← alloc.vec.Vec.push out7 10#u8
+        ok (out8, args)
+    let k1 ← k + 1#usize
+    ok (cont (out1, args1, k1))
+  else ok (done (out, args))
+
+/-- [llvmbpf_compiler::ir_emit::emit_ops]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 367:4-690:5 -/
+@[rust_loop]
+def ir_emit.emit_ops_loop
+  (out : alloc.vec.Vec Std.U8) (ops : Slice core.IrOp) (pc : Std.Usize)
+  (callee : Slice Std.U8) (args : alloc.vec.Vec Std.U8) (k : Std.Usize) :
+  RustM ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8))
+  := do
+  loop
+    (fun (out1, args1, k1) => ir_emit.emit_ops_loop.body ops pc callee out1
+      args1 k1)
+    (out, args, k)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ops]:
+    Source: 'compiler/src/ir_emit.rs', lines 358:0-691:1 -/
+@[reducible]
+def ir_emit.emit_ops
+  (out : alloc.vec.Vec Std.U8) (ops : Slice core.IrOp) (start_idx : Std.Usize)
+  (pc : Std.Usize) (callee : Slice Std.U8) (args : alloc.vec.Vec Std.U8) :
+  RustM ((alloc.vec.Vec Std.U8) × (alloc.vec.Vec Std.U8))
+  := do
+  ir_emit.emit_ops_loop out ops pc callee args start_idx
+
+/-- [llvmbpf_compiler::ir_emit::is_arg1]:
+    Source: 'compiler/src/ir_emit.rs', lines 693:0-698:1 -/
+def ir_emit.is_arg1 (op : core.IrOp) : RustM Bool := do
+  match op with
+  | core.IrOp.Skip => ok false
+  | core.IrOp.Read _ _ => ok false
+  | core.IrOp.Constant _ => ok false
+  | core.IrOp.Write _ _ => ok false
+  | core.IrOp.Binary _ _ _ _ _ => ok false
+  | core.IrOp.Compare _ _ _ _ _ => ok false
+  | core.IrOp.Select _ _ _ _ _ => ok false
+  | core.IrOp.Trunc _ _ _ _ => ok false
+  | core.IrOp.Extend _ _ _ _ _ => ok false
+  | core.IrOp.Swap _ _ => ok false
+  | core.IrOp.Offset _ => ok false
+  | core.IrOp.Pointer => ok false
+  | core.IrOp.LoadMem _ => ok false
+  | core.IrOp.StoreMem _ _ => ok false
+  | core.IrOp.AlignedMask _ => ok false
+  | core.IrOp.Guard _ _ => ok false
+  | core.IrOp.Label _ => ok false
+  | core.IrOp.AtomicRmw _ _ _ => ok false
+  | core.IrOp.CmpXchg _ _ _ => ok false
+  | core.IrOp.Extract _ => ok false
+  | core.IrOp.EnvPresent => ok false
+  | core.IrOp.Field _ _ => ok false
+  | core.IrOp.Count => ok false
+  | core.IrOp.Table => ok false
+  | core.IrOp.Bound _ => ok false
+  | core.IrOp.Present _ _ => ok false
+  | core.IrOp.Element _ => ok false
+  | core.IrOp.Lookup _ => ok false
+  | core.IrOp.Argument r => ok (r = 1#u8)
+  | core.IrOp.Invoke => ok false
+  | core.IrOp.Call _ => ok false
+  | core.IrOp.Return _ => ok false
+  | core.IrOp.JumpTo _ => ok false
+  | core.IrOp.Next _ => ok false
+  | core.IrOp.BranchIf _ _ => ok false
+
+/-- [llvmbpf_compiler::ir_emit::find_arg1]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 703:4-708:5 -/
+@[rust_loop_body]
+def ir_emit.find_arg1_loop.body
+  (ops : Slice core.IrOp) (i : Std.Usize)
+  (found : core.option.Option Std.Usize) :
+  RustM (ControlFlow (Std.Usize × (core.option.Option Std.Usize))
+    (core.option.Option Std.Usize))
+  := do
+  let b ← core.option.Option.is_none found
+  if b
+  then
+    let i1 ← core.slice.Slice.len ops
+    if i < i1
+    then
+      let io ← Slice.index_usize ops i
+      let b1 ← ir_emit.is_arg1 io
+      let found1 ← if b1
+                     then ok (core.option.Option.Some i)
+                     else ok found
+      let i2 ← i + 1#usize
+      ok (cont (i2, found1))
+    else ok (done found)
+  else ok (done found)
+
+/-- [llvmbpf_compiler::ir_emit::find_arg1]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 703:4-708:5 -/
+@[rust_loop]
+def ir_emit.find_arg1_loop
+  (ops : Slice core.IrOp) (i : Std.Usize)
+  (found : core.option.Option Std.Usize) :
+  RustM (core.option.Option Std.Usize)
+  := do
+  loop
+    (fun (i1, found1) => ir_emit.find_arg1_loop.body ops i1 found1)
+    (i, found)
+
+/-- [llvmbpf_compiler::ir_emit::find_arg1]:
+    Source: 'compiler/src/ir_emit.rs', lines 700:0-710:1 -/
+@[reducible]
+def ir_emit.find_arg1
+  (ops : Slice core.IrOp) : RustM (core.option.Option Std.Usize) := do
+  ir_emit.find_arg1_loop ops 0#usize core.option.Option.None
+
+/-- [llvmbpf_compiler::ir_emit::read_u32_le]:
+    Source: 'compiler/src/ir_emit.rs', lines 712:0-723:1 -/
+def ir_emit.read_u32_le
+  (b : Slice Std.U8) (off : Std.Usize) :
+  RustM (core.option.Option Std.U32)
+  := do
+  let o ← core.num.Usize.checked_add off 4#usize
+  let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i ← core.slice.Slice.len b
+    if val > i
+    then ok core.option.Option.None
+    else
+      let i1 ← Slice.index_usize b off
+      let i2 ← off + 1#usize
+      let i3 ← Slice.index_usize b i2
+      let i4 ← off + 2#usize
+      let i5 ← Slice.index_usize b i4
+      let i6 ← off + 3#usize
+      let i7 ← Slice.index_usize b i6
+      let i8 ←
+        core.num.U32.from_le_bytes (Array.make 4#usize [ i1, i3, i5, i7 ])
+      ok (core.option.Option.Some i8)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+      Std.U32 residual
+
+/-- [llvmbpf_compiler::ir_emit::emit_one_insn]:
+    Source: 'compiler/src/ir_emit.rs', lines 725:0-908:1 -/
+def ir_emit.emit_one_insn
+  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H)
+  (out : alloc.vec.Vec Std.U8)
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8)) (bytes : Slice Std.U8)
+  (cfg : ir_emit.EmitConfig) (entry : Slice Std.U8)
+  (op : (Std.Usize × core.Bpf)) :
+  RustM ((core.option.Option Unit) × H × (alloc.vec.Vec Std.U8) ×
+    (alloc.vec.Vec (alloc.vec.Vec Std.U8)))
+  := do
+  let (pc, insn) := op
+  let s ← core.array.Array.as_slice (Array.make 1#usize [ 98#u8 ])
+  let out1 ← ir_emit.push_bytes out s
+  let i ← lift (UScalar.cast .U64 pc)
+  let out2 ← ir_emit.push_u64 out1 i
+  let s1 ← core.array.Array.as_slice (Array.make 2#usize [ 58#u8, 10#u8 ])
+  let out3 ← ir_emit.push_bytes out2 s1
+  let args ← alloc.vec.Vec.new Std.U8
+  if cfg.standalone
+  then
+    match insn with
+    | core.Bpf.Arithmetic _ _ _ _ =>
+      let b ← core.Bpf.Insts.CoreCloneClone.clone insn
+      let plan ← core.lower_insn b
+      match plan with
+      | core.IrPlan.Short a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Calc a b1 c =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        let s4 ← core.array.Array.as_slice b1
+        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+        let s5 ← core.array.Array.as_slice c
+        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
+        ok (core.option.Option.Some (), host, out6, declarations)
+      | core.IrPlan.Block a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Lookup a b1 =>
+        if cfg.standalone
+        then
+          let s2 ← core.array.Array.as_slice b1
+          let o ← ir_emit.find_arg1 s2
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
+            ok (core.option.Option.Some (), host, out4, declarations)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let o1 ←
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Unit residual
+            ok (o1, host, out3, declarations)
+        else
+          let s2 ← core.array.Array.as_slice a
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+          let s4 ← core.array.Array.as_slice b1
+          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+          ok (core.option.Option.Some (), host, out5, declarations)
+    | core.Bpf.Endian _ _ _ =>
+      let b ← core.Bpf.Insts.CoreCloneClone.clone insn
+      let plan ← core.lower_insn b
+      match plan with
+      | core.IrPlan.Short a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Calc a b1 c =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        let s4 ← core.array.Array.as_slice b1
+        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+        let s5 ← core.array.Array.as_slice c
+        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
+        ok (core.option.Option.Some (), host, out6, declarations)
+      | core.IrPlan.Block a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Lookup a b1 =>
+        if cfg.standalone
+        then
+          let s2 ← core.array.Array.as_slice b1
+          let o ← ir_emit.find_arg1 s2
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
+            ok (core.option.Option.Some (), host, out4, declarations)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let o1 ←
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Unit residual
+            ok (o1, host, out3, declarations)
+        else
+          let s2 ← core.array.Array.as_slice a
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+          let s4 ← core.array.Array.as_slice b1
+          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+          ok (core.option.Option.Some (), host, out5, declarations)
+    | core.Bpf.Branch _ _ _ _ _ =>
+      let b ← core.Bpf.Insts.CoreCloneClone.clone insn
+      let plan ← core.lower_insn b
+      match plan with
+      | core.IrPlan.Short a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Calc a b1 c =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        let s4 ← core.array.Array.as_slice b1
+        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+        let s5 ← core.array.Array.as_slice c
+        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
+        ok (core.option.Option.Some (), host, out6, declarations)
+      | core.IrPlan.Block a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Lookup a b1 =>
+        if cfg.standalone
+        then
+          let s2 ← core.array.Array.as_slice b1
+          let o ← ir_emit.find_arg1 s2
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
+            ok (core.option.Option.Some (), host, out4, declarations)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let o1 ←
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Unit residual
+            ok (o1, host, out3, declarations)
+        else
+          let s2 ← core.array.Array.as_slice a
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+          let s4 ← core.array.Array.as_slice b1
+          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+          ok (core.option.Option.Some (), host, out5, declarations)
+    | core.Bpf.Jump _ =>
+      let b ← core.Bpf.Insts.CoreCloneClone.clone insn
+      let plan ← core.lower_insn b
+      match plan with
+      | core.IrPlan.Short a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Calc a b1 c =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        let s4 ← core.array.Array.as_slice b1
+        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+        let s5 ← core.array.Array.as_slice c
+        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
+        ok (core.option.Option.Some (), host, out6, declarations)
+      | core.IrPlan.Block a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Lookup a b1 =>
+        if cfg.standalone
+        then
+          let s2 ← core.array.Array.as_slice b1
+          let o ← ir_emit.find_arg1 s2
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
+            ok (core.option.Option.Some (), host, out4, declarations)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let o1 ←
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Unit residual
+            ok (o1, host, out3, declarations)
+        else
+          let s2 ← core.array.Array.as_slice a
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+          let s4 ← core.array.Array.as_slice b1
+          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+          ok (core.option.Option.Some (), host, out5, declarations)
+    | core.Bpf.Load _ _ _ _ _ =>
+      let b ← core.Bpf.Insts.CoreCloneClone.clone insn
+      let plan ← core.lower_insn b
+      match plan with
+      | core.IrPlan.Short a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Calc a b1 c =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        let s4 ← core.array.Array.as_slice b1
+        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+        let s5 ← core.array.Array.as_slice c
+        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
+        ok (core.option.Option.Some (), host, out6, declarations)
+      | core.IrPlan.Block a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Lookup a b1 =>
+        if cfg.standalone
+        then
+          let s2 ← core.array.Array.as_slice b1
+          let o ← ir_emit.find_arg1 s2
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
+            ok (core.option.Option.Some (), host, out4, declarations)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let o1 ←
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Unit residual
+            ok (o1, host, out3, declarations)
+        else
+          let s2 ← core.array.Array.as_slice a
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+          let s4 ← core.array.Array.as_slice b1
+          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+          ok (core.option.Option.Some (), host, out5, declarations)
+    | core.Bpf.Store _ _ _ _ =>
+      let b ← core.Bpf.Insts.CoreCloneClone.clone insn
+      let plan ← core.lower_insn b
+      match plan with
+      | core.IrPlan.Short a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Calc a b1 c =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        let s4 ← core.array.Array.as_slice b1
+        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+        let s5 ← core.array.Array.as_slice c
+        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
+        ok (core.option.Option.Some (), host, out6, declarations)
+      | core.IrPlan.Block a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Lookup a b1 =>
+        if cfg.standalone
+        then
+          let s2 ← core.array.Array.as_slice b1
+          let o ← ir_emit.find_arg1 s2
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
+            ok (core.option.Option.Some (), host, out4, declarations)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let o1 ←
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Unit residual
+            ok (o1, host, out3, declarations)
+        else
+          let s2 ← core.array.Array.as_slice a
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+          let s4 ← core.array.Array.as_slice b1
+          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+          ok (core.option.Option.Some (), host, out5, declarations)
+    | core.Bpf.Atomic _ _ _ _ _ _ =>
+      let b ← core.Bpf.Insts.CoreCloneClone.clone insn
+      let plan ← core.lower_insn b
+      match plan with
+      | core.IrPlan.Short a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Calc a b1 c =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        let s4 ← core.array.Array.as_slice b1
+        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+        let s5 ← core.array.Array.as_slice c
+        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
+        ok (core.option.Option.Some (), host, out6, declarations)
+      | core.IrPlan.Block a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Lookup a b1 =>
+        if cfg.standalone
+        then
+          let s2 ← core.array.Array.as_slice b1
+          let o ← ir_emit.find_arg1 s2
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
+            ok (core.option.Option.Some (), host, out4, declarations)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let o1 ←
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Unit residual
+            ok (o1, host, out3, declarations)
+        else
+          let s2 ← core.array.Array.as_slice a
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+          let s4 ← core.array.Array.as_slice b1
+          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+          ok (core.option.Option.Some (), host, out5, declarations)
+    | core.Bpf.Immediate dst _ =>
+      if cfg.symbolic_constants
+      then
+        let o ← core.num.Usize.checked_mul pc 8#usize
+        let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let o1 ← core.num.Usize.checked_add val 16#usize
+          let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let i1 ← core.slice.Slice.len bytes
+            if val1 > i1
+            then ok (core.option.Option.None, host, out3, declarations)
+            else
+              let i2 ← val + 1#usize
+              let i3 ← Slice.index_usize bytes i2
+              let src ← i3 >>> 4#i32
+              if src != 0#u8
+              then ok (core.option.Option.None, host, out3, declarations)
+              else
+                let i4 ← val + 4#usize
+                let o2 ← ir_emit.read_u32_le bytes i4
+                let cf2 ←
+                  core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+                match cf2 with
+                | core.ops.control_flow.ControlFlow.Continue val2 =>
+                  let i5 ← val + 12#usize
+                  let o3 ← ir_emit.read_u32_le bytes i5
+                  let cf3 ←
+                    core.option.Option.Insts.CoreOpsTry_traitTry.branch o3
+                  match cf3 with
+                  | core.ops.control_flow.ControlFlow.Continue val3 =>
+                    let s2 ←
+                      core.array.Array.as_slice
+                        (Array.make 26#usize [
+                          64#u8, 95#u8, 95#u8, 108#u8, 108#u8, 118#u8, 109#u8,
+                          98#u8, 112#u8, 102#u8, 95#u8, 112#u8, 115#u8, 101#u8,
+                          117#u8, 100#u8, 111#u8, 95#u8, 99#u8, 111#u8, 110#u8,
+                          115#u8, 116#u8, 54#u8, 52#u8, 95#u8
+                          ])
+                    let global ← ir_emit.push_bytes args s2
+                    let global1 ← ir_emit.push_hex_u32 global val3
+                    let global2 ← ir_emit.push_hex_u32 global1 val2
+                    let decl ←
+                      alloc.vec.Vec.Insts.CoreCloneClone.clone
+                        core.U8.Insts.CoreCloneClone global2
+                    let s3 ←
+                      core.array.Array.as_slice
+                        (Array.make 21#usize [
+                          32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8, 101#u8,
+                          114#u8, 110#u8, 97#u8, 108#u8, 32#u8, 103#u8, 108#u8,
+                          111#u8, 98#u8, 97#u8, 108#u8, 32#u8, 105#u8, 56#u8
+                          ])
+                    let decl1 ← ir_emit.push_bytes decl s3
+                    let declarations1 ← alloc.vec.Vec.push declarations decl1
+                    let s4 ←
+                      core.array.Array.as_slice
+                        (Array.make 24#usize [
+                          115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
+                          105#u8, 54#u8, 52#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+                          116#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 40#u8,
+                          112#u8, 116#u8, 114#u8, 32#u8
+                          ])
+                    let out4 ← ir_emit.push_bytes out3 s4
+                    let s5 ←
+                      alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref global2
+                    let out5 ← ir_emit.push_bytes out4 s5
+                    let s6 ←
+                      core.array.Array.as_slice
+                        (Array.make 16#usize [
+                          32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8, 52#u8,
+                          41#u8, 44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                          37#u8, 114#u8
+                          ])
+                    let out6 ← ir_emit.push_bytes out5 s6
+                    let i6 ← lift (UScalar.cast .U64 dst)
+                    let out7 ← ir_emit.push_u64 out6 i6
+                    let s7 ←
+                      core.array.Array.as_slice
+                        (Array.make 12#usize [
+                          10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8, 98#u8,
+                          101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                          ])
+                    let out8 ← ir_emit.push_bytes out7 s7
+                    let i7 ← core.num.Usize.saturating_add pc 2#usize
+                    let i8 ← lift (UScalar.cast .U64 i7)
+                    let out9 ← ir_emit.push_u64 out8 i8
+                    let out10 ← alloc.vec.Vec.push out9 10#u8
+                    ok (core.option.Option.Some (), host, out10, declarations1)
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    let o4 ←
+                      core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                        Unit residual
+                    ok (o4, host, out3, declarations)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let o3 ←
+                    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                      Unit residual
+                  ok (o3, host, out3, declarations)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let o2 ←
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Unit residual
+            ok (o2, host, out3, declarations)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let o1 ←
+            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+              Unit residual
+          ok (o1, host, out3, declarations)
+      else
+        let b ← core.Bpf.Insts.CoreCloneClone.clone insn
+        let plan ← core.lower_insn b
+        match plan with
+        | core.IrPlan.Short a =>
+          let s2 ← core.array.Array.as_slice a
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+          let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+          ok (core.option.Option.Some (), host, out4, declarations)
+        | core.IrPlan.Calc a b1 c =>
+          let s2 ← core.array.Array.as_slice a
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+          let s4 ← core.array.Array.as_slice b1
+          let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+          let s5 ← core.array.Array.as_slice c
+          let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
+          ok (core.option.Option.Some (), host, out6, declarations)
+        | core.IrPlan.Block a =>
+          let s2 ← core.array.Array.as_slice a
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+          let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+          ok (core.option.Option.Some (), host, out4, declarations)
+        | core.IrPlan.Lookup a b1 =>
+          if cfg.standalone
+          then
+            let s2 ← core.array.Array.as_slice b1
+            let o ← ir_emit.find_arg1 s2
+            let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+              let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
+              ok (core.option.Option.Some (), host, out4, declarations)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let o1 ←
+                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                  Unit residual
+              ok (o1, host, out3, declarations)
+          else
+            let s2 ← core.array.Array.as_slice a
+            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+            let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+            let s4 ← core.array.Array.as_slice b1
+            let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+            ok (core.option.Option.Some (), host, out5, declarations)
+    | core.Bpf.Slot dst _ =>
+      let o ← core.num.Usize.checked_mul pc 8#usize
+      let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let o1 ← core.num.Usize.checked_add val 16#usize
+        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let i1 ← core.slice.Slice.len bytes
+          if val1 > i1
+          then ok (core.option.Option.None, host, out3, declarations)
+          else
+            let i2 ← val + 1#usize
+            let i3 ← Slice.index_usize bytes i2
+            let src ← i3 >>> 4#i32
+            let i4 ← val + 4#usize
+            let o2 ← ir_emit.read_u32_le bytes i4
+            let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let i5 ← val + 12#usize
+              let o3 ← ir_emit.read_u32_le bytes i5
+              let cf3 ←
+                core.option.Option.Insts.CoreOpsTry_traitTry.branch o3
+              match cf3 with
+              | core.ops.control_flow.ControlFlow.Continue val3 =>
+                let off ← lift (UScalar.hcast .I32 val3)
+                if src = 0#u8
+                then ok (core.option.Option.None, host, out3, declarations)
+                else
+                  let (o4, host1) ← IrHostInst.resolve_lddw host src val2
+                  match o4 with
+                  | core.option.Option.None =>
+                    if cfg.object
+                    then
+                      if src = 1#u8
+                      then
+                        let i6 ← lift (UScalar.cast .U64 val2)
+                        let value ← ir_emit.push_u64 args i6
+                        let s2 ←
+                          core.array.Array.as_slice
+                            (Array.make 10#usize [
+                              115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
+                              105#u8, 54#u8, 52#u8, 32#u8
+                              ])
+                        let out4 ← ir_emit.push_bytes out3 s2
+                        let s3 ←
+                          alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                            value
+                        let out5 ← ir_emit.push_bytes out4 s3
+                        let s4 ←
+                          core.array.Array.as_slice
+                            (Array.make 8#usize [
+                              44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                              37#u8, 114#u8
+                              ])
+                        let out6 ← ir_emit.push_bytes out5 s4
+                        let i7 ← lift (UScalar.cast .U64 dst)
+                        let out7 ← ir_emit.push_u64 out6 i7
+                        let s5 ←
+                          core.array.Array.as_slice
+                            (Array.make 12#usize [
+                              10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                              98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                              ])
+                        let out8 ← ir_emit.push_bytes out7 s5
+                        let i8 ← core.num.Usize.saturating_add pc 2#usize
+                        let i9 ← lift (UScalar.cast .U64 i8)
+                        let out9 ← ir_emit.push_u64 out8 i9
+                        let out10 ← alloc.vec.Vec.push out9 10#u8
+                        ok (core.option.Option.Some (), host1, out10,
+                          declarations)
+                      else
+                        if cfg.object
+                        then
+                          if src = 2#u8
+                          then
+                            let s2 ←
+                              core.array.Array.as_slice
+                                (Array.make 39#usize [
+                                  100#u8, 101#u8, 99#u8, 108#u8, 97#u8, 114#u8,
+                                  101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
+                                  64#u8, 95#u8, 95#u8, 108#u8, 100#u8, 100#u8,
+                                  119#u8, 95#u8, 104#u8, 101#u8, 108#u8,
+                                  112#u8, 101#u8, 114#u8, 95#u8, 109#u8, 97#u8,
+                                  112#u8, 95#u8, 118#u8, 97#u8, 108#u8, 40#u8,
+                                  105#u8, 54#u8, 52#u8, 41#u8
+                                  ])
+                            let decl ← ir_emit.push_bytes args s2
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 4#usize [
+                                  37#u8, 109#u8, 97#u8, 112#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s3
+                            let i6 ← lift (UScalar.cast .U64 pc)
+                            let out5 ← ir_emit.push_u64 out4 i6
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 39#usize [
+                                  32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8,
+                                  108#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
+                                  64#u8, 95#u8, 95#u8, 108#u8, 100#u8, 100#u8,
+                                  119#u8, 95#u8, 104#u8, 101#u8, 108#u8,
+                                  112#u8, 101#u8, 114#u8, 95#u8, 109#u8, 97#u8,
+                                  112#u8, 95#u8, 118#u8, 97#u8, 108#u8, 40#u8,
+                                  105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s4
+                            let i7 ← lift (UScalar.cast .U64 val2)
+                            let out7 ← ir_emit.push_u64 out6 i7
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 6#usize [
+                                  41#u8, 10#u8, 37#u8, 118#u8, 97#u8, 108#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s5
+                            let i8 ← lift (UScalar.cast .U64 pc)
+                            let out9 ← ir_emit.push_u64 out8 i8
+                            let s6 ←
+                              core.array.Array.as_slice
+                                (Array.make 15#usize [
+                                  32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8,
+                                  109#u8, 97#u8, 112#u8
+                                  ])
+                            let out10 ← ir_emit.push_bytes out9 s6
+                            let i9 ← lift (UScalar.cast .U64 pc)
+                            let out11 ← ir_emit.push_u64 out10 i9
+                            let s7 ←
+                              core.array.Array.as_slice
+                                (Array.make 2#usize [ 44#u8, 32#u8 ])
+                            let out12 ← ir_emit.push_bytes out11 s7
+                            let i10 ← lift (IScalar.cast .I64 off)
+                            let out13 ← ir_emit.push_i64 out12 i10
+                            let out14 ← alloc.vec.Vec.push out13 10#u8
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 4#usize [
+                                  37#u8, 118#u8, 97#u8, 108#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s8
+                            let i11 ← lift (UScalar.cast .U64 pc)
+                            let value1 ← ir_emit.push_u64 value i11
+                            let s9 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out15 ← ir_emit.push_bytes out14 s9
+                            let s10 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value1
+                            let out16 ← ir_emit.push_bytes out15 s10
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out17 ← ir_emit.push_bytes out16 s11
+                            let i12 ← lift (UScalar.cast .U64 dst)
+                            let out18 ← ir_emit.push_u64 out17 i12
+                            let s12 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out19 ← ir_emit.push_bytes out18 s12
+                            let i13 ←
+                              core.num.Usize.saturating_add pc 2#usize
+                            let i14 ← lift (UScalar.cast .U64 i13)
+                            let out20 ← ir_emit.push_u64 out19 i14
+                            let out21 ← alloc.vec.Vec.push out20 10#u8
+                            ok (core.option.Option.Some (), host1, out21,
+                              declarations1)
+                          else
+                            let s2 ←
+                              core.array.Array.as_slice
+                                (Array.make 18#usize [
+                                  64#u8, 95#u8, 95#u8, 108#u8, 108#u8, 118#u8,
+                                  109#u8, 98#u8, 112#u8, 102#u8, 95#u8, 112#u8,
+                                  115#u8, 101#u8, 117#u8, 100#u8, 111#u8, 95#u8
+                                  ])
+                            let global ← ir_emit.push_bytes args s2
+                            match src with
+                            | 1#uscalar =>
+                              let s3 ←
+                                core.array.Array.as_slice
+                                  (Array.make 7#usize [
+                                    109#u8, 97#u8, 112#u8, 95#u8, 102#u8,
+                                    100#u8, 95#u8
+                                    ])
+                              let global1 ← ir_emit.push_bytes global s3
+                              let global2 ← ir_emit.push_hex_u32 global1 val2
+                              let decl ←
+                                alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                  core.U8.Insts.CoreCloneClone global2
+                              let s4 ←
+                                core.array.Array.as_slice
+                                  (Array.make 21#usize [
+                                    32#u8, 61#u8, 32#u8, 101#u8, 120#u8,
+                                    116#u8, 101#u8, 114#u8, 110#u8, 97#u8,
+                                    108#u8, 32#u8, 103#u8, 108#u8, 111#u8,
+                                    98#u8, 97#u8, 108#u8, 32#u8, 105#u8, 56#u8
+                                    ])
+                              let decl1 ← ir_emit.push_bytes decl s4
+                              let declarations1 ←
+                                alloc.vec.Vec.push declarations decl1
+                              let s5 ←
+                                core.array.Array.as_slice
+                                  (Array.make 14#usize [
+                                    112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                    105#u8, 110#u8, 116#u8, 32#u8, 40#u8,
+                                    112#u8, 116#u8, 114#u8, 32#u8
+                                    ])
+                              let value ← ir_emit.push_bytes args s5
+                              let s6 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  global2
+                              let value1 ← ir_emit.push_bytes value s6
+                              let s7 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    32#u8, 116#u8, 111#u8, 32#u8, 105#u8,
+                                    54#u8, 52#u8, 41#u8
+                                    ])
+                              let value2 ← ir_emit.push_bytes value1 s7
+                              let s8 ←
+                                core.array.Array.as_slice
+                                  (Array.make 10#usize [
+                                    115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                    32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                    ])
+                              let out4 ← ir_emit.push_bytes out3 s8
+                              let s9 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  value2
+                              let out5 ← ir_emit.push_bytes out4 s9
+                              let s10 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    44#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+                                    32#u8, 37#u8, 114#u8
+                                    ])
+                              let out6 ← ir_emit.push_bytes out5 s10
+                              let i6 ← lift (UScalar.cast .U64 dst)
+                              let out7 ← ir_emit.push_u64 out6 i6
+                              let s11 ←
+                                core.array.Array.as_slice
+                                  (Array.make 12#usize [
+                                    10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                    98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                    ])
+                              let out8 ← ir_emit.push_bytes out7 s11
+                              let i7 ←
+                                core.num.Usize.saturating_add pc 2#usize
+                              let i8 ← lift (UScalar.cast .U64 i7)
+                              let out9 ← ir_emit.push_u64 out8 i8
+                              let out10 ← alloc.vec.Vec.push out9 10#u8
+                              ok (core.option.Option.Some (), host1, out10,
+                                declarations1)
+                            | 2#uscalar =>
+                              let s3 ←
+                                core.array.Array.as_slice
+                                  (Array.make 13#usize [
+                                    109#u8, 97#u8, 112#u8, 95#u8, 118#u8,
+                                    97#u8, 108#u8, 117#u8, 101#u8, 95#u8,
+                                    102#u8, 100#u8, 95#u8
+                                    ])
+                              let global1 ← ir_emit.push_bytes global s3
+                              let global2 ← ir_emit.push_hex_u32 global1 val2
+                              let s4 ←
+                                core.array.Array.as_slice
+                                  (Array.make 5#usize [
+                                    95#u8, 111#u8, 102#u8, 102#u8, 95#u8
+                                    ])
+                              let global3 ← ir_emit.push_bytes global2 s4
+                              let i6 ← lift (IScalar.hcast .U32 off)
+                              let global4 ← ir_emit.push_hex_u32 global3 i6
+                              let decl ←
+                                alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                  core.U8.Insts.CoreCloneClone global4
+                              let s5 ←
+                                core.array.Array.as_slice
+                                  (Array.make 21#usize [
+                                    32#u8, 61#u8, 32#u8, 101#u8, 120#u8,
+                                    116#u8, 101#u8, 114#u8, 110#u8, 97#u8,
+                                    108#u8, 32#u8, 103#u8, 108#u8, 111#u8,
+                                    98#u8, 97#u8, 108#u8, 32#u8, 105#u8, 56#u8
+                                    ])
+                              let decl1 ← ir_emit.push_bytes decl s5
+                              let declarations1 ←
+                                alloc.vec.Vec.push declarations decl1
+                              let s6 ←
+                                core.array.Array.as_slice
+                                  (Array.make 14#usize [
+                                    112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                    105#u8, 110#u8, 116#u8, 32#u8, 40#u8,
+                                    112#u8, 116#u8, 114#u8, 32#u8
+                                    ])
+                              let value ← ir_emit.push_bytes args s6
+                              let s7 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  global4
+                              let value1 ← ir_emit.push_bytes value s7
+                              let s8 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    32#u8, 116#u8, 111#u8, 32#u8, 105#u8,
+                                    54#u8, 52#u8, 41#u8
+                                    ])
+                              let value2 ← ir_emit.push_bytes value1 s8
+                              let s9 ←
+                                core.array.Array.as_slice
+                                  (Array.make 10#usize [
+                                    115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                    32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                    ])
+                              let out4 ← ir_emit.push_bytes out3 s9
+                              let s10 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  value2
+                              let out5 ← ir_emit.push_bytes out4 s10
+                              let s11 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    44#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+                                    32#u8, 37#u8, 114#u8
+                                    ])
+                              let out6 ← ir_emit.push_bytes out5 s11
+                              let i7 ← lift (UScalar.cast .U64 dst)
+                              let out7 ← ir_emit.push_u64 out6 i7
+                              let s12 ←
+                                core.array.Array.as_slice
+                                  (Array.make 12#usize [
+                                    10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                    98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                    ])
+                              let out8 ← ir_emit.push_bytes out7 s12
+                              let i8 ←
+                                core.num.Usize.saturating_add pc 2#usize
+                              let i9 ← lift (UScalar.cast .U64 i8)
+                              let out9 ← ir_emit.push_u64 out8 i9
+                              let out10 ← alloc.vec.Vec.push out9 10#u8
+                              ok (core.option.Option.Some (), host1, out10,
+                                declarations1)
+                            | 3#uscalar =>
+                              let s3 ←
+                                core.array.Array.as_slice
+                                  (Array.make 9#usize [
+                                    118#u8, 97#u8, 114#u8, 95#u8, 97#u8,
+                                    100#u8, 100#u8, 114#u8, 95#u8
+                                    ])
+                              let global1 ← ir_emit.push_bytes global s3
+                              let global2 ← ir_emit.push_hex_u32 global1 val2
+                              let decl ←
+                                alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                  core.U8.Insts.CoreCloneClone global2
+                              let s4 ←
+                                core.array.Array.as_slice
+                                  (Array.make 21#usize [
+                                    32#u8, 61#u8, 32#u8, 101#u8, 120#u8,
+                                    116#u8, 101#u8, 114#u8, 110#u8, 97#u8,
+                                    108#u8, 32#u8, 103#u8, 108#u8, 111#u8,
+                                    98#u8, 97#u8, 108#u8, 32#u8, 105#u8, 56#u8
+                                    ])
+                              let decl1 ← ir_emit.push_bytes decl s4
+                              let declarations1 ←
+                                alloc.vec.Vec.push declarations decl1
+                              let s5 ←
+                                core.array.Array.as_slice
+                                  (Array.make 14#usize [
+                                    112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                    105#u8, 110#u8, 116#u8, 32#u8, 40#u8,
+                                    112#u8, 116#u8, 114#u8, 32#u8
+                                    ])
+                              let value ← ir_emit.push_bytes args s5
+                              let s6 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  global2
+                              let value1 ← ir_emit.push_bytes value s6
+                              let s7 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    32#u8, 116#u8, 111#u8, 32#u8, 105#u8,
+                                    54#u8, 52#u8, 41#u8
+                                    ])
+                              let value2 ← ir_emit.push_bytes value1 s7
+                              let s8 ←
+                                core.array.Array.as_slice
+                                  (Array.make 10#usize [
+                                    115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                    32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                    ])
+                              let out4 ← ir_emit.push_bytes out3 s8
+                              let s9 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  value2
+                              let out5 ← ir_emit.push_bytes out4 s9
+                              let s10 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    44#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+                                    32#u8, 37#u8, 114#u8
+                                    ])
+                              let out6 ← ir_emit.push_bytes out5 s10
+                              let i6 ← lift (UScalar.cast .U64 dst)
+                              let out7 ← ir_emit.push_u64 out6 i6
+                              let s11 ←
+                                core.array.Array.as_slice
+                                  (Array.make 12#usize [
+                                    10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                    98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                    ])
+                              let out8 ← ir_emit.push_bytes out7 s11
+                              let i7 ←
+                                core.num.Usize.saturating_add pc 2#usize
+                              let i8 ← lift (UScalar.cast .U64 i7)
+                              let out9 ← ir_emit.push_u64 out8 i8
+                              let out10 ← alloc.vec.Vec.push out9 10#u8
+                              ok (core.option.Option.Some (), host1, out10,
+                                declarations1)
+                            | 4#uscalar =>
+                              let s3 ←
+                                core.array.Array.as_slice
+                                  (Array.make 10#usize [
+                                    99#u8, 111#u8, 100#u8, 101#u8, 95#u8,
+                                    97#u8, 100#u8, 100#u8, 114#u8, 95#u8
+                                    ])
+                              let global1 ← ir_emit.push_bytes global s3
+                              let global2 ← ir_emit.push_hex_u32 global1 val2
+                              let decl ←
+                                alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                  core.U8.Insts.CoreCloneClone global2
+                              let s4 ←
+                                core.array.Array.as_slice
+                                  (Array.make 21#usize [
+                                    32#u8, 61#u8, 32#u8, 101#u8, 120#u8,
+                                    116#u8, 101#u8, 114#u8, 110#u8, 97#u8,
+                                    108#u8, 32#u8, 103#u8, 108#u8, 111#u8,
+                                    98#u8, 97#u8, 108#u8, 32#u8, 105#u8, 56#u8
+                                    ])
+                              let decl1 ← ir_emit.push_bytes decl s4
+                              let declarations1 ←
+                                alloc.vec.Vec.push declarations decl1
+                              let s5 ←
+                                core.array.Array.as_slice
+                                  (Array.make 14#usize [
+                                    112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                    105#u8, 110#u8, 116#u8, 32#u8, 40#u8,
+                                    112#u8, 116#u8, 114#u8, 32#u8
+                                    ])
+                              let value ← ir_emit.push_bytes args s5
+                              let s6 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  global2
+                              let value1 ← ir_emit.push_bytes value s6
+                              let s7 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    32#u8, 116#u8, 111#u8, 32#u8, 105#u8,
+                                    54#u8, 52#u8, 41#u8
+                                    ])
+                              let value2 ← ir_emit.push_bytes value1 s7
+                              let s8 ←
+                                core.array.Array.as_slice
+                                  (Array.make 10#usize [
+                                    115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                    32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                    ])
+                              let out4 ← ir_emit.push_bytes out3 s8
+                              let s9 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  value2
+                              let out5 ← ir_emit.push_bytes out4 s9
+                              let s10 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    44#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+                                    32#u8, 37#u8, 114#u8
+                                    ])
+                              let out6 ← ir_emit.push_bytes out5 s10
+                              let i6 ← lift (UScalar.cast .U64 dst)
+                              let out7 ← ir_emit.push_u64 out6 i6
+                              let s11 ←
+                                core.array.Array.as_slice
+                                  (Array.make 12#usize [
+                                    10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                    98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                    ])
+                              let out8 ← ir_emit.push_bytes out7 s11
+                              let i7 ←
+                                core.num.Usize.saturating_add pc 2#usize
+                              let i8 ← lift (UScalar.cast .U64 i7)
+                              let out9 ← ir_emit.push_u64 out8 i8
+                              let out10 ← alloc.vec.Vec.push out9 10#u8
+                              ok (core.option.Option.Some (), host1, out10,
+                                declarations1)
+                            | 5#uscalar =>
+                              let s3 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    109#u8, 97#u8, 112#u8, 95#u8, 105#u8,
+                                    100#u8, 120#u8, 95#u8
+                                    ])
+                              let global1 ← ir_emit.push_bytes global s3
+                              let global2 ← ir_emit.push_hex_u32 global1 val2
+                              let decl ←
+                                alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                  core.U8.Insts.CoreCloneClone global2
+                              let s4 ←
+                                core.array.Array.as_slice
+                                  (Array.make 21#usize [
+                                    32#u8, 61#u8, 32#u8, 101#u8, 120#u8,
+                                    116#u8, 101#u8, 114#u8, 110#u8, 97#u8,
+                                    108#u8, 32#u8, 103#u8, 108#u8, 111#u8,
+                                    98#u8, 97#u8, 108#u8, 32#u8, 105#u8, 56#u8
+                                    ])
+                              let decl1 ← ir_emit.push_bytes decl s4
+                              let declarations1 ←
+                                alloc.vec.Vec.push declarations decl1
+                              let s5 ←
+                                core.array.Array.as_slice
+                                  (Array.make 14#usize [
+                                    112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                    105#u8, 110#u8, 116#u8, 32#u8, 40#u8,
+                                    112#u8, 116#u8, 114#u8, 32#u8
+                                    ])
+                              let value ← ir_emit.push_bytes args s5
+                              let s6 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  global2
+                              let value1 ← ir_emit.push_bytes value s6
+                              let s7 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    32#u8, 116#u8, 111#u8, 32#u8, 105#u8,
+                                    54#u8, 52#u8, 41#u8
+                                    ])
+                              let value2 ← ir_emit.push_bytes value1 s7
+                              let s8 ←
+                                core.array.Array.as_slice
+                                  (Array.make 10#usize [
+                                    115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                    32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                    ])
+                              let out4 ← ir_emit.push_bytes out3 s8
+                              let s9 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  value2
+                              let out5 ← ir_emit.push_bytes out4 s9
+                              let s10 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    44#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+                                    32#u8, 37#u8, 114#u8
+                                    ])
+                              let out6 ← ir_emit.push_bytes out5 s10
+                              let i6 ← lift (UScalar.cast .U64 dst)
+                              let out7 ← ir_emit.push_u64 out6 i6
+                              let s11 ←
+                                core.array.Array.as_slice
+                                  (Array.make 12#usize [
+                                    10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                    98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                    ])
+                              let out8 ← ir_emit.push_bytes out7 s11
+                              let i7 ←
+                                core.num.Usize.saturating_add pc 2#usize
+                              let i8 ← lift (UScalar.cast .U64 i7)
+                              let out9 ← ir_emit.push_u64 out8 i8
+                              let out10 ← alloc.vec.Vec.push out9 10#u8
+                              ok (core.option.Option.Some (), host1, out10,
+                                declarations1)
+                            | 6#uscalar =>
+                              let s3 ←
+                                core.array.Array.as_slice
+                                  (Array.make 14#usize [
+                                    109#u8, 97#u8, 112#u8, 95#u8, 118#u8,
+                                    97#u8, 108#u8, 117#u8, 101#u8, 95#u8,
+                                    105#u8, 100#u8, 120#u8, 95#u8
+                                    ])
+                              let global1 ← ir_emit.push_bytes global s3
+                              let global2 ← ir_emit.push_hex_u32 global1 val2
+                              let s4 ←
+                                core.array.Array.as_slice
+                                  (Array.make 5#usize [
+                                    95#u8, 111#u8, 102#u8, 102#u8, 95#u8
+                                    ])
+                              let global3 ← ir_emit.push_bytes global2 s4
+                              let i6 ← lift (IScalar.hcast .U32 off)
+                              let global4 ← ir_emit.push_hex_u32 global3 i6
+                              let decl ←
+                                alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                  core.U8.Insts.CoreCloneClone global4
+                              let s5 ←
+                                core.array.Array.as_slice
+                                  (Array.make 21#usize [
+                                    32#u8, 61#u8, 32#u8, 101#u8, 120#u8,
+                                    116#u8, 101#u8, 114#u8, 110#u8, 97#u8,
+                                    108#u8, 32#u8, 103#u8, 108#u8, 111#u8,
+                                    98#u8, 97#u8, 108#u8, 32#u8, 105#u8, 56#u8
+                                    ])
+                              let decl1 ← ir_emit.push_bytes decl s5
+                              let declarations1 ←
+                                alloc.vec.Vec.push declarations decl1
+                              let s6 ←
+                                core.array.Array.as_slice
+                                  (Array.make 14#usize [
+                                    112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                    105#u8, 110#u8, 116#u8, 32#u8, 40#u8,
+                                    112#u8, 116#u8, 114#u8, 32#u8
+                                    ])
+                              let value ← ir_emit.push_bytes args s6
+                              let s7 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  global4
+                              let value1 ← ir_emit.push_bytes value s7
+                              let s8 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    32#u8, 116#u8, 111#u8, 32#u8, 105#u8,
+                                    54#u8, 52#u8, 41#u8
+                                    ])
+                              let value2 ← ir_emit.push_bytes value1 s8
+                              let s9 ←
+                                core.array.Array.as_slice
+                                  (Array.make 10#usize [
+                                    115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                    32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                    ])
+                              let out4 ← ir_emit.push_bytes out3 s9
+                              let s10 ←
+                                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                  value2
+                              let out5 ← ir_emit.push_bytes out4 s10
+                              let s11 ←
+                                core.array.Array.as_slice
+                                  (Array.make 8#usize [
+                                    44#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+                                    32#u8, 37#u8, 114#u8
+                                    ])
+                              let out6 ← ir_emit.push_bytes out5 s11
+                              let i7 ← lift (UScalar.cast .U64 dst)
+                              let out7 ← ir_emit.push_u64 out6 i7
+                              let s12 ←
+                                core.array.Array.as_slice
+                                  (Array.make 12#usize [
+                                    10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                    98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                    ])
+                              let out8 ← ir_emit.push_bytes out7 s12
+                              let i8 ←
+                                core.num.Usize.saturating_add pc 2#usize
+                              let i9 ← lift (UScalar.cast .U64 i8)
+                              let out9 ← ir_emit.push_u64 out8 i9
+                              let out10 ← alloc.vec.Vec.push out9 10#u8
+                              ok (core.option.Option.Some (), host1, out10,
+                                declarations1)
+                            | _ =>
+                              ok (core.option.Option.None, host1, out3,
+                                declarations)
+                        else
+                          let s2 ←
+                            core.array.Array.as_slice
+                              (Array.make 18#usize [
+                                64#u8, 95#u8, 95#u8, 108#u8, 108#u8, 118#u8,
+                                109#u8, 98#u8, 112#u8, 102#u8, 95#u8, 112#u8,
+                                115#u8, 101#u8, 117#u8, 100#u8, 111#u8, 95#u8
+                                ])
+                          let global ← ir_emit.push_bytes args s2
+                          match src with
+                          | 1#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 7#usize [
+                                  109#u8, 97#u8, 112#u8, 95#u8, 102#u8, 100#u8,
+                                  95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s4
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s5
+                            let s6 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global2
+                            let value1 ← ir_emit.push_bytes value s6
+                            let s7 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s8
+                            let s9 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s9
+                            let s10 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s10
+                            let i6 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i6
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s11
+                            let i7 ← core.num.Usize.saturating_add pc 2#usize
+                            let i8 ← lift (UScalar.cast .U64 i7)
+                            let out9 ← ir_emit.push_u64 out8 i8
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | 2#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 13#usize [
+                                  109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
+                                  108#u8, 117#u8, 101#u8, 95#u8, 102#u8,
+                                  100#u8, 95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 5#usize [
+                                  95#u8, 111#u8, 102#u8, 102#u8, 95#u8
+                                  ])
+                            let global3 ← ir_emit.push_bytes global2 s4
+                            let i6 ← lift (IScalar.hcast .U32 off)
+                            let global4 ← ir_emit.push_hex_u32 global3 i6
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global4
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s5
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s6 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s6
+                            let s7 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global4
+                            let value1 ← ir_emit.push_bytes value s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s8
+                            let s9 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s9
+                            let s10 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s10
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s11
+                            let i7 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i7
+                            let s12 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s12
+                            let i8 ← core.num.Usize.saturating_add pc 2#usize
+                            let i9 ← lift (UScalar.cast .U64 i8)
+                            let out9 ← ir_emit.push_u64 out8 i9
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | 3#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 9#usize [
+                                  118#u8, 97#u8, 114#u8, 95#u8, 97#u8, 100#u8,
+                                  100#u8, 114#u8, 95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s4
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s5
+                            let s6 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global2
+                            let value1 ← ir_emit.push_bytes value s6
+                            let s7 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s8
+                            let s9 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s9
+                            let s10 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s10
+                            let i6 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i6
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s11
+                            let i7 ← core.num.Usize.saturating_add pc 2#usize
+                            let i8 ← lift (UScalar.cast .U64 i7)
+                            let out9 ← ir_emit.push_u64 out8 i8
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | 4#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  99#u8, 111#u8, 100#u8, 101#u8, 95#u8, 97#u8,
+                                  100#u8, 100#u8, 114#u8, 95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s4
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s5
+                            let s6 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global2
+                            let value1 ← ir_emit.push_bytes value s6
+                            let s7 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s8
+                            let s9 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s9
+                            let s10 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s10
+                            let i6 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i6
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s11
+                            let i7 ← core.num.Usize.saturating_add pc 2#usize
+                            let i8 ← lift (UScalar.cast .U64 i7)
+                            let out9 ← ir_emit.push_u64 out8 i8
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | 5#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  109#u8, 97#u8, 112#u8, 95#u8, 105#u8, 100#u8,
+                                  120#u8, 95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s4
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s5
+                            let s6 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global2
+                            let value1 ← ir_emit.push_bytes value s6
+                            let s7 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s8
+                            let s9 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s9
+                            let s10 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s10
+                            let i6 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i6
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s11
+                            let i7 ← core.num.Usize.saturating_add pc 2#usize
+                            let i8 ← lift (UScalar.cast .U64 i7)
+                            let out9 ← ir_emit.push_u64 out8 i8
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | 6#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
+                                  108#u8, 117#u8, 101#u8, 95#u8, 105#u8,
+                                  100#u8, 120#u8, 95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 5#usize [
+                                  95#u8, 111#u8, 102#u8, 102#u8, 95#u8
+                                  ])
+                            let global3 ← ir_emit.push_bytes global2 s4
+                            let i6 ← lift (IScalar.hcast .U32 off)
+                            let global4 ← ir_emit.push_hex_u32 global3 i6
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global4
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s5
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s6 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s6
+                            let s7 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global4
+                            let value1 ← ir_emit.push_bytes value s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s8
+                            let s9 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s9
+                            let s10 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s10
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s11
+                            let i7 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i7
+                            let s12 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s12
+                            let i8 ← core.num.Usize.saturating_add pc 2#usize
+                            let i9 ← lift (UScalar.cast .U64 i8)
+                            let out9 ← ir_emit.push_u64 out8 i9
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | _ =>
+                            ok (core.option.Option.None, host1, out3,
+                              declarations)
+                    else
+                      if cfg.object
+                      then
+                        if src = 2#u8
+                        then
+                          let s2 ←
+                            core.array.Array.as_slice
+                              (Array.make 39#usize [
+                                100#u8, 101#u8, 99#u8, 108#u8, 97#u8, 114#u8,
+                                101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
+                                64#u8, 95#u8, 95#u8, 108#u8, 100#u8, 100#u8,
+                                119#u8, 95#u8, 104#u8, 101#u8, 108#u8, 112#u8,
+                                101#u8, 114#u8, 95#u8, 109#u8, 97#u8, 112#u8,
+                                95#u8, 118#u8, 97#u8, 108#u8, 40#u8, 105#u8,
+                                54#u8, 52#u8, 41#u8
+                                ])
+                          let decl ← ir_emit.push_bytes args s2
+                          let declarations1 ←
+                            alloc.vec.Vec.push declarations decl
+                          let s3 ←
+                            core.array.Array.as_slice
+                              (Array.make 4#usize [
+                                37#u8, 109#u8, 97#u8, 112#u8
+                                ])
+                          let out4 ← ir_emit.push_bytes out3 s3
+                          let i6 ← lift (UScalar.cast .U64 pc)
+                          let out5 ← ir_emit.push_u64 out4 i6
+                          let s4 ←
+                            core.array.Array.as_slice
+                              (Array.make 39#usize [
+                                32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8,
+                                108#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
+                                64#u8, 95#u8, 95#u8, 108#u8, 100#u8, 100#u8,
+                                119#u8, 95#u8, 104#u8, 101#u8, 108#u8, 112#u8,
+                                101#u8, 114#u8, 95#u8, 109#u8, 97#u8, 112#u8,
+                                95#u8, 118#u8, 97#u8, 108#u8, 40#u8, 105#u8,
+                                54#u8, 52#u8, 32#u8
+                                ])
+                          let out6 ← ir_emit.push_bytes out5 s4
+                          let i7 ← lift (UScalar.cast .U64 val2)
+                          let out7 ← ir_emit.push_u64 out6 i7
+                          let s5 ←
+                            core.array.Array.as_slice
+                              (Array.make 6#usize [
+                                41#u8, 10#u8, 37#u8, 118#u8, 97#u8, 108#u8
+                                ])
+                          let out8 ← ir_emit.push_bytes out7 s5
+                          let i8 ← lift (UScalar.cast .U64 pc)
+                          let out9 ← ir_emit.push_u64 out8 i8
+                          let s6 ←
+                            core.array.Array.as_slice
+                              (Array.make 15#usize [
+                                32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8,
+                                32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8,
+                                109#u8, 97#u8, 112#u8
+                                ])
+                          let out10 ← ir_emit.push_bytes out9 s6
+                          let i9 ← lift (UScalar.cast .U64 pc)
+                          let out11 ← ir_emit.push_u64 out10 i9
+                          let s7 ←
+                            core.array.Array.as_slice
+                              (Array.make 2#usize [ 44#u8, 32#u8 ])
+                          let out12 ← ir_emit.push_bytes out11 s7
+                          let i10 ← lift (IScalar.cast .I64 off)
+                          let out13 ← ir_emit.push_i64 out12 i10
+                          let out14 ← alloc.vec.Vec.push out13 10#u8
+                          let s8 ←
+                            core.array.Array.as_slice
+                              (Array.make 4#usize [
+                                37#u8, 118#u8, 97#u8, 108#u8
+                                ])
+                          let value ← ir_emit.push_bytes args s8
+                          let i11 ← lift (UScalar.cast .U64 pc)
+                          let value1 ← ir_emit.push_u64 value i11
+                          let s9 ←
+                            core.array.Array.as_slice
+                              (Array.make 10#usize [
+                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
+                                105#u8, 54#u8, 52#u8, 32#u8
+                                ])
+                          let out15 ← ir_emit.push_bytes out14 s9
+                          let s10 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              value1
+                          let out16 ← ir_emit.push_bytes out15 s10
+                          let s11 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                37#u8, 114#u8
+                                ])
+                          let out17 ← ir_emit.push_bytes out16 s11
+                          let i12 ← lift (UScalar.cast .U64 dst)
+                          let out18 ← ir_emit.push_u64 out17 i12
+                          let s12 ←
+                            core.array.Array.as_slice
+                              (Array.make 12#usize [
+                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                ])
+                          let out19 ← ir_emit.push_bytes out18 s12
+                          let i13 ← core.num.Usize.saturating_add pc 2#usize
+                          let i14 ← lift (UScalar.cast .U64 i13)
+                          let out20 ← ir_emit.push_u64 out19 i14
+                          let out21 ← alloc.vec.Vec.push out20 10#u8
+                          ok (core.option.Option.Some (), host1, out21,
+                            declarations1)
+                        else
+                          let s2 ←
+                            core.array.Array.as_slice
+                              (Array.make 18#usize [
+                                64#u8, 95#u8, 95#u8, 108#u8, 108#u8, 118#u8,
+                                109#u8, 98#u8, 112#u8, 102#u8, 95#u8, 112#u8,
+                                115#u8, 101#u8, 117#u8, 100#u8, 111#u8, 95#u8
+                                ])
+                          let global ← ir_emit.push_bytes args s2
+                          match src with
+                          | 1#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 7#usize [
+                                  109#u8, 97#u8, 112#u8, 95#u8, 102#u8, 100#u8,
+                                  95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s4
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s5
+                            let s6 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global2
+                            let value1 ← ir_emit.push_bytes value s6
+                            let s7 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s8
+                            let s9 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s9
+                            let s10 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s10
+                            let i6 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i6
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s11
+                            let i7 ← core.num.Usize.saturating_add pc 2#usize
+                            let i8 ← lift (UScalar.cast .U64 i7)
+                            let out9 ← ir_emit.push_u64 out8 i8
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | 2#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 13#usize [
+                                  109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
+                                  108#u8, 117#u8, 101#u8, 95#u8, 102#u8,
+                                  100#u8, 95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 5#usize [
+                                  95#u8, 111#u8, 102#u8, 102#u8, 95#u8
+                                  ])
+                            let global3 ← ir_emit.push_bytes global2 s4
+                            let i6 ← lift (IScalar.hcast .U32 off)
+                            let global4 ← ir_emit.push_hex_u32 global3 i6
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global4
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s5
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s6 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s6
+                            let s7 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global4
+                            let value1 ← ir_emit.push_bytes value s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s8
+                            let s9 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s9
+                            let s10 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s10
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s11
+                            let i7 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i7
+                            let s12 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s12
+                            let i8 ← core.num.Usize.saturating_add pc 2#usize
+                            let i9 ← lift (UScalar.cast .U64 i8)
+                            let out9 ← ir_emit.push_u64 out8 i9
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | 3#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 9#usize [
+                                  118#u8, 97#u8, 114#u8, 95#u8, 97#u8, 100#u8,
+                                  100#u8, 114#u8, 95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s4
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s5
+                            let s6 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global2
+                            let value1 ← ir_emit.push_bytes value s6
+                            let s7 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s8
+                            let s9 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s9
+                            let s10 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s10
+                            let i6 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i6
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s11
+                            let i7 ← core.num.Usize.saturating_add pc 2#usize
+                            let i8 ← lift (UScalar.cast .U64 i7)
+                            let out9 ← ir_emit.push_u64 out8 i8
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | 4#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  99#u8, 111#u8, 100#u8, 101#u8, 95#u8, 97#u8,
+                                  100#u8, 100#u8, 114#u8, 95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s4
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s5
+                            let s6 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global2
+                            let value1 ← ir_emit.push_bytes value s6
+                            let s7 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s8
+                            let s9 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s9
+                            let s10 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s10
+                            let i6 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i6
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s11
+                            let i7 ← core.num.Usize.saturating_add pc 2#usize
+                            let i8 ← lift (UScalar.cast .U64 i7)
+                            let out9 ← ir_emit.push_u64 out8 i8
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | 5#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  109#u8, 97#u8, 112#u8, 95#u8, 105#u8, 100#u8,
+                                  120#u8, 95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s4
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s5
+                            let s6 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global2
+                            let value1 ← ir_emit.push_bytes value s6
+                            let s7 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s8
+                            let s9 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s9
+                            let s10 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s10
+                            let i6 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i6
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s11
+                            let i7 ← core.num.Usize.saturating_add pc 2#usize
+                            let i8 ← lift (UScalar.cast .U64 i7)
+                            let out9 ← ir_emit.push_u64 out8 i8
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | 6#uscalar =>
+                            let s3 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
+                                  108#u8, 117#u8, 101#u8, 95#u8, 105#u8,
+                                  100#u8, 120#u8, 95#u8
+                                  ])
+                            let global1 ← ir_emit.push_bytes global s3
+                            let global2 ← ir_emit.push_hex_u32 global1 val2
+                            let s4 ←
+                              core.array.Array.as_slice
+                                (Array.make 5#usize [
+                                  95#u8, 111#u8, 102#u8, 102#u8, 95#u8
+                                  ])
+                            let global3 ← ir_emit.push_bytes global2 s4
+                            let i6 ← lift (IScalar.hcast .U32 off)
+                            let global4 ← ir_emit.push_hex_u32 global3 i6
+                            let decl ←
+                              alloc.vec.Vec.Insts.CoreCloneClone.clone
+                                core.U8.Insts.CoreCloneClone global4
+                            let s5 ←
+                              core.array.Array.as_slice
+                                (Array.make 21#usize [
+                                  32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                  101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                  103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                  32#u8, 105#u8, 56#u8
+                                  ])
+                            let decl1 ← ir_emit.push_bytes decl s5
+                            let declarations1 ←
+                              alloc.vec.Vec.push declarations decl1
+                            let s6 ←
+                              core.array.Array.as_slice
+                                (Array.make 14#usize [
+                                  112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+                                  105#u8, 110#u8, 116#u8, 32#u8, 40#u8, 112#u8,
+                                  116#u8, 114#u8, 32#u8
+                                  ])
+                            let value ← ir_emit.push_bytes args s6
+                            let s7 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                global4
+                            let value1 ← ir_emit.push_bytes value s7
+                            let s8 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                  52#u8, 41#u8
+                                  ])
+                            let value2 ← ir_emit.push_bytes value1 s8
+                            let s9 ←
+                              core.array.Array.as_slice
+                                (Array.make 10#usize [
+                                  115#u8, 116#u8, 111#u8, 114#u8, 101#u8,
+                                  32#u8, 105#u8, 54#u8, 52#u8, 32#u8
+                                  ])
+                            let out4 ← ir_emit.push_bytes out3 s9
+                            let s10 ←
+                              alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                                value2
+                            let out5 ← ir_emit.push_bytes out4 s10
+                            let s11 ←
+                              core.array.Array.as_slice
+                                (Array.make 8#usize [
+                                  44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                  37#u8, 114#u8
+                                  ])
+                            let out6 ← ir_emit.push_bytes out5 s11
+                            let i7 ← lift (UScalar.cast .U64 dst)
+                            let out7 ← ir_emit.push_u64 out6 i7
+                            let s12 ←
+                              core.array.Array.as_slice
+                                (Array.make 12#usize [
+                                  10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                  98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                  ])
+                            let out8 ← ir_emit.push_bytes out7 s12
+                            let i8 ← core.num.Usize.saturating_add pc 2#usize
+                            let i9 ← lift (UScalar.cast .U64 i8)
+                            let out9 ← ir_emit.push_u64 out8 i9
+                            let out10 ← alloc.vec.Vec.push out9 10#u8
+                            ok (core.option.Option.Some (), host1, out10,
+                              declarations1)
+                          | _ =>
+                            ok (core.option.Option.None, host1, out3,
+                              declarations)
+                      else
+                        let s2 ←
+                          core.array.Array.as_slice
+                            (Array.make 18#usize [
+                              64#u8, 95#u8, 95#u8, 108#u8, 108#u8, 118#u8,
+                              109#u8, 98#u8, 112#u8, 102#u8, 95#u8, 112#u8,
+                              115#u8, 101#u8, 117#u8, 100#u8, 111#u8, 95#u8
+                              ])
+                        let global ← ir_emit.push_bytes args s2
+                        match src with
+                        | 1#uscalar =>
+                          let s3 ←
+                            core.array.Array.as_slice
+                              (Array.make 7#usize [
+                                109#u8, 97#u8, 112#u8, 95#u8, 102#u8, 100#u8,
+                                95#u8
+                                ])
+                          let global1 ← ir_emit.push_bytes global s3
+                          let global2 ← ir_emit.push_hex_u32 global1 val2
+                          let decl ←
+                            alloc.vec.Vec.Insts.CoreCloneClone.clone
+                              core.U8.Insts.CoreCloneClone global2
+                          let s4 ←
+                            core.array.Array.as_slice
+                              (Array.make 21#usize [
+                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                32#u8, 105#u8, 56#u8
+                                ])
+                          let decl1 ← ir_emit.push_bytes decl s4
+                          let declarations1 ←
+                            alloc.vec.Vec.push declarations decl1
+                          let s5 ←
+                            core.array.Array.as_slice
+                              (Array.make 14#usize [
+                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
+                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
+                                114#u8, 32#u8
+                                ])
+                          let value ← ir_emit.push_bytes args s5
+                          let s6 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              global2
+                          let value1 ← ir_emit.push_bytes value s6
+                          let s7 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                52#u8, 41#u8
+                                ])
+                          let value2 ← ir_emit.push_bytes value1 s7
+                          let s8 ←
+                            core.array.Array.as_slice
+                              (Array.make 10#usize [
+                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
+                                105#u8, 54#u8, 52#u8, 32#u8
+                                ])
+                          let out4 ← ir_emit.push_bytes out3 s8
+                          let s9 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              value2
+                          let out5 ← ir_emit.push_bytes out4 s9
+                          let s10 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                37#u8, 114#u8
+                                ])
+                          let out6 ← ir_emit.push_bytes out5 s10
+                          let i6 ← lift (UScalar.cast .U64 dst)
+                          let out7 ← ir_emit.push_u64 out6 i6
+                          let s11 ←
+                            core.array.Array.as_slice
+                              (Array.make 12#usize [
+                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                ])
+                          let out8 ← ir_emit.push_bytes out7 s11
+                          let i7 ← core.num.Usize.saturating_add pc 2#usize
+                          let i8 ← lift (UScalar.cast .U64 i7)
+                          let out9 ← ir_emit.push_u64 out8 i8
+                          let out10 ← alloc.vec.Vec.push out9 10#u8
+                          ok (core.option.Option.Some (), host1, out10,
+                            declarations1)
+                        | 2#uscalar =>
+                          let s3 ←
+                            core.array.Array.as_slice
+                              (Array.make 13#usize [
+                                109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
+                                108#u8, 117#u8, 101#u8, 95#u8, 102#u8, 100#u8,
+                                95#u8
+                                ])
+                          let global1 ← ir_emit.push_bytes global s3
+                          let global2 ← ir_emit.push_hex_u32 global1 val2
+                          let s4 ←
+                            core.array.Array.as_slice
+                              (Array.make 5#usize [
+                                95#u8, 111#u8, 102#u8, 102#u8, 95#u8
+                                ])
+                          let global3 ← ir_emit.push_bytes global2 s4
+                          let i6 ← lift (IScalar.hcast .U32 off)
+                          let global4 ← ir_emit.push_hex_u32 global3 i6
+                          let decl ←
+                            alloc.vec.Vec.Insts.CoreCloneClone.clone
+                              core.U8.Insts.CoreCloneClone global4
+                          let s5 ←
+                            core.array.Array.as_slice
+                              (Array.make 21#usize [
+                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                32#u8, 105#u8, 56#u8
+                                ])
+                          let decl1 ← ir_emit.push_bytes decl s5
+                          let declarations1 ←
+                            alloc.vec.Vec.push declarations decl1
+                          let s6 ←
+                            core.array.Array.as_slice
+                              (Array.make 14#usize [
+                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
+                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
+                                114#u8, 32#u8
+                                ])
+                          let value ← ir_emit.push_bytes args s6
+                          let s7 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              global4
+                          let value1 ← ir_emit.push_bytes value s7
+                          let s8 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                52#u8, 41#u8
+                                ])
+                          let value2 ← ir_emit.push_bytes value1 s8
+                          let s9 ←
+                            core.array.Array.as_slice
+                              (Array.make 10#usize [
+                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
+                                105#u8, 54#u8, 52#u8, 32#u8
+                                ])
+                          let out4 ← ir_emit.push_bytes out3 s9
+                          let s10 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              value2
+                          let out5 ← ir_emit.push_bytes out4 s10
+                          let s11 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                37#u8, 114#u8
+                                ])
+                          let out6 ← ir_emit.push_bytes out5 s11
+                          let i7 ← lift (UScalar.cast .U64 dst)
+                          let out7 ← ir_emit.push_u64 out6 i7
+                          let s12 ←
+                            core.array.Array.as_slice
+                              (Array.make 12#usize [
+                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                ])
+                          let out8 ← ir_emit.push_bytes out7 s12
+                          let i8 ← core.num.Usize.saturating_add pc 2#usize
+                          let i9 ← lift (UScalar.cast .U64 i8)
+                          let out9 ← ir_emit.push_u64 out8 i9
+                          let out10 ← alloc.vec.Vec.push out9 10#u8
+                          ok (core.option.Option.Some (), host1, out10,
+                            declarations1)
+                        | 3#uscalar =>
+                          let s3 ←
+                            core.array.Array.as_slice
+                              (Array.make 9#usize [
+                                118#u8, 97#u8, 114#u8, 95#u8, 97#u8, 100#u8,
+                                100#u8, 114#u8, 95#u8
+                                ])
+                          let global1 ← ir_emit.push_bytes global s3
+                          let global2 ← ir_emit.push_hex_u32 global1 val2
+                          let decl ←
+                            alloc.vec.Vec.Insts.CoreCloneClone.clone
+                              core.U8.Insts.CoreCloneClone global2
+                          let s4 ←
+                            core.array.Array.as_slice
+                              (Array.make 21#usize [
+                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                32#u8, 105#u8, 56#u8
+                                ])
+                          let decl1 ← ir_emit.push_bytes decl s4
+                          let declarations1 ←
+                            alloc.vec.Vec.push declarations decl1
+                          let s5 ←
+                            core.array.Array.as_slice
+                              (Array.make 14#usize [
+                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
+                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
+                                114#u8, 32#u8
+                                ])
+                          let value ← ir_emit.push_bytes args s5
+                          let s6 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              global2
+                          let value1 ← ir_emit.push_bytes value s6
+                          let s7 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                52#u8, 41#u8
+                                ])
+                          let value2 ← ir_emit.push_bytes value1 s7
+                          let s8 ←
+                            core.array.Array.as_slice
+                              (Array.make 10#usize [
+                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
+                                105#u8, 54#u8, 52#u8, 32#u8
+                                ])
+                          let out4 ← ir_emit.push_bytes out3 s8
+                          let s9 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              value2
+                          let out5 ← ir_emit.push_bytes out4 s9
+                          let s10 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                37#u8, 114#u8
+                                ])
+                          let out6 ← ir_emit.push_bytes out5 s10
+                          let i6 ← lift (UScalar.cast .U64 dst)
+                          let out7 ← ir_emit.push_u64 out6 i6
+                          let s11 ←
+                            core.array.Array.as_slice
+                              (Array.make 12#usize [
+                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                ])
+                          let out8 ← ir_emit.push_bytes out7 s11
+                          let i7 ← core.num.Usize.saturating_add pc 2#usize
+                          let i8 ← lift (UScalar.cast .U64 i7)
+                          let out9 ← ir_emit.push_u64 out8 i8
+                          let out10 ← alloc.vec.Vec.push out9 10#u8
+                          ok (core.option.Option.Some (), host1, out10,
+                            declarations1)
+                        | 4#uscalar =>
+                          let s3 ←
+                            core.array.Array.as_slice
+                              (Array.make 10#usize [
+                                99#u8, 111#u8, 100#u8, 101#u8, 95#u8, 97#u8,
+                                100#u8, 100#u8, 114#u8, 95#u8
+                                ])
+                          let global1 ← ir_emit.push_bytes global s3
+                          let global2 ← ir_emit.push_hex_u32 global1 val2
+                          let decl ←
+                            alloc.vec.Vec.Insts.CoreCloneClone.clone
+                              core.U8.Insts.CoreCloneClone global2
+                          let s4 ←
+                            core.array.Array.as_slice
+                              (Array.make 21#usize [
+                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                32#u8, 105#u8, 56#u8
+                                ])
+                          let decl1 ← ir_emit.push_bytes decl s4
+                          let declarations1 ←
+                            alloc.vec.Vec.push declarations decl1
+                          let s5 ←
+                            core.array.Array.as_slice
+                              (Array.make 14#usize [
+                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
+                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
+                                114#u8, 32#u8
+                                ])
+                          let value ← ir_emit.push_bytes args s5
+                          let s6 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              global2
+                          let value1 ← ir_emit.push_bytes value s6
+                          let s7 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                52#u8, 41#u8
+                                ])
+                          let value2 ← ir_emit.push_bytes value1 s7
+                          let s8 ←
+                            core.array.Array.as_slice
+                              (Array.make 10#usize [
+                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
+                                105#u8, 54#u8, 52#u8, 32#u8
+                                ])
+                          let out4 ← ir_emit.push_bytes out3 s8
+                          let s9 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              value2
+                          let out5 ← ir_emit.push_bytes out4 s9
+                          let s10 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                37#u8, 114#u8
+                                ])
+                          let out6 ← ir_emit.push_bytes out5 s10
+                          let i6 ← lift (UScalar.cast .U64 dst)
+                          let out7 ← ir_emit.push_u64 out6 i6
+                          let s11 ←
+                            core.array.Array.as_slice
+                              (Array.make 12#usize [
+                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                ])
+                          let out8 ← ir_emit.push_bytes out7 s11
+                          let i7 ← core.num.Usize.saturating_add pc 2#usize
+                          let i8 ← lift (UScalar.cast .U64 i7)
+                          let out9 ← ir_emit.push_u64 out8 i8
+                          let out10 ← alloc.vec.Vec.push out9 10#u8
+                          ok (core.option.Option.Some (), host1, out10,
+                            declarations1)
+                        | 5#uscalar =>
+                          let s3 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                109#u8, 97#u8, 112#u8, 95#u8, 105#u8, 100#u8,
+                                120#u8, 95#u8
+                                ])
+                          let global1 ← ir_emit.push_bytes global s3
+                          let global2 ← ir_emit.push_hex_u32 global1 val2
+                          let decl ←
+                            alloc.vec.Vec.Insts.CoreCloneClone.clone
+                              core.U8.Insts.CoreCloneClone global2
+                          let s4 ←
+                            core.array.Array.as_slice
+                              (Array.make 21#usize [
+                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                32#u8, 105#u8, 56#u8
+                                ])
+                          let decl1 ← ir_emit.push_bytes decl s4
+                          let declarations1 ←
+                            alloc.vec.Vec.push declarations decl1
+                          let s5 ←
+                            core.array.Array.as_slice
+                              (Array.make 14#usize [
+                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
+                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
+                                114#u8, 32#u8
+                                ])
+                          let value ← ir_emit.push_bytes args s5
+                          let s6 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              global2
+                          let value1 ← ir_emit.push_bytes value s6
+                          let s7 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                52#u8, 41#u8
+                                ])
+                          let value2 ← ir_emit.push_bytes value1 s7
+                          let s8 ←
+                            core.array.Array.as_slice
+                              (Array.make 10#usize [
+                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
+                                105#u8, 54#u8, 52#u8, 32#u8
+                                ])
+                          let out4 ← ir_emit.push_bytes out3 s8
+                          let s9 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              value2
+                          let out5 ← ir_emit.push_bytes out4 s9
+                          let s10 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                37#u8, 114#u8
+                                ])
+                          let out6 ← ir_emit.push_bytes out5 s10
+                          let i6 ← lift (UScalar.cast .U64 dst)
+                          let out7 ← ir_emit.push_u64 out6 i6
+                          let s11 ←
+                            core.array.Array.as_slice
+                              (Array.make 12#usize [
+                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                ])
+                          let out8 ← ir_emit.push_bytes out7 s11
+                          let i7 ← core.num.Usize.saturating_add pc 2#usize
+                          let i8 ← lift (UScalar.cast .U64 i7)
+                          let out9 ← ir_emit.push_u64 out8 i8
+                          let out10 ← alloc.vec.Vec.push out9 10#u8
+                          ok (core.option.Option.Some (), host1, out10,
+                            declarations1)
+                        | 6#uscalar =>
+                          let s3 ←
+                            core.array.Array.as_slice
+                              (Array.make 14#usize [
+                                109#u8, 97#u8, 112#u8, 95#u8, 118#u8, 97#u8,
+                                108#u8, 117#u8, 101#u8, 95#u8, 105#u8, 100#u8,
+                                120#u8, 95#u8
+                                ])
+                          let global1 ← ir_emit.push_bytes global s3
+                          let global2 ← ir_emit.push_hex_u32 global1 val2
+                          let s4 ←
+                            core.array.Array.as_slice
+                              (Array.make 5#usize [
+                                95#u8, 111#u8, 102#u8, 102#u8, 95#u8
+                                ])
+                          let global3 ← ir_emit.push_bytes global2 s4
+                          let i6 ← lift (IScalar.hcast .U32 off)
+                          let global4 ← ir_emit.push_hex_u32 global3 i6
+                          let decl ←
+                            alloc.vec.Vec.Insts.CoreCloneClone.clone
+                              core.U8.Insts.CoreCloneClone global4
+                          let s5 ←
+                            core.array.Array.as_slice
+                              (Array.make 21#usize [
+                                32#u8, 61#u8, 32#u8, 101#u8, 120#u8, 116#u8,
+                                101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8,
+                                103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8,
+                                32#u8, 105#u8, 56#u8
+                                ])
+                          let decl1 ← ir_emit.push_bytes decl s5
+                          let declarations1 ←
+                            alloc.vec.Vec.push declarations decl1
+                          let s6 ←
+                            core.array.Array.as_slice
+                              (Array.make 14#usize [
+                                112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8,
+                                110#u8, 116#u8, 32#u8, 40#u8, 112#u8, 116#u8,
+                                114#u8, 32#u8
+                                ])
+                          let value ← ir_emit.push_bytes args s6
+                          let s7 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              global4
+                          let value1 ← ir_emit.push_bytes value s7
+                          let s8 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                                52#u8, 41#u8
+                                ])
+                          let value2 ← ir_emit.push_bytes value1 s8
+                          let s9 ←
+                            core.array.Array.as_slice
+                              (Array.make 10#usize [
+                                115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
+                                105#u8, 54#u8, 52#u8, 32#u8
+                                ])
+                          let out4 ← ir_emit.push_bytes out3 s9
+                          let s10 ←
+                            alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref
+                              value2
+                          let out5 ← ir_emit.push_bytes out4 s10
+                          let s11 ←
+                            core.array.Array.as_slice
+                              (Array.make 8#usize [
+                                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                                37#u8, 114#u8
+                                ])
+                          let out6 ← ir_emit.push_bytes out5 s11
+                          let i7 ← lift (UScalar.cast .U64 dst)
+                          let out7 ← ir_emit.push_u64 out6 i7
+                          let s12 ←
+                            core.array.Array.as_slice
+                              (Array.make 12#usize [
+                                10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8,
+                                98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                                ])
+                          let out8 ← ir_emit.push_bytes out7 s12
+                          let i8 ← core.num.Usize.saturating_add pc 2#usize
+                          let i9 ← lift (UScalar.cast .U64 i8)
+                          let out9 ← ir_emit.push_u64 out8 i9
+                          let out10 ← alloc.vec.Vec.push out9 10#u8
+                          ok (core.option.Option.Some (), host1, out10,
+                            declarations1)
+                        | _ =>
+                          ok (core.option.Option.None, host1, out3,
+                            declarations)
+                  | core.option.Option.Some base =>
+                    let (host2, delta) ←
+                      if src = 2#u8
+                      then
+                        do
+                        let delta1 ← lift (IScalar.cast .I64 off)
+                        ok (host1, delta1)
+                      else
+                        do
+                        let i6 ←
+                          if src = 6#u8
+                          then ok (IScalar.cast .I64 off)
+                          else ok 0#i64
+                        ok (host1, i6)
+                    let i6 ← lift (IScalar.hcast .U64 delta)
+                    let i7 ← core.num.U64.wrapping_add base i6
+                    let value ← ir_emit.push_u64 args i7
+                    let s2 ←
+                      core.array.Array.as_slice
+                        (Array.make 10#usize [
+                          115#u8, 116#u8, 111#u8, 114#u8, 101#u8, 32#u8,
+                          105#u8, 54#u8, 52#u8, 32#u8
+                          ])
+                    let out4 ← ir_emit.push_bytes out3 s2
+                    let s3 ←
+                      alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref value
+                    let out5 ← ir_emit.push_bytes out4 s3
+                    let s4 ←
+                      core.array.Array.as_slice
+                        (Array.make 8#usize [
+                          44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8,
+                          114#u8
+                          ])
+                    let out6 ← ir_emit.push_bytes out5 s4
+                    let i8 ← lift (UScalar.cast .U64 dst)
+                    let out7 ← ir_emit.push_u64 out6 i8
+                    let s5 ←
+                      core.array.Array.as_slice
+                        (Array.make 12#usize [
+                          10#u8, 98#u8, 114#u8, 32#u8, 108#u8, 97#u8, 98#u8,
+                          101#u8, 108#u8, 32#u8, 37#u8, 98#u8
+                          ])
+                    let out8 ← ir_emit.push_bytes out7 s5
+                    let i9 ← core.num.Usize.saturating_add pc 2#usize
+                    let i10 ← lift (UScalar.cast .U64 i9)
+                    let out9 ← ir_emit.push_u64 out8 i10
+                    let out10 ← alloc.vec.Vec.push out9 10#u8
+                    ok (core.option.Option.Some (), host2, out10, declarations)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let o4 ←
+                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                    Unit residual
+                ok (o4, host, out3, declarations)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let o3 ←
+                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                  Unit residual
+              ok (o3, host, out3, declarations)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let o2 ←
+            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+              Unit residual
+          ok (o2, host, out3, declarations)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let o1 ←
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            Unit residual
+        ok (o1, host, out3, declarations)
+    | core.Bpf.Helper id =>
+      let (o, host1) ← IrHostInst.helper_name host id
+      let «name» ←
+        match o with
+        | core.option.Option.None =>
+          do
+          let s2 ←
+            core.array.Array.as_slice
+              (Array.make 16#usize [
+                95#u8, 98#u8, 112#u8, 102#u8, 95#u8, 104#u8, 101#u8, 108#u8,
+                112#u8, 101#u8, 114#u8, 95#u8, 101#u8, 120#u8, 116#u8, 95#u8
+                ])
+          let def_name ← ir_emit.push_bytes args s2
+          ir_emit.push_dec4_u32 def_name id
+        | core.option.Option.Some custom => ok custom
+      let s2 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref «name»
+      let b ← ir_emit.symbol_valid s2
+      if b
+      then
+        let b1 ← ir_emit.bytes_eq s2 entry
+        if b1
+        then ok (core.option.Option.None, host1, out3, declarations)
+        else
+          let s3 ←
+            core.array.Array.as_slice
+              (Array.make 13#usize [
+                100#u8, 101#u8, 99#u8, 108#u8, 97#u8, 114#u8, 101#u8, 32#u8,
+                105#u8, 54#u8, 52#u8, 32#u8, 64#u8
+                ])
+          let decl ← ir_emit.push_bytes args s3
+          let decl1 ← ir_emit.push_bytes decl s2
+          let s4 ←
+            core.array.Array.as_slice
+              (Array.make 25#usize [
+                40#u8, 105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 44#u8, 32#u8,
+                105#u8, 54#u8, 52#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 41#u8
+                ])
+          let decl2 ← ir_emit.push_bytes decl1 s4
+          let declarations1 ← alloc.vec.Vec.push declarations decl2
+          let callee ← alloc.vec.Vec.push args 64#u8
+          let callee1 ← ir_emit.push_bytes callee s2
+          let b2 ← core.Bpf.Insts.CoreCloneClone.clone insn
+          let plan ← core.lower_insn b2
+          match plan with
+          | core.IrPlan.Short a =>
+            let s5 ← core.array.Array.as_slice a
+            let s6 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee1
+            let (out4, _) ← ir_emit.emit_ops out3 s5 0#usize pc s6 args
+            ok (core.option.Option.Some (), host1, out4, declarations1)
+          | core.IrPlan.Calc a b3 c =>
+            let s5 ← core.array.Array.as_slice a
+            let s6 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee1
+            let (out4, args1) ← ir_emit.emit_ops out3 s5 0#usize pc s6 args
+            let s7 ← core.array.Array.as_slice b3
+            let (out5, args2) ← ir_emit.emit_ops out4 s7 0#usize pc s6 args1
+            let s8 ← core.array.Array.as_slice c
+            let (out6, _) ← ir_emit.emit_ops out5 s8 0#usize pc s6 args2
+            ok (core.option.Option.Some (), host1, out6, declarations1)
+          | core.IrPlan.Block a =>
+            let s5 ← core.array.Array.as_slice a
+            let s6 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee1
+            let (out4, _) ← ir_emit.emit_ops out3 s5 0#usize pc s6 args
+            ok (core.option.Option.Some (), host1, out4, declarations1)
+          | core.IrPlan.Lookup a b3 =>
+            if cfg.standalone
+            then
+              let s5 ← core.array.Array.as_slice b3
+              let o1 ← ir_emit.find_arg1 s5
+              let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                let s6 ←
+                  alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee1
+                let (out4, _) ← ir_emit.emit_ops out3 s5 val pc s6 args
+                ok (core.option.Option.Some (), host1, out4, declarations1)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let o2 ←
+                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                    Unit residual
+                ok (o2, host1, out3, declarations1)
+            else
+              let s5 ← core.array.Array.as_slice a
+              let s6 ←
+                alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee1
+              let (out4, args1) ← ir_emit.emit_ops out3 s5 0#usize pc s6 args
+              let s7 ← core.array.Array.as_slice b3
+              let (out5, _) ← ir_emit.emit_ops out4 s7 0#usize pc s6 args1
+              ok (core.option.Option.Some (), host1, out5, declarations1)
+      else ok (core.option.Option.None, host1, out3, declarations)
+    | core.Bpf.Local _ =>
+      ok (core.option.Option.None, host, out3, declarations)
+    | core.Bpf.Exit =>
+      let b ← core.Bpf.Insts.CoreCloneClone.clone core.Bpf.Exit
+      let plan ← core.lower_insn b
+      match plan with
+      | core.IrPlan.Short a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Calc a b1 c =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        let s4 ← core.array.Array.as_slice b1
+        let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+        let s5 ← core.array.Array.as_slice c
+        let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
+        ok (core.option.Option.Some (), host, out6, declarations)
+      | core.IrPlan.Block a =>
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+        let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        ok (core.option.Option.Some (), host, out4, declarations)
+      | core.IrPlan.Lookup a b1 =>
+        if cfg.standalone
+        then
+          let s2 ← core.array.Array.as_slice b1
+          let o ← ir_emit.find_arg1 s2
+          let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+            let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
+            ok (core.option.Option.Some (), host, out4, declarations)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let o1 ←
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                Unit residual
+            ok (o1, host, out3, declarations)
+        else
+          let s2 ← core.array.Array.as_slice a
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref args
+          let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+          let s4 ← core.array.Array.as_slice b1
+          let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+          ok (core.option.Option.Some (), host, out5, declarations)
+  else
+    let callee ←
+      match insn with
+      | core.Bpf.Arithmetic _ _ _ _ => ok args
+      | core.Bpf.Endian _ _ _ => ok args
+      | core.Bpf.Branch _ _ _ _ _ => ok args
+      | core.Bpf.Jump _ => ok args
+      | core.Bpf.Load _ _ _ _ _ => ok args
+      | core.Bpf.Store _ _ _ _ => ok args
+      | core.Bpf.Atomic _ _ _ _ _ _ => ok args
+      | core.Bpf.Immediate _ _ => ok args
+      | core.Bpf.Slot _ _ => ok args
+      | core.Bpf.Helper _ =>
+        do
+        let s2 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 118#u8 ])
+        let callee1 ← ir_emit.push_bytes args s2
+        let i1 ← lift (UScalar.cast .U64 pc)
+        let callee2 ← ir_emit.push_u64 callee1 i1
+        let s3 ←
+          core.array.Array.as_slice (Array.make 2#usize [ 95#u8, 120#u8 ])
+        ir_emit.push_bytes callee2 s3
+      | core.Bpf.Local _ => ok args
+      | core.Bpf.Exit => ok args
+    let b ← core.Bpf.Insts.CoreCloneClone.clone insn
+    let plan ← core.lower_insn b
+    match plan with
+    | core.IrPlan.Short a =>
+      let s2 ← core.array.Array.as_slice a
+      let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee
+      let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+      ok (core.option.Option.Some (), host, out4, declarations)
+    | core.IrPlan.Calc a b1 c =>
+      let s2 ← core.array.Array.as_slice a
+      let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee
+      let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+      let s4 ← core.array.Array.as_slice b1
+      let (out5, args2) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+      let s5 ← core.array.Array.as_slice c
+      let (out6, _) ← ir_emit.emit_ops out5 s5 0#usize pc s3 args2
+      ok (core.option.Option.Some (), host, out6, declarations)
+    | core.IrPlan.Block a =>
+      let s2 ← core.array.Array.as_slice a
+      let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee
+      let (out4, _) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+      ok (core.option.Option.Some (), host, out4, declarations)
+    | core.IrPlan.Lookup a b1 =>
+      if cfg.standalone
+      then
+        let s2 ← core.array.Array.as_slice b1
+        let o ← ir_emit.find_arg1 s2
+        let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee
+          let (out4, _) ← ir_emit.emit_ops out3 s2 val pc s3 args
+          ok (core.option.Option.Some (), host, out4, declarations)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let o1 ←
+            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+              Unit residual
+          ok (o1, host, out3, declarations)
+      else
+        let s2 ← core.array.Array.as_slice a
+        let s3 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref callee
+        let (out4, args1) ← ir_emit.emit_ops out3 s2 0#usize pc s3 args
+        let s4 ← core.array.Array.as_slice b1
+        let (out5, _) ← ir_emit.emit_ops out4 s4 0#usize pc s3 args1
+        ok (core.option.Option.Some (), host, out5, declarations)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 0:
+    Source: 'compiler/src/ir_emit.rs', lines 944:8-949:9
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop0.body
+  (out : alloc.vec.Vec Std.U8) (reg : Std.U64) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if reg <= 9#u64
+  then
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 97#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let out2 ← ir_emit.push_u64 out1 reg
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 16#usize [
+          32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8, 54#u8,
+          52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8, 10#u8
+          ])
+    let out3 ← ir_emit.push_bytes out2 s1
+    let reg1 ← reg + 1#u64
+    ok (cont (out3, reg1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 0:
+    Source: 'compiler/src/ir_emit.rs', lines 944:8-949:9
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop0
+  (out : alloc.vec.Vec Std.U8) (reg : Std.U64) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, reg1) => ir_emit.emit_ir_with_loop0.body out1 reg1)
+    (out, reg)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 1:
+    Source: 'compiler/src/ir_emit.rs', lines 962:4-971:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop1.body
+  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if r <= 10#u64
+  then
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 114#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let out2 ← ir_emit.push_u64 out1 r
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 26#usize [
+          32#u8, 61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
+          32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 115#u8, 116#u8, 111#u8, 114#u8,
+          101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8
+          ])
+    let out3 ← ir_emit.push_bytes out2 s1
+    let out4 ← ir_emit.push_u64 out3 r
+    let s2 ←
+      core.array.Array.as_slice
+        (Array.make 8#usize [
+          44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 114#u8
+          ])
+    let out5 ← ir_emit.push_bytes out4 s2
+    let out6 ← ir_emit.push_u64 out5 r
+    let out7 ← alloc.vec.Vec.push out6 10#u8
+    let r1 ← r + 1#u64
+    ok (cont (out7, r1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 1:
+    Source: 'compiler/src/ir_emit.rs', lines 962:4-971:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop1
+  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, r1) => ir_emit.emit_ir_with_loop1.body out1 r1)
+    (out, r)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 2:
+    Source: 'compiler/src/ir_emit.rs', lines 975:4-980:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop2.body
+  (m : core.Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) ((alloc.vec.Vec
+    (Std.Usize × core.Bpf)) × (alloc.vec.Vec Std.Usize)))
+  := do
+  let i ← alloc.vec.Vec.len m.ops
+  if idx < i
+  then
+    let (_, b) ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize ×
+        core.Bpf)) m.ops idx
+    let labels1 ←
+      match b with
+      | core.Bpf.Arithmetic _ _ _ _ => ok labels
+      | core.Bpf.Endian _ _ _ => ok labels
+      | core.Bpf.Branch _ _ _ _ _ => ok labels
+      | core.Bpf.Jump _ => ok labels
+      | core.Bpf.Load _ _ _ _ _ => ok labels
+      | core.Bpf.Store _ _ _ _ => ok labels
+      | core.Bpf.Atomic _ _ _ _ _ _ => ok labels
+      | core.Bpf.Immediate _ _ => ok labels
+      | core.Bpf.Slot _ _ => ok labels
+      | core.Bpf.Helper _ => ok labels
+      | core.Bpf.Local p => alloc.vec.Vec.push labels p
+      | core.Bpf.Exit => ok labels
+    let idx1 ← idx + 1#usize
+    ok (cont (labels1, idx1))
+  else ok (done (m.ops, labels))
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 2:
+    Source: 'compiler/src/ir_emit.rs', lines 975:4-980:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop2
+  (m : core.Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
+  RustM ((alloc.vec.Vec (Std.Usize × core.Bpf)) × (alloc.vec.Vec Std.Usize))
+  := do
+  loop
+    (fun (labels1, idx1) => ir_emit.emit_ir_with_loop2.body m labels1 idx1)
+    (labels, idx)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 3:
+    Source: 'compiler/src/ir_emit.rs', lines 983:4-990:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop3.body
+  (labels : alloc.vec.Vec Std.Usize) (out : alloc.vec.Vec Std.U8)
+  (li : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i ← alloc.vec.Vec.len labels
+  if li < i
+  then
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 105#u8, 51#u8, 50#u8, 32#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i1 ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) labels li
+    let i2 ← lift (UScalar.cast .U64 i1)
+    let out2 ← ir_emit.push_u64 out1 i2
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 10#usize [
+          44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
+          98#u8
+          ])
+    let out3 ← ir_emit.push_bytes out2 s1
+    let i3 ← lift (UScalar.cast .U64 i1)
+    let out4 ← ir_emit.push_u64 out3 i3
+    let out5 ← alloc.vec.Vec.push out4 10#u8
+    let li1 ← li + 1#usize
+    ok (cont (out5, li1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 3:
+    Source: 'compiler/src/ir_emit.rs', lines 983:4-990:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop3
+  (out : alloc.vec.Vec Std.U8) (labels : alloc.vec.Vec Std.Usize)
+  (li : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, li1) => ir_emit.emit_ir_with_loop3.body labels out1 li1)
+    (out, li)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 4:
+    Source: 'compiler/src/ir_emit.rs', lines 995:4-1010:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop4.body
+  {H : Type _} (IrHostInst : ir_emit.IrHost H)
+  (v : alloc.vec.Vec (Std.Usize × core.Bpf)) (bytes : Slice Std.U8) 
+  (b : Bool) (b1 : Bool) (b2 : Bool) (b3 : Bool) (entry : alloc.vec.Vec Std.U8)
+  (host : H) (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (op_idx : Std.Usize) (ok1 : Bool) :
+  RustM (ControlFlow (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) ×
+    (alloc.vec.Vec Std.U8) × Std.Usize × Bool) (H × (alloc.vec.Vec
+    (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8) × Bool))
+  := do
+  if ok1
+  then
+    let i ← alloc.vec.Vec.len v
+    if op_idx < i
+    then
+      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
+      let p ←
+        alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize ×
+          core.Bpf)) v op_idx
+      let (o, host1, out1, declarations1) ←
+        ir_emit.emit_one_insn IrHostInst host out declarations bytes
+          {
+            standalone := b,
+            context_only := b1,
+            symbolic_constants := b2,
+            object := b3
+          } s p
+      let b4 ← core.option.Option.is_none o
+      let ok2 ← if b4
+                  then ok false
+                  else ok ok1
+      let op_idx1 ← op_idx + 1#usize
+      ok (cont (host1, declarations1, out1, op_idx1, ok2))
+    else ok (done (host, declarations, out, ok1))
+  else ok (done (host, declarations, out, ok1))
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 4:
+    Source: 'compiler/src/ir_emit.rs', lines 995:4-1010:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop4
+  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H)
+  (v : alloc.vec.Vec (Std.Usize × core.Bpf)) (bytes : Slice Std.U8) 
+  (b : Bool) (b1 : Bool) (b2 : Bool) (b3 : Bool)
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (entry : alloc.vec.Vec Std.U8)
+  (op_idx : Std.Usize) (ok1 : Bool) :
+  RustM (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8)
+    × Bool)
+  := do
+  loop
+    (fun (host1, declarations1, out1, op_idx1, ok2) =>
+      ir_emit.emit_ir_with_loop4.body IrHostInst v bytes b b1 b2 b3 entry host1
+      declarations1 out1 op_idx1 ok2)
+    (host, declarations, out, op_idx, ok1)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 5:
+    Source: 'compiler/src/ir_emit.rs', lines 1017:4-1021:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop5.body
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i ← alloc.vec.Vec.len declarations
+  if di < i
+  then
+    let v ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
+        Std.U8)) declarations di
+    let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
+    let out1 ← ir_emit.push_bytes out s
+    let out2 ← alloc.vec.Vec.push out1 10#u8
+    let di1 ← di + 1#usize
+    ok (cont (out2, di1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 5:
+    Source: 'compiler/src/ir_emit.rs', lines 1017:4-1021:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop5
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, di1) => ir_emit.emit_ir_with_loop5.body declarations out1 di1)
+    (out, di)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 6:
+    Source: 'compiler/src/ir_emit.rs', lines 962:4-971:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop6.body
+  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if r <= 10#u64
+  then
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 114#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let out2 ← ir_emit.push_u64 out1 r
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 26#usize [
+          32#u8, 61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
+          32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 115#u8, 116#u8, 111#u8, 114#u8,
+          101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8
+          ])
+    let out3 ← ir_emit.push_bytes out2 s1
+    let out4 ← ir_emit.push_u64 out3 r
+    let s2 ←
+      core.array.Array.as_slice
+        (Array.make 8#usize [
+          44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 114#u8
+          ])
+    let out5 ← ir_emit.push_bytes out4 s2
+    let out6 ← ir_emit.push_u64 out5 r
+    let out7 ← alloc.vec.Vec.push out6 10#u8
+    let r1 ← r + 1#u64
+    ok (cont (out7, r1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 6:
+    Source: 'compiler/src/ir_emit.rs', lines 962:4-971:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop6
+  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, r1) => ir_emit.emit_ir_with_loop6.body out1 r1)
+    (out, r)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 7:
+    Source: 'compiler/src/ir_emit.rs', lines 975:4-980:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop7.body
+  (m : core.Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) ((alloc.vec.Vec
+    (Std.Usize × core.Bpf)) × (alloc.vec.Vec Std.Usize)))
+  := do
+  let i ← alloc.vec.Vec.len m.ops
+  if idx < i
+  then
+    let (_, b) ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize ×
+        core.Bpf)) m.ops idx
+    let labels1 ←
+      match b with
+      | core.Bpf.Arithmetic _ _ _ _ => ok labels
+      | core.Bpf.Endian _ _ _ => ok labels
+      | core.Bpf.Branch _ _ _ _ _ => ok labels
+      | core.Bpf.Jump _ => ok labels
+      | core.Bpf.Load _ _ _ _ _ => ok labels
+      | core.Bpf.Store _ _ _ _ => ok labels
+      | core.Bpf.Atomic _ _ _ _ _ _ => ok labels
+      | core.Bpf.Immediate _ _ => ok labels
+      | core.Bpf.Slot _ _ => ok labels
+      | core.Bpf.Helper _ => ok labels
+      | core.Bpf.Local p => alloc.vec.Vec.push labels p
+      | core.Bpf.Exit => ok labels
+    let idx1 ← idx + 1#usize
+    ok (cont (labels1, idx1))
+  else ok (done (m.ops, labels))
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 7:
+    Source: 'compiler/src/ir_emit.rs', lines 975:4-980:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop7
+  (m : core.Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
+  RustM ((alloc.vec.Vec (Std.Usize × core.Bpf)) × (alloc.vec.Vec Std.Usize))
+  := do
+  loop
+    (fun (labels1, idx1) => ir_emit.emit_ir_with_loop7.body m labels1 idx1)
+    (labels, idx)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 8:
+    Source: 'compiler/src/ir_emit.rs', lines 983:4-990:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop8.body
+  (labels : alloc.vec.Vec Std.Usize) (out : alloc.vec.Vec Std.U8)
+  (li : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i ← alloc.vec.Vec.len labels
+  if li < i
+  then
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 105#u8, 51#u8, 50#u8, 32#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i1 ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) labels li
+    let i2 ← lift (UScalar.cast .U64 i1)
+    let out2 ← ir_emit.push_u64 out1 i2
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 10#usize [
+          44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
+          98#u8
+          ])
+    let out3 ← ir_emit.push_bytes out2 s1
+    let i3 ← lift (UScalar.cast .U64 i1)
+    let out4 ← ir_emit.push_u64 out3 i3
+    let out5 ← alloc.vec.Vec.push out4 10#u8
+    let li1 ← li + 1#usize
+    ok (cont (out5, li1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 8:
+    Source: 'compiler/src/ir_emit.rs', lines 983:4-990:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop8
+  (out : alloc.vec.Vec Std.U8) (labels : alloc.vec.Vec Std.Usize)
+  (li : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, li1) => ir_emit.emit_ir_with_loop8.body labels out1 li1)
+    (out, li)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 9:
+    Source: 'compiler/src/ir_emit.rs', lines 995:4-1010:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop9.body
+  {H : Type _} (IrHostInst : ir_emit.IrHost H)
+  (v : alloc.vec.Vec (Std.Usize × core.Bpf)) (bytes : Slice Std.U8) 
+  (b : Bool) (b1 : Bool) (b2 : Bool) (b3 : Bool) (entry : alloc.vec.Vec Std.U8)
+  (host : H) (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (op_idx : Std.Usize) (ok1 : Bool) :
+  RustM (ControlFlow (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) ×
+    (alloc.vec.Vec Std.U8) × Std.Usize × Bool) (H × (alloc.vec.Vec
+    (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8) × Bool))
+  := do
+  if ok1
+  then
+    let i ← alloc.vec.Vec.len v
+    if op_idx < i
+    then
+      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
+      let p ←
+        alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize ×
+          core.Bpf)) v op_idx
+      let (o, host1, out1, declarations1) ←
+        ir_emit.emit_one_insn IrHostInst host out declarations bytes
+          {
+            standalone := b,
+            context_only := b1,
+            symbolic_constants := b2,
+            object := b3
+          } s p
+      let b4 ← core.option.Option.is_none o
+      let ok2 ← if b4
+                  then ok false
+                  else ok ok1
+      let op_idx1 ← op_idx + 1#usize
+      ok (cont (host1, declarations1, out1, op_idx1, ok2))
+    else ok (done (host, declarations, out, ok1))
+  else ok (done (host, declarations, out, ok1))
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 9:
+    Source: 'compiler/src/ir_emit.rs', lines 995:4-1010:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop9
+  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H)
+  (v : alloc.vec.Vec (Std.Usize × core.Bpf)) (bytes : Slice Std.U8) 
+  (b : Bool) (b1 : Bool) (b2 : Bool) (b3 : Bool)
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (entry : alloc.vec.Vec Std.U8)
+  (op_idx : Std.Usize) (ok1 : Bool) :
+  RustM (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8)
+    × Bool)
+  := do
+  loop
+    (fun (host1, declarations1, out1, op_idx1, ok2) =>
+      ir_emit.emit_ir_with_loop9.body IrHostInst v bytes b b1 b2 b3 entry host1
+      declarations1 out1 op_idx1 ok2)
+    (host, declarations, out, op_idx, ok1)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 10:
+    Source: 'compiler/src/ir_emit.rs', lines 1017:4-1021:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop10.body
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i ← alloc.vec.Vec.len declarations
+  if di < i
+  then
+    let v ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
+        Std.U8)) declarations di
+    let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
+    let out1 ← ir_emit.push_bytes out s
+    let out2 ← alloc.vec.Vec.push out1 10#u8
+    let di1 ← di + 1#usize
+    ok (cont (out2, di1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 10:
+    Source: 'compiler/src/ir_emit.rs', lines 1017:4-1021:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop10
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, di1) => ir_emit.emit_ir_with_loop10.body declarations out1 di1)
+    (out, di)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 11:
+    Source: 'compiler/src/ir_emit.rs', lines 944:8-949:9
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop11.body
+  (out : alloc.vec.Vec Std.U8) (reg : Std.U64) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if reg <= 9#u64
+  then
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 97#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let out2 ← ir_emit.push_u64 out1 reg
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 16#usize [
+          32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8, 54#u8,
+          52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8, 10#u8
+          ])
+    let out3 ← ir_emit.push_bytes out2 s1
+    let reg1 ← reg + 1#u64
+    ok (cont (out3, reg1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 11:
+    Source: 'compiler/src/ir_emit.rs', lines 944:8-949:9
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop11
+  (out : alloc.vec.Vec Std.U8) (reg : Std.U64) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, reg1) => ir_emit.emit_ir_with_loop11.body out1 reg1)
+    (out, reg)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 12:
+    Source: 'compiler/src/ir_emit.rs', lines 962:4-971:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop12.body
+  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if r <= 10#u64
+  then
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 114#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let out2 ← ir_emit.push_u64 out1 r
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 26#usize [
+          32#u8, 61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
+          32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 115#u8, 116#u8, 111#u8, 114#u8,
+          101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8
+          ])
+    let out3 ← ir_emit.push_bytes out2 s1
+    let out4 ← ir_emit.push_u64 out3 r
+    let s2 ←
+      core.array.Array.as_slice
+        (Array.make 8#usize [
+          44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 114#u8
+          ])
+    let out5 ← ir_emit.push_bytes out4 s2
+    let out6 ← ir_emit.push_u64 out5 r
+    let out7 ← alloc.vec.Vec.push out6 10#u8
+    let r1 ← r + 1#u64
+    ok (cont (out7, r1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 12:
+    Source: 'compiler/src/ir_emit.rs', lines 962:4-971:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop12
+  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, r1) => ir_emit.emit_ir_with_loop12.body out1 r1)
+    (out, r)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 13:
+    Source: 'compiler/src/ir_emit.rs', lines 975:4-980:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop13.body
+  (m : core.Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) ((alloc.vec.Vec
+    (Std.Usize × core.Bpf)) × (alloc.vec.Vec Std.Usize)))
+  := do
+  let i ← alloc.vec.Vec.len m.ops
+  if idx < i
+  then
+    let (_, b) ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize ×
+        core.Bpf)) m.ops idx
+    let labels1 ←
+      match b with
+      | core.Bpf.Arithmetic _ _ _ _ => ok labels
+      | core.Bpf.Endian _ _ _ => ok labels
+      | core.Bpf.Branch _ _ _ _ _ => ok labels
+      | core.Bpf.Jump _ => ok labels
+      | core.Bpf.Load _ _ _ _ _ => ok labels
+      | core.Bpf.Store _ _ _ _ => ok labels
+      | core.Bpf.Atomic _ _ _ _ _ _ => ok labels
+      | core.Bpf.Immediate _ _ => ok labels
+      | core.Bpf.Slot _ _ => ok labels
+      | core.Bpf.Helper _ => ok labels
+      | core.Bpf.Local p => alloc.vec.Vec.push labels p
+      | core.Bpf.Exit => ok labels
+    let idx1 ← idx + 1#usize
+    ok (cont (labels1, idx1))
+  else ok (done (m.ops, labels))
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 13:
+    Source: 'compiler/src/ir_emit.rs', lines 975:4-980:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop13
+  (m : core.Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
+  RustM ((alloc.vec.Vec (Std.Usize × core.Bpf)) × (alloc.vec.Vec Std.Usize))
+  := do
+  loop
+    (fun (labels1, idx1) => ir_emit.emit_ir_with_loop13.body m labels1 idx1)
+    (labels, idx)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 14:
+    Source: 'compiler/src/ir_emit.rs', lines 983:4-990:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop14.body
+  (labels : alloc.vec.Vec Std.Usize) (out : alloc.vec.Vec Std.U8)
+  (li : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i ← alloc.vec.Vec.len labels
+  if li < i
+  then
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 105#u8, 51#u8, 50#u8, 32#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i1 ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) labels li
+    let i2 ← lift (UScalar.cast .U64 i1)
+    let out2 ← ir_emit.push_u64 out1 i2
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 10#usize [
+          44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
+          98#u8
+          ])
+    let out3 ← ir_emit.push_bytes out2 s1
+    let i3 ← lift (UScalar.cast .U64 i1)
+    let out4 ← ir_emit.push_u64 out3 i3
+    let out5 ← alloc.vec.Vec.push out4 10#u8
+    let li1 ← li + 1#usize
+    ok (cont (out5, li1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 14:
+    Source: 'compiler/src/ir_emit.rs', lines 983:4-990:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop14
+  (out : alloc.vec.Vec Std.U8) (labels : alloc.vec.Vec Std.Usize)
+  (li : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, li1) => ir_emit.emit_ir_with_loop14.body labels out1 li1)
+    (out, li)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 15:
+    Source: 'compiler/src/ir_emit.rs', lines 995:4-1010:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop15.body
+  {H : Type _} (IrHostInst : ir_emit.IrHost H)
+  (v : alloc.vec.Vec (Std.Usize × core.Bpf)) (bytes : Slice Std.U8) 
+  (b : Bool) (b1 : Bool) (b2 : Bool) (b3 : Bool) (entry : alloc.vec.Vec Std.U8)
+  (host : H) (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (op_idx : Std.Usize) (ok1 : Bool) :
+  RustM (ControlFlow (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) ×
+    (alloc.vec.Vec Std.U8) × Std.Usize × Bool) (H × (alloc.vec.Vec
+    (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8) × Bool))
+  := do
+  if ok1
+  then
+    let i ← alloc.vec.Vec.len v
+    if op_idx < i
+    then
+      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
+      let p ←
+        alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize ×
+          core.Bpf)) v op_idx
+      let (o, host1, out1, declarations1) ←
+        ir_emit.emit_one_insn IrHostInst host out declarations bytes
+          {
+            standalone := b,
+            context_only := b1,
+            symbolic_constants := b2,
+            object := b3
+          } s p
+      let b4 ← core.option.Option.is_none o
+      let ok2 ← if b4
+                  then ok false
+                  else ok ok1
+      let op_idx1 ← op_idx + 1#usize
+      ok (cont (host1, declarations1, out1, op_idx1, ok2))
+    else ok (done (host, declarations, out, ok1))
+  else ok (done (host, declarations, out, ok1))
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 15:
+    Source: 'compiler/src/ir_emit.rs', lines 995:4-1010:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop15
+  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H)
+  (v : alloc.vec.Vec (Std.Usize × core.Bpf)) (bytes : Slice Std.U8) 
+  (b : Bool) (b1 : Bool) (b2 : Bool) (b3 : Bool)
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (entry : alloc.vec.Vec Std.U8)
+  (op_idx : Std.Usize) (ok1 : Bool) :
+  RustM (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8)
+    × Bool)
+  := do
+  loop
+    (fun (host1, declarations1, out1, op_idx1, ok2) =>
+      ir_emit.emit_ir_with_loop15.body IrHostInst v bytes b b1 b2 b3 entry
+      host1 declarations1 out1 op_idx1 ok2)
+    (host, declarations, out, op_idx, ok1)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 16:
+    Source: 'compiler/src/ir_emit.rs', lines 1017:4-1021:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop16.body
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i ← alloc.vec.Vec.len declarations
+  if di < i
+  then
+    let v ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
+        Std.U8)) declarations di
+    let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
+    let out1 ← ir_emit.push_bytes out s
+    let out2 ← alloc.vec.Vec.push out1 10#u8
+    let di1 ← di + 1#usize
+    ok (cont (out2, di1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 16:
+    Source: 'compiler/src/ir_emit.rs', lines 1017:4-1021:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop16
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, di1) => ir_emit.emit_ir_with_loop16.body declarations out1 di1)
+    (out, di)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 17:
+    Source: 'compiler/src/ir_emit.rs', lines 962:4-971:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop17.body
+  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U64) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if r <= 10#u64
+  then
+    let s ← core.array.Array.as_slice (Array.make 2#usize [ 37#u8, 114#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let out2 ← ir_emit.push_u64 out1 r
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 26#usize [
+          32#u8, 61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
+          32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 115#u8, 116#u8, 111#u8, 114#u8,
+          101#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8
+          ])
+    let out3 ← ir_emit.push_bytes out2 s1
+    let out4 ← ir_emit.push_u64 out3 r
+    let s2 ←
+      core.array.Array.as_slice
+        (Array.make 8#usize [
+          44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 114#u8
+          ])
+    let out5 ← ir_emit.push_bytes out4 s2
+    let out6 ← ir_emit.push_u64 out5 r
+    let out7 ← alloc.vec.Vec.push out6 10#u8
+    let r1 ← r + 1#u64
+    ok (cont (out7, r1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 17:
+    Source: 'compiler/src/ir_emit.rs', lines 962:4-971:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop17
+  (out : alloc.vec.Vec Std.U8) (r : Std.U64) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, r1) => ir_emit.emit_ir_with_loop17.body out1 r1)
+    (out, r)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 18:
+    Source: 'compiler/src/ir_emit.rs', lines 975:4-980:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop18.body
+  (m : core.Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) ((alloc.vec.Vec
+    (Std.Usize × core.Bpf)) × (alloc.vec.Vec Std.Usize)))
+  := do
+  let i ← alloc.vec.Vec.len m.ops
+  if idx < i
+  then
+    let (_, b) ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize ×
+        core.Bpf)) m.ops idx
+    let labels1 ←
+      match b with
+      | core.Bpf.Arithmetic _ _ _ _ => ok labels
+      | core.Bpf.Endian _ _ _ => ok labels
+      | core.Bpf.Branch _ _ _ _ _ => ok labels
+      | core.Bpf.Jump _ => ok labels
+      | core.Bpf.Load _ _ _ _ _ => ok labels
+      | core.Bpf.Store _ _ _ _ => ok labels
+      | core.Bpf.Atomic _ _ _ _ _ _ => ok labels
+      | core.Bpf.Immediate _ _ => ok labels
+      | core.Bpf.Slot _ _ => ok labels
+      | core.Bpf.Helper _ => ok labels
+      | core.Bpf.Local p => alloc.vec.Vec.push labels p
+      | core.Bpf.Exit => ok labels
+    let idx1 ← idx + 1#usize
+    ok (cont (labels1, idx1))
+  else ok (done (m.ops, labels))
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 18:
+    Source: 'compiler/src/ir_emit.rs', lines 975:4-980:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop18
+  (m : core.Module) (labels : alloc.vec.Vec Std.Usize) (idx : Std.Usize) :
+  RustM ((alloc.vec.Vec (Std.Usize × core.Bpf)) × (alloc.vec.Vec Std.Usize))
+  := do
+  loop
+    (fun (labels1, idx1) => ir_emit.emit_ir_with_loop18.body m labels1 idx1)
+    (labels, idx)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 19:
+    Source: 'compiler/src/ir_emit.rs', lines 983:4-990:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop19.body
+  (labels : alloc.vec.Vec Std.Usize) (out : alloc.vec.Vec Std.U8)
+  (li : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i ← alloc.vec.Vec.len labels
+  if li < i
+  then
+    let s ←
+      core.array.Array.as_slice
+        (Array.make 4#usize [ 105#u8, 51#u8, 50#u8, 32#u8 ])
+    let out1 ← ir_emit.push_bytes out s
+    let i1 ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT Std.Usize) labels li
+    let i2 ← lift (UScalar.cast .U64 i1)
+    let out2 ← ir_emit.push_u64 out1 i2
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 10#usize [
+          44#u8, 32#u8, 108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8,
+          98#u8
+          ])
+    let out3 ← ir_emit.push_bytes out2 s1
+    let i3 ← lift (UScalar.cast .U64 i1)
+    let out4 ← ir_emit.push_u64 out3 i3
+    let out5 ← alloc.vec.Vec.push out4 10#u8
+    let li1 ← li + 1#usize
+    ok (cont (out5, li1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 19:
+    Source: 'compiler/src/ir_emit.rs', lines 983:4-990:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop19
+  (out : alloc.vec.Vec Std.U8) (labels : alloc.vec.Vec Std.Usize)
+  (li : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, li1) => ir_emit.emit_ir_with_loop19.body labels out1 li1)
+    (out, li)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 20:
+    Source: 'compiler/src/ir_emit.rs', lines 995:4-1010:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop20.body
+  {H : Type _} (IrHostInst : ir_emit.IrHost H)
+  (v : alloc.vec.Vec (Std.Usize × core.Bpf)) (bytes : Slice Std.U8) 
+  (b : Bool) (b1 : Bool) (b2 : Bool) (b3 : Bool) (entry : alloc.vec.Vec Std.U8)
+  (host : H) (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (op_idx : Std.Usize) (ok1 : Bool) :
+  RustM (ControlFlow (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) ×
+    (alloc.vec.Vec Std.U8) × Std.Usize × Bool) (H × (alloc.vec.Vec
+    (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8) × Bool))
+  := do
+  if ok1
+  then
+    let i ← alloc.vec.Vec.len v
+    if op_idx < i
+    then
+      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
+      let p ←
+        alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+          (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (Std.Usize ×
+          core.Bpf)) v op_idx
+      let (o, host1, out1, declarations1) ←
+        ir_emit.emit_one_insn IrHostInst host out declarations bytes
+          {
+            standalone := b,
+            context_only := b1,
+            symbolic_constants := b2,
+            object := b3
+          } s p
+      let b4 ← core.option.Option.is_none o
+      let ok2 ← if b4
+                  then ok false
+                  else ok ok1
+      let op_idx1 ← op_idx + 1#usize
+      ok (cont (host1, declarations1, out1, op_idx1, ok2))
+    else ok (done (host, declarations, out, ok1))
+  else ok (done (host, declarations, out, ok1))
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 20:
+    Source: 'compiler/src/ir_emit.rs', lines 995:4-1010:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop20
+  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H)
+  (v : alloc.vec.Vec (Std.Usize × core.Bpf)) (bytes : Slice Std.U8) 
+  (b : Bool) (b1 : Bool) (b2 : Bool) (b3 : Bool)
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (entry : alloc.vec.Vec Std.U8)
+  (op_idx : Std.Usize) (ok1 : Bool) :
+  RustM (H × (alloc.vec.Vec (alloc.vec.Vec Std.U8)) × (alloc.vec.Vec Std.U8)
+    × Bool)
+  := do
+  loop
+    (fun (host1, declarations1, out1, op_idx1, ok2) =>
+      ir_emit.emit_ir_with_loop20.body IrHostInst v bytes b b1 b2 b3 entry
+      host1 declarations1 out1 op_idx1 ok2)
+    (host, declarations, out, op_idx, ok1)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop body 21:
+    Source: 'compiler/src/ir_emit.rs', lines 1017:4-1021:5
+    Visibility: public -/
+@[rust_loop_body]
+def ir_emit.emit_ir_with_loop21.body
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
+  RustM (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i ← alloc.vec.Vec.len declarations
+  if di < i
+  then
+    let v ←
+      alloc.vec.Vec.Insts.CoreOpsIndexIndex.index
+        (core.Usize.Insts.CoreSliceIndexSliceIndexSliceT (alloc.vec.Vec
+        Std.U8)) declarations di
+    let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
+    let out1 ← ir_emit.push_bytes out s
+    let out2 ← alloc.vec.Vec.push out1 10#u8
+    let di1 ← di + 1#usize
+    ok (cont (out2, di1))
+  else ok (done out)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]: loop 21:
+    Source: 'compiler/src/ir_emit.rs', lines 1017:4-1021:5
+    Visibility: public -/
+@[rust_loop]
+def ir_emit.emit_ir_with_loop21
+  (declarations : alloc.vec.Vec (alloc.vec.Vec Std.U8))
+  (out : alloc.vec.Vec Std.U8) (di : Std.Usize) :
+  RustM (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (out1, di1) => ir_emit.emit_ir_with_loop21.body declarations out1 di1)
+    (out, di)
+
+/-- [llvmbpf_compiler::ir_emit::emit_ir_with]:
+    Source: 'compiler/src/ir_emit.rs', lines 910:0-1023:1
+    Visibility: public -/
+def ir_emit.emit_ir_with
+  {H : Type _} (IrHostInst : ir_emit.IrHost H) (host : H) (m : core.Module)
+  (bytes : Slice Std.U8) (entry_arg : Slice Std.U8) (cfg : ir_emit.EmitConfig)
+  :
+  RustM ((core.option.Option (alloc.vec.Vec Std.U8)) × H)
+  := do
+  let declarations ← alloc.vec.Vec.new (alloc.vec.Vec Std.U8)
+  let out ← alloc.vec.Vec.new Std.U8
+  let s ←
+    core.array.Array.as_slice
+      (Array.make 207#usize [
+        10#u8, 37#u8, 101#u8, 110#u8, 118#u8, 32#u8, 61#u8, 32#u8, 116#u8,
+        121#u8, 112#u8, 101#u8, 32#u8, 123#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+        44#u8, 32#u8, 105#u8, 51#u8, 50#u8, 44#u8, 32#u8, 105#u8, 51#u8, 50#u8,
+        44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 125#u8, 10#u8, 100#u8,
+        101#u8, 99#u8, 108#u8, 97#u8, 114#u8, 101#u8, 32#u8, 118#u8, 111#u8,
+        105#u8, 100#u8, 32#u8, 64#u8, 108#u8, 108#u8, 118#u8, 109#u8, 46#u8,
+        109#u8, 101#u8, 109#u8, 115#u8, 101#u8, 116#u8, 46#u8, 105#u8, 110#u8,
+        108#u8, 105#u8, 110#u8, 101#u8, 46#u8, 112#u8, 48#u8, 46#u8, 105#u8,
+        54#u8, 52#u8, 40#u8, 112#u8, 116#u8, 114#u8, 44#u8, 32#u8, 105#u8,
+        56#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 105#u8, 109#u8,
+        109#u8, 97#u8, 114#u8, 103#u8, 44#u8, 32#u8, 105#u8, 49#u8, 32#u8,
+        105#u8, 109#u8, 109#u8, 97#u8, 114#u8, 103#u8, 41#u8, 10#u8, 100#u8,
+        101#u8, 99#u8, 108#u8, 97#u8, 114#u8, 101#u8, 32#u8, 105#u8, 49#u8,
+        54#u8, 32#u8, 64#u8, 108#u8, 108#u8, 118#u8, 109#u8, 46#u8, 98#u8,
+        115#u8, 119#u8, 97#u8, 112#u8, 46#u8, 105#u8, 49#u8, 54#u8, 40#u8,
+        105#u8, 49#u8, 54#u8, 41#u8, 10#u8, 100#u8, 101#u8, 99#u8, 108#u8,
+        97#u8, 114#u8, 101#u8, 32#u8, 105#u8, 51#u8, 50#u8, 32#u8, 64#u8,
+        108#u8, 108#u8, 118#u8, 109#u8, 46#u8, 98#u8, 115#u8, 119#u8, 97#u8,
+        112#u8, 46#u8, 105#u8, 51#u8, 50#u8, 40#u8, 105#u8, 51#u8, 50#u8,
+        41#u8, 10#u8, 100#u8, 101#u8, 99#u8, 108#u8, 97#u8, 114#u8, 101#u8,
+        32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 64#u8, 108#u8, 108#u8, 118#u8,
+        109#u8, 46#u8, 98#u8, 115#u8, 119#u8, 97#u8, 112#u8, 46#u8, 105#u8,
+        54#u8, 52#u8, 40#u8, 105#u8, 54#u8, 52#u8, 41#u8, 10#u8
+        ])
+  let out1 ← ir_emit.push_bytes out s
+  if cfg.standalone
+  then
+    let b ← core.slice.Slice.is_empty entry_arg
+    if b
+    then ok (core.option.Option.None, host)
+    else
+      let entry ← ir_emit.push_bytes out entry_arg
+      let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
+      let b1 ← ir_emit.symbol_valid s1
+      if b1
+      then
+        if cfg.standalone
+        then
+          let s2 ←
+            core.array.Array.as_slice
+              (Array.make 12#usize [
+                100#u8, 101#u8, 102#u8, 105#u8, 110#u8, 101#u8, 32#u8, 105#u8,
+                54#u8, 52#u8, 32#u8, 64#u8
+                ])
+          let out2 ← ir_emit.push_bytes out1 s2
+          let out3 ← ir_emit.push_bytes out2 s1
+          let s3 ←
+            core.array.Array.as_slice
+              (Array.make 9#usize [
+                40#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 109#u8, 101#u8,
+                109#u8
+                ])
+          let out4 ← ir_emit.push_bytes out3 s3
+          let out5 ←
+            if cfg.context_only
+            then ok out4
+            else
+              do
+              let s4 ←
+                core.array.Array.as_slice
+                  (Array.make 9#usize [
+                    44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8,
+                    50#u8
+                    ])
+              ir_emit.push_bytes out4 s4
+          let s4 ←
+            core.array.Array.as_slice
+              (Array.make 35#usize [
+                41#u8, 32#u8, 123#u8, 10#u8, 37#u8, 97#u8, 49#u8, 32#u8, 61#u8,
+                32#u8, 112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8, 110#u8,
+                116#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 109#u8,
+                101#u8, 109#u8, 32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 10#u8
+                ])
+          let out6 ← ir_emit.push_bytes out5 s4
+          let reg ← if cfg.context_only
+                      then ok 2#u64
+                      else ok 3#u64
+          let out7 ← ir_emit.emit_ir_with_loop0 out6 reg
+          let s5 ←
+            core.array.Array.as_slice
+              (Array.make 19#usize [
+                37#u8, 112#u8, 99#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8,
+                100#u8, 32#u8, 105#u8, 51#u8, 50#u8, 32#u8, 48#u8, 44#u8,
+                32#u8, 48#u8, 10#u8
+                ])
+          let out8 ← ir_emit.push_bytes out7 s5
+          let s6 ←
+            core.array.Array.as_slice
+              (Array.make 212#usize [
+                32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 32#u8,
+                61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
+                32#u8, 91#u8, 53#u8, 49#u8, 50#u8, 32#u8, 120#u8, 32#u8,
+                105#u8, 56#u8, 93#u8, 44#u8, 32#u8, 97#u8, 108#u8, 105#u8,
+                103#u8, 110#u8, 32#u8, 49#u8, 54#u8, 10#u8, 32#u8, 99#u8,
+                97#u8, 108#u8, 108#u8, 32#u8, 118#u8, 111#u8, 105#u8, 100#u8,
+                32#u8, 64#u8, 108#u8, 108#u8, 118#u8, 109#u8, 46#u8, 109#u8,
+                101#u8, 109#u8, 115#u8, 101#u8, 116#u8, 46#u8, 105#u8, 110#u8,
+                108#u8, 105#u8, 110#u8, 101#u8, 46#u8, 112#u8, 48#u8, 46#u8,
+                105#u8, 54#u8, 52#u8, 40#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8,
+                105#u8, 56#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 44#u8, 32#u8, 105#u8, 49#u8,
+                32#u8, 102#u8, 97#u8, 108#u8, 115#u8, 101#u8, 41#u8, 10#u8,
+                32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 61#u8, 32#u8,
+                103#u8, 101#u8, 116#u8, 101#u8, 108#u8, 101#u8, 109#u8, 101#u8,
+                110#u8, 116#u8, 112#u8, 116#u8, 114#u8, 32#u8, 105#u8, 56#u8,
+                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 115#u8,
+                116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 10#u8, 32#u8, 37#u8, 97#u8,
+                49#u8, 48#u8, 32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+                116#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8,
+                114#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 116#u8,
+                111#u8, 32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8,
+                97#u8, 48#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8,
+                32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8,
+                10#u8
+                ])
+          let out9 ← ir_emit.push_bytes out8 s6
+          let out10 ← ir_emit.emit_ir_with_loop1 out9 0#u64
+          let s7 ←
+            core.array.Array.as_slice
+              (Array.make 28#usize [
+                115#u8, 119#u8, 105#u8, 116#u8, 99#u8, 104#u8, 32#u8, 105#u8,
+                51#u8, 50#u8, 32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8,
+                108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8,
+                48#u8, 32#u8, 91#u8, 10#u8
+                ])
+          let out11 ← ir_emit.push_bytes out10 s7
+          let labels ← alloc.vec.Vec.new Std.Usize
+          let (v, labels1) ← ir_emit.emit_ir_with_loop2 m labels 0#usize
+          let labels2 ← ir_emit.sort_dedup_usize labels1
+          let out12 ← ir_emit.emit_ir_with_loop3 out11 labels2 0#usize
+          let s8 ←
+            core.array.Array.as_slice
+              (Array.make 18#usize [
+                93#u8, 10#u8, 102#u8, 97#u8, 105#u8, 108#u8, 58#u8, 10#u8,
+                114#u8, 101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
+                48#u8, 10#u8
+                ])
+          let out13 ← ir_emit.push_bytes out12 s8
+          let (host1, declarations1, out14, ok1) ←
+            ir_emit.emit_ir_with_loop4 IrHostInst host v bytes cfg.standalone
+              cfg.context_only cfg.symbolic_constants cfg.object declarations
+              out13 entry 0#usize true
+          if ok1
+          then
+            let s9 ←
+              core.array.Array.as_slice (Array.make 2#usize [ 125#u8, 10#u8 ])
+            let out15 ← ir_emit.push_bytes out14 s9
+            let declarations2 ← ir_emit.sort_dedup_decls declarations1
+            let out16 ←
+              ir_emit.emit_ir_with_loop5 declarations2 out15 0#usize
+            ok (core.option.Option.Some out16, host1)
+          else ok (core.option.Option.None, host1)
+        else
+          let s2 ←
+            core.array.Array.as_slice
+              (Array.make 358#usize [
+                100#u8, 101#u8, 102#u8, 105#u8, 110#u8, 101#u8, 32#u8, 105#u8,
+                54#u8, 52#u8, 32#u8, 64#u8, 98#u8, 112#u8, 102#u8, 95#u8,
+                109#u8, 97#u8, 105#u8, 110#u8, 40#u8, 112#u8, 116#u8, 114#u8,
+                32#u8, 37#u8, 109#u8, 101#u8, 109#u8, 44#u8, 32#u8, 105#u8,
+                54#u8, 52#u8, 32#u8, 37#u8, 108#u8, 101#u8, 110#u8, 44#u8,
+                32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 101#u8, 41#u8,
+                32#u8, 115#u8, 101#u8, 99#u8, 116#u8, 105#u8, 111#u8, 110#u8,
+                32#u8, 34#u8, 46#u8, 116#u8, 101#u8, 120#u8, 116#u8, 46#u8,
+                98#u8, 112#u8, 102#u8, 95#u8, 109#u8, 97#u8, 105#u8, 110#u8,
+                34#u8, 32#u8, 123#u8, 10#u8, 32#u8, 37#u8, 98#u8, 97#u8,
+                115#u8, 101#u8, 32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+                116#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8,
+                114#u8, 32#u8, 37#u8, 109#u8, 101#u8, 109#u8, 32#u8, 116#u8,
+                111#u8, 32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8,
+                114#u8, 101#u8, 116#u8, 32#u8, 61#u8, 32#u8, 99#u8, 97#u8,
+                108#u8, 108#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 64#u8,
+                114#u8, 117#u8, 110#u8, 40#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                37#u8, 101#u8, 44#u8, 32#u8, 105#u8, 51#u8, 50#u8, 32#u8,
+                48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 98#u8,
+                97#u8, 115#u8, 101#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8,
+                32#u8, 37#u8, 108#u8, 101#u8, 110#u8, 44#u8, 32#u8, 105#u8,
+                54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8,
+                32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8,
+                44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8,
+                105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8,
+                54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8,
+                32#u8, 48#u8, 41#u8, 10#u8, 32#u8, 114#u8, 101#u8, 116#u8,
+                32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 114#u8, 101#u8,
+                116#u8, 10#u8, 125#u8, 10#u8, 100#u8, 101#u8, 102#u8, 105#u8,
+                110#u8, 101#u8, 32#u8, 105#u8, 110#u8, 116#u8, 101#u8, 114#u8,
+                110#u8, 97#u8, 108#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
+                64#u8, 114#u8, 117#u8, 110#u8, 40#u8, 112#u8, 116#u8, 114#u8,
+                32#u8, 37#u8, 101#u8, 44#u8, 32#u8, 105#u8, 51#u8, 50#u8,
+                32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 37#u8, 97#u8, 49#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 37#u8, 97#u8, 50#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 37#u8, 97#u8, 51#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 37#u8, 97#u8, 52#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 37#u8, 97#u8, 53#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 37#u8, 97#u8, 54#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 37#u8, 97#u8, 55#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 37#u8, 97#u8, 56#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 37#u8, 97#u8, 57#u8, 41#u8, 32#u8, 123#u8, 10#u8
+                ])
+          let out2 ← ir_emit.push_bytes out1 s2
+          let s3 ←
+            core.array.Array.as_slice
+              (Array.make 212#usize [
+                32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 32#u8,
+                61#u8, 32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8,
+                32#u8, 91#u8, 53#u8, 49#u8, 50#u8, 32#u8, 120#u8, 32#u8,
+                105#u8, 56#u8, 93#u8, 44#u8, 32#u8, 97#u8, 108#u8, 105#u8,
+                103#u8, 110#u8, 32#u8, 49#u8, 54#u8, 10#u8, 32#u8, 99#u8,
+                97#u8, 108#u8, 108#u8, 32#u8, 118#u8, 111#u8, 105#u8, 100#u8,
+                32#u8, 64#u8, 108#u8, 108#u8, 118#u8, 109#u8, 46#u8, 109#u8,
+                101#u8, 109#u8, 115#u8, 101#u8, 116#u8, 46#u8, 105#u8, 110#u8,
+                108#u8, 105#u8, 110#u8, 101#u8, 46#u8, 112#u8, 48#u8, 46#u8,
+                105#u8, 54#u8, 52#u8, 40#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+                37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8,
+                105#u8, 56#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 44#u8, 32#u8, 105#u8, 49#u8,
+                32#u8, 102#u8, 97#u8, 108#u8, 115#u8, 101#u8, 41#u8, 10#u8,
+                32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 61#u8, 32#u8,
+                103#u8, 101#u8, 116#u8, 101#u8, 108#u8, 101#u8, 109#u8, 101#u8,
+                110#u8, 116#u8, 112#u8, 116#u8, 114#u8, 32#u8, 105#u8, 56#u8,
+                44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 115#u8,
+                116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+                52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 10#u8, 32#u8, 37#u8, 97#u8,
+                49#u8, 48#u8, 32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+                116#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8,
+                114#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 116#u8,
+                111#u8, 32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8,
+                97#u8, 48#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8,
+                32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8,
+                10#u8
+                ])
+          let out3 ← ir_emit.push_bytes out2 s3
+          let out4 ← ir_emit.emit_ir_with_loop6 out3 0#u64
+          let s4 ←
+            core.array.Array.as_slice
+              (Array.make 28#usize [
+                115#u8, 119#u8, 105#u8, 116#u8, 99#u8, 104#u8, 32#u8, 105#u8,
+                51#u8, 50#u8, 32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8,
+                108#u8, 97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8,
+                48#u8, 32#u8, 91#u8, 10#u8
+                ])
+          let out5 ← ir_emit.push_bytes out4 s4
+          let labels ← alloc.vec.Vec.new Std.Usize
+          let (v, labels1) ← ir_emit.emit_ir_with_loop7 m labels 0#usize
+          let labels2 ← ir_emit.sort_dedup_usize labels1
+          let out6 ← ir_emit.emit_ir_with_loop8 out5 labels2 0#usize
+          let s5 ←
+            core.array.Array.as_slice
+              (Array.make 18#usize [
+                93#u8, 10#u8, 102#u8, 97#u8, 105#u8, 108#u8, 58#u8, 10#u8,
+                114#u8, 101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
+                48#u8, 10#u8
+                ])
+          let out7 ← ir_emit.push_bytes out6 s5
+          let (host1, declarations1, out8, ok1) ←
+            ir_emit.emit_ir_with_loop9 IrHostInst host v bytes cfg.standalone
+              cfg.context_only cfg.symbolic_constants cfg.object declarations
+              out7 entry 0#usize true
+          if ok1
+          then
+            let s6 ←
+              core.array.Array.as_slice (Array.make 2#usize [ 125#u8, 10#u8 ])
+            let out9 ← ir_emit.push_bytes out8 s6
+            let declarations2 ← ir_emit.sort_dedup_decls declarations1
+            let out10 ←
+              ir_emit.emit_ir_with_loop10 declarations2 out9 0#usize
+            ok (core.option.Option.Some out10, host1)
+          else ok (core.option.Option.None, host1)
+      else ok (core.option.Option.None, host)
+  else
+    let s1 ←
+      core.array.Array.as_slice
+        (Array.make 8#usize [
+          98#u8, 112#u8, 102#u8, 95#u8, 109#u8, 97#u8, 105#u8, 110#u8
+          ])
+    let entry ← ir_emit.push_bytes out s1
+    let s2 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref entry
+    let b ← ir_emit.symbol_valid s2
+    if b
+    then
+      if cfg.standalone
+      then
+        let s3 ←
+          core.array.Array.as_slice
+            (Array.make 12#usize [
+              100#u8, 101#u8, 102#u8, 105#u8, 110#u8, 101#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 64#u8
+              ])
+        let out2 ← ir_emit.push_bytes out1 s3
+        let out3 ← ir_emit.push_bytes out2 s2
+        let s4 ←
+          core.array.Array.as_slice
+            (Array.make 9#usize [
+              40#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 109#u8, 101#u8,
+              109#u8
+              ])
+        let out4 ← ir_emit.push_bytes out3 s4
+        let out5 ←
+          if cfg.context_only
+          then ok out4
+          else
+            do
+            let s5 ←
+              core.array.Array.as_slice
+                (Array.make 9#usize [
+                  44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 97#u8,
+                  50#u8
+                  ])
+            ir_emit.push_bytes out4 s5
+        let s5 ←
+          core.array.Array.as_slice
+            (Array.make 35#usize [
+              41#u8, 32#u8, 123#u8, 10#u8, 37#u8, 97#u8, 49#u8, 32#u8, 61#u8,
+              32#u8, 112#u8, 116#u8, 114#u8, 116#u8, 111#u8, 105#u8, 110#u8,
+              116#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 109#u8,
+              101#u8, 109#u8, 32#u8, 116#u8, 111#u8, 32#u8, 105#u8, 54#u8,
+              52#u8, 10#u8
+              ])
+        let out6 ← ir_emit.push_bytes out5 s5
+        let reg ← if cfg.context_only
+                    then ok 2#u64
+                    else ok 3#u64
+        let out7 ← ir_emit.emit_ir_with_loop11 out6 reg
+        let s6 ←
+          core.array.Array.as_slice
+            (Array.make 19#usize [
+              37#u8, 112#u8, 99#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8,
+              32#u8, 105#u8, 51#u8, 50#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8,
+              10#u8
+              ])
+        let out8 ← ir_emit.push_bytes out7 s6
+        let s7 ←
+          core.array.Array.as_slice
+            (Array.make 212#usize [
+              32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 32#u8, 61#u8,
+              32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8, 32#u8, 91#u8,
+              53#u8, 49#u8, 50#u8, 32#u8, 120#u8, 32#u8, 105#u8, 56#u8, 93#u8,
+              44#u8, 32#u8, 97#u8, 108#u8, 105#u8, 103#u8, 110#u8, 32#u8,
+              49#u8, 54#u8, 10#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8, 32#u8,
+              118#u8, 111#u8, 105#u8, 100#u8, 32#u8, 64#u8, 108#u8, 108#u8,
+              118#u8, 109#u8, 46#u8, 109#u8, 101#u8, 109#u8, 115#u8, 101#u8,
+              116#u8, 46#u8, 105#u8, 110#u8, 108#u8, 105#u8, 110#u8, 101#u8,
+              46#u8, 112#u8, 48#u8, 46#u8, 105#u8, 54#u8, 52#u8, 40#u8, 112#u8,
+              116#u8, 114#u8, 32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8,
+              107#u8, 44#u8, 32#u8, 105#u8, 56#u8, 32#u8, 48#u8, 44#u8, 32#u8,
+              105#u8, 54#u8, 52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 44#u8, 32#u8,
+              105#u8, 49#u8, 32#u8, 102#u8, 97#u8, 108#u8, 115#u8, 101#u8,
+              41#u8, 10#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 61#u8,
+              32#u8, 103#u8, 101#u8, 116#u8, 101#u8, 108#u8, 101#u8, 109#u8,
+              101#u8, 110#u8, 116#u8, 112#u8, 116#u8, 114#u8, 32#u8, 105#u8,
+              56#u8, 44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8,
+              115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 10#u8, 32#u8, 37#u8,
+              97#u8, 49#u8, 48#u8, 32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+              116#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8,
+              114#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 116#u8,
+              111#u8, 32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8, 97#u8,
+              48#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8, 10#u8
+              ])
+        let out9 ← ir_emit.push_bytes out8 s7
+        let out10 ← ir_emit.emit_ir_with_loop12 out9 0#u64
+        let s8 ←
+          core.array.Array.as_slice
+            (Array.make 28#usize [
+              115#u8, 119#u8, 105#u8, 116#u8, 99#u8, 104#u8, 32#u8, 105#u8,
+              51#u8, 50#u8, 32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8, 108#u8,
+              97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8, 48#u8, 32#u8,
+              91#u8, 10#u8
+              ])
+        let out11 ← ir_emit.push_bytes out10 s8
+        let labels ← alloc.vec.Vec.new Std.Usize
+        let (v, labels1) ← ir_emit.emit_ir_with_loop13 m labels 0#usize
+        let labels2 ← ir_emit.sort_dedup_usize labels1
+        let out12 ← ir_emit.emit_ir_with_loop14 out11 labels2 0#usize
+        let s9 ←
+          core.array.Array.as_slice
+            (Array.make 18#usize [
+              93#u8, 10#u8, 102#u8, 97#u8, 105#u8, 108#u8, 58#u8, 10#u8,
+              114#u8, 101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
+              48#u8, 10#u8
+              ])
+        let out13 ← ir_emit.push_bytes out12 s9
+        let (host1, declarations1, out14, ok1) ←
+          ir_emit.emit_ir_with_loop15 IrHostInst host v bytes cfg.standalone
+            cfg.context_only cfg.symbolic_constants cfg.object declarations
+            out13 entry 0#usize true
+        if ok1
+        then
+          let s10 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 125#u8, 10#u8 ])
+          let out15 ← ir_emit.push_bytes out14 s10
+          let declarations2 ← ir_emit.sort_dedup_decls declarations1
+          let out16 ← ir_emit.emit_ir_with_loop16 declarations2 out15 0#usize
+          ok (core.option.Option.Some out16, host1)
+        else ok (core.option.Option.None, host1)
+      else
+        let s3 ←
+          core.array.Array.as_slice
+            (Array.make 358#usize [
+              100#u8, 101#u8, 102#u8, 105#u8, 110#u8, 101#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 64#u8, 98#u8, 112#u8, 102#u8, 95#u8, 109#u8,
+              97#u8, 105#u8, 110#u8, 40#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+              37#u8, 109#u8, 101#u8, 109#u8, 44#u8, 32#u8, 105#u8, 54#u8,
+              52#u8, 32#u8, 37#u8, 108#u8, 101#u8, 110#u8, 44#u8, 32#u8,
+              112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 101#u8, 41#u8, 32#u8,
+              115#u8, 101#u8, 99#u8, 116#u8, 105#u8, 111#u8, 110#u8, 32#u8,
+              34#u8, 46#u8, 116#u8, 101#u8, 120#u8, 116#u8, 46#u8, 98#u8,
+              112#u8, 102#u8, 95#u8, 109#u8, 97#u8, 105#u8, 110#u8, 34#u8,
+              32#u8, 123#u8, 10#u8, 32#u8, 37#u8, 98#u8, 97#u8, 115#u8, 101#u8,
+              32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8, 116#u8, 111#u8,
+              105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8,
+              37#u8, 109#u8, 101#u8, 109#u8, 32#u8, 116#u8, 111#u8, 32#u8,
+              105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8, 114#u8, 101#u8,
+              116#u8, 32#u8, 61#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8, 32#u8,
+              105#u8, 54#u8, 52#u8, 32#u8, 64#u8, 114#u8, 117#u8, 110#u8,
+              40#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8, 101#u8, 44#u8,
+              32#u8, 105#u8, 51#u8, 50#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 37#u8, 98#u8, 97#u8, 115#u8, 101#u8, 44#u8,
+              32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8, 108#u8, 101#u8,
+              110#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8,
+              32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8,
+              32#u8, 48#u8, 44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8,
+              44#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8,
+              105#u8, 54#u8, 52#u8, 32#u8, 48#u8, 41#u8, 10#u8, 32#u8, 114#u8,
+              101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8, 37#u8,
+              114#u8, 101#u8, 116#u8, 10#u8, 125#u8, 10#u8, 100#u8, 101#u8,
+              102#u8, 105#u8, 110#u8, 101#u8, 32#u8, 105#u8, 110#u8, 116#u8,
+              101#u8, 114#u8, 110#u8, 97#u8, 108#u8, 32#u8, 105#u8, 54#u8,
+              52#u8, 32#u8, 64#u8, 114#u8, 117#u8, 110#u8, 40#u8, 112#u8,
+              116#u8, 114#u8, 32#u8, 37#u8, 101#u8, 44#u8, 32#u8, 105#u8,
+              51#u8, 50#u8, 32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 49#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 50#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 51#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 52#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 53#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 54#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 55#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 56#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 37#u8, 97#u8, 57#u8, 41#u8, 32#u8, 123#u8,
+              10#u8
+              ])
+        let out2 ← ir_emit.push_bytes out1 s3
+        let s4 ←
+          core.array.Array.as_slice
+            (Array.make 212#usize [
+              32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 32#u8, 61#u8,
+              32#u8, 97#u8, 108#u8, 108#u8, 111#u8, 99#u8, 97#u8, 32#u8, 91#u8,
+              53#u8, 49#u8, 50#u8, 32#u8, 120#u8, 32#u8, 105#u8, 56#u8, 93#u8,
+              44#u8, 32#u8, 97#u8, 108#u8, 105#u8, 103#u8, 110#u8, 32#u8,
+              49#u8, 54#u8, 10#u8, 32#u8, 99#u8, 97#u8, 108#u8, 108#u8, 32#u8,
+              118#u8, 111#u8, 105#u8, 100#u8, 32#u8, 64#u8, 108#u8, 108#u8,
+              118#u8, 109#u8, 46#u8, 109#u8, 101#u8, 109#u8, 115#u8, 101#u8,
+              116#u8, 46#u8, 105#u8, 110#u8, 108#u8, 105#u8, 110#u8, 101#u8,
+              46#u8, 112#u8, 48#u8, 46#u8, 105#u8, 54#u8, 52#u8, 40#u8, 112#u8,
+              116#u8, 114#u8, 32#u8, 37#u8, 115#u8, 116#u8, 97#u8, 99#u8,
+              107#u8, 44#u8, 32#u8, 105#u8, 56#u8, 32#u8, 48#u8, 44#u8, 32#u8,
+              105#u8, 54#u8, 52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 44#u8, 32#u8,
+              105#u8, 49#u8, 32#u8, 102#u8, 97#u8, 108#u8, 115#u8, 101#u8,
+              41#u8, 10#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 61#u8,
+              32#u8, 103#u8, 101#u8, 116#u8, 101#u8, 108#u8, 101#u8, 109#u8,
+              101#u8, 110#u8, 116#u8, 112#u8, 116#u8, 114#u8, 32#u8, 105#u8,
+              56#u8, 44#u8, 32#u8, 112#u8, 116#u8, 114#u8, 32#u8, 37#u8,
+              115#u8, 116#u8, 97#u8, 99#u8, 107#u8, 44#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 53#u8, 49#u8, 50#u8, 10#u8, 32#u8, 37#u8,
+              97#u8, 49#u8, 48#u8, 32#u8, 61#u8, 32#u8, 112#u8, 116#u8, 114#u8,
+              116#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 112#u8, 116#u8,
+              114#u8, 32#u8, 37#u8, 116#u8, 111#u8, 112#u8, 32#u8, 116#u8,
+              111#u8, 32#u8, 105#u8, 54#u8, 52#u8, 10#u8, 32#u8, 37#u8, 97#u8,
+              48#u8, 32#u8, 61#u8, 32#u8, 97#u8, 100#u8, 100#u8, 32#u8, 105#u8,
+              54#u8, 52#u8, 32#u8, 48#u8, 44#u8, 32#u8, 48#u8, 10#u8
+              ])
+        let out3 ← ir_emit.push_bytes out2 s4
+        let out4 ← ir_emit.emit_ir_with_loop17 out3 0#u64
+        let s5 ←
+          core.array.Array.as_slice
+            (Array.make 28#usize [
+              115#u8, 119#u8, 105#u8, 116#u8, 99#u8, 104#u8, 32#u8, 105#u8,
+              51#u8, 50#u8, 32#u8, 37#u8, 112#u8, 99#u8, 44#u8, 32#u8, 108#u8,
+              97#u8, 98#u8, 101#u8, 108#u8, 32#u8, 37#u8, 98#u8, 48#u8, 32#u8,
+              91#u8, 10#u8
+              ])
+        let out5 ← ir_emit.push_bytes out4 s5
+        let labels ← alloc.vec.Vec.new Std.Usize
+        let (v, labels1) ← ir_emit.emit_ir_with_loop18 m labels 0#usize
+        let labels2 ← ir_emit.sort_dedup_usize labels1
+        let out6 ← ir_emit.emit_ir_with_loop19 out5 labels2 0#usize
+        let s6 ←
+          core.array.Array.as_slice
+            (Array.make 18#usize [
+              93#u8, 10#u8, 102#u8, 97#u8, 105#u8, 108#u8, 58#u8, 10#u8,
+              114#u8, 101#u8, 116#u8, 32#u8, 105#u8, 54#u8, 52#u8, 32#u8,
+              48#u8, 10#u8
+              ])
+        let out7 ← ir_emit.push_bytes out6 s6
+        let (host1, declarations1, out8, ok1) ←
+          ir_emit.emit_ir_with_loop20 IrHostInst host v bytes cfg.standalone
+            cfg.context_only cfg.symbolic_constants cfg.object declarations
+            out7 entry 0#usize true
+        if ok1
+        then
+          let s7 ←
+            core.array.Array.as_slice (Array.make 2#usize [ 125#u8, 10#u8 ])
+          let out9 ← ir_emit.push_bytes out8 s7
+          let declarations2 ← ir_emit.sort_dedup_decls declarations1
+          let out10 ← ir_emit.emit_ir_with_loop21 declarations2 out9 0#usize
+          ok (core.option.Option.Some out10, host1)
+        else ok (core.option.Option.None, host1)
+    else ok (core.option.Option.None, host)
 
 /-- [llvmbpf_compiler::pipeline::{impl core::clone::Clone for llvmbpf_compiler::pipeline::ArchKind}::clone]:
     Source: 'compiler/src/pipeline.rs', lines 6:9-6:14
@@ -8661,7 +9044,7 @@ def pipeline.run_aot_pipeline
   else ok (core.option.Option.None, os3)
 
 /-- [llvmbpf_compiler::pipeline::emit_object_with]:
-    Source: 'compiler/src/pipeline.rs', lines 130:0-160:1
+    Source: 'compiler/src/pipeline.rs', lines 130:0-163:1
     Visibility: public -/
 def pipeline.emit_object_with
   {L : Type _} (LlvmBackendInst : pipeline.LlvmBackend L) (llvm : L)
@@ -8673,39 +9056,42 @@ def pipeline.emit_object_with
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
     let (ctx, llvm2) ← LlvmBackendInst.create_ctx llvm1
-    let (o1, llvm3) ← LlvmBackendInst.parse_ir llvm2 ctx ir
-    match o1 with
-    | core.option.Option.None =>
-      let llvm4 ← LlvmBackendInst.dispose_ctx llvm3 ctx
-      ok (core.option.Option.None, llvm4)
-    | core.option.Option.Some m =>
-      let llvm4 ← LlvmBackendInst.set_target llvm3 m arch
-      let code_model ←
-        match arch with
-        | pipeline.ArchKind.X86_64 => ok 6#i32
-        | pipeline.ArchKind.AArch64 => ok 0#i32
-        | pipeline.ArchKind.RiscV64 => ok 0#i32
-      let (machine, llvm5) ←
-        LlvmBackendInst.create_machine llvm4 val arch 3#i32 1#i32 code_model
-      let (llvm6, result1) ←
-        if machine = 0#u64
-        then ok (llvm5, core.option.Option.None)
-        else
-          do
-          let (obj, llvm7) ← LlvmBackendInst.emit_obj llvm5 machine m
-          let llvm8 ← LlvmBackendInst.dispose_machine llvm7 machine
-          ok (llvm8, obj)
-      let llvm7 ← LlvmBackendInst.dispose_module llvm6 m
-      let llvm8 ← LlvmBackendInst.dispose_ctx llvm7 ctx
-      ok (result1, llvm8)
+    if ctx = 0#u64
+    then ok (core.option.Option.None, llvm2)
+    else
+      let (o1, llvm3) ← LlvmBackendInst.parse_ir llvm2 ctx ir
+      match o1 with
+      | core.option.Option.None =>
+        let llvm4 ← LlvmBackendInst.dispose_ctx llvm3 ctx
+        ok (core.option.Option.None, llvm4)
+      | core.option.Option.Some m =>
+        let llvm4 ← LlvmBackendInst.set_target llvm3 m arch
+        let code_model ←
+          match arch with
+          | pipeline.ArchKind.X86_64 => ok 6#i32
+          | pipeline.ArchKind.AArch64 => ok 0#i32
+          | pipeline.ArchKind.RiscV64 => ok 0#i32
+        let (machine, llvm5) ←
+          LlvmBackendInst.create_machine llvm4 val arch 3#i32 1#i32 code_model
+        let (llvm6, result) ←
+          if machine = 0#u64
+          then ok (llvm5, core.option.Option.None)
+          else
+            do
+            let (obj, llvm7) ← LlvmBackendInst.emit_obj llvm5 machine m
+            let llvm8 ← LlvmBackendInst.dispose_machine llvm7 machine
+            ok (llvm8, obj)
+        let llvm7 ← LlvmBackendInst.dispose_module llvm6 m
+        let llvm8 ← LlvmBackendInst.dispose_ctx llvm7 ctx
+        ok (result, llvm8)
   | core.ops.control_flow.ControlFlow.Break residual =>
-    let result1 ←
+    let result ←
       core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
         (alloc.vec.Vec Std.U8) residual
-    ok (result1, llvm1)
+    ok (result, llvm1)
 
 /-- [llvmbpf_compiler::pipeline::probe_llvm_library]: loop body 0:
-    Source: 'compiler/src/pipeline.rs', lines 171:4-181:5
+    Source: 'compiler/src/pipeline.rs', lines 174:4-184:5
     Visibility: public -/
 @[rust_loop_body]
 def pipeline.probe_llvm_library_loop.body
@@ -8736,7 +9122,7 @@ def pipeline.probe_llvm_library_loop.body
   else ok (done (found, dl))
 
 /-- [llvmbpf_compiler::pipeline::probe_llvm_library]: loop 0:
-    Source: 'compiler/src/pipeline.rs', lines 171:4-181:5
+    Source: 'compiler/src/pipeline.rs', lines 174:4-184:5
     Visibility: public -/
 @[rust_loop]
 def pipeline.probe_llvm_library_loop
@@ -8751,7 +9137,7 @@ def pipeline.probe_llvm_library_loop
     (dl, i, found)
 
 /-- [llvmbpf_compiler::pipeline::probe_llvm_library]:
-    Source: 'compiler/src/pipeline.rs', lines 168:0-183:1
+    Source: 'compiler/src/pipeline.rs', lines 171:0-186:1
     Visibility: public -/
 @[reducible]
 def pipeline.probe_llvm_library
@@ -8763,7 +9149,7 @@ def pipeline.probe_llvm_library
     core.option.Option.None
 
 /-- [llvmbpf_compiler::pipeline::compile_plan]:
-    Source: 'compiler/src/pipeline.rs', lines 185:0-198:1
+    Source: 'compiler/src/pipeline.rs', lines 188:0-201:1
     Visibility: public -/
 def pipeline.compile_plan
   {H : Type _} (ir_emitIrHostInst : ir_emit.IrHost H) (host : H)
@@ -8776,7 +9162,7 @@ def pipeline.compile_plan
   let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let o1 ← decode_program bytes
+    let o1 ← core.decode_program bytes
     let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
     match cf1 with
     | core.ops.control_flow.ControlFlow.Continue val1 =>

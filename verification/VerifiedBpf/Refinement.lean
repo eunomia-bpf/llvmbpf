@@ -1,5 +1,5 @@
 import VerifiedBpf.Arithmetic
-open Aeneas Aeneas.Std RustM llvmbpf_compiler
+open Aeneas Aeneas.Std RustM llvmbpf_compiler llvmbpf_compiler.core
 namespace VerifiedBpf
 open PoisonOr
 set_option maxRecDepth 4096
@@ -119,22 +119,22 @@ theorem invalid_read_ub (r : Std.U8) (h : s.halted = false)
   rw [deny]
   rfl
 -- Fetch from the very sequence traversed by print_ir, including dense slot IDs.
-def fetch (m : llvmbpf_compiler.Module) (pc : Nat) : Option Bpf :=
+def fetch (m : llvmbpf_compiler.core.Module) (pc : Nat) : Option Bpf :=
   ((m.ops.val.find? (fun e => e.1.val == pc))).map Prod.snd
 
-def safeTrace (o : Oracle) (m : llvmbpf_compiler.Module) (s : State) : Nat → Prop
+def safeTrace (o : Oracle) (m : llvmbpf_compiler.core.Module) (s : State) : Nat → Prop
   | 0 => True
   | n+1 => s.halted = false → ∃ i, fetch m s.pc = some i ∧ permitted o s i ∧
       safeTrace o m (EbpfSem.step o s i) n
 
-def ebpfSteps (o : Oracle) (m : llvmbpf_compiler.Module) (s : State) : Nat → State
+def ebpfSteps (o : Oracle) (m : llvmbpf_compiler.core.Module) (s : State) : Nat → State
   | 0 => s
   | n+1 => if s.halted then s else
     match fetch m s.pc with
     | none => s
     | some i => ebpfSteps o m (EbpfSem.step o s i) n
 
-def irSteps (o : Oracle) (m : llvmbpf_compiler.Module) (s : State) :
+def irSteps (o : Oracle) (m : llvmbpf_compiler.core.Module) (s : State) :
     Nat → RustM (PoisonOr State)
   | 0 => ok (value s)
   | n+1 => if s.halted then ok (value s) else
@@ -147,7 +147,7 @@ def irSteps (o : Oracle) (m : llvmbpf_compiler.Module) (s : State) :
       | poison => ok poison
       | ub => ok ub
 
-theorem plan_trace (m : llvmbpf_compiler.Module) (n : Nat)
+theorem plan_trace (m : llvmbpf_compiler.core.Module) (n : Nat)
     (safe : safeTrace o m s n) :
     irSteps o m s n = ok (value (ebpfSteps o m s n)) := by
   induction n generalizing s with
@@ -169,7 +169,7 @@ def runProgram (o : Oracle) (b : Slice Std.U8) (s : State) (n : Nat) :
   | none => ok ub
 
 open CoreModels.core.option.Option in
-theorem extracted_lower_trace_refines (b : Slice Std.U8) (m : llvmbpf_compiler.Module)
+theorem extracted_lower_trace_refines (b : Slice Std.U8) (m : llvmbpf_compiler.core.Module)
     (decoded : decode_program b = ok (Some m)) (n : Nat) (safe : safeTrace o m s n) :
     valid_prog b = ok true ∧ runProgram o b s n = ok (value (ebpfSteps o m s n)) := by
   constructor

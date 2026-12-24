@@ -1,5 +1,5 @@
 import VerifiedBpf.Rfc9669
-open VerifiedBpf Aeneas Aeneas.Std RustM llvmbpf_compiler
+open VerifiedBpf Aeneas Aeneas.Std RustM llvmbpf_compiler llvmbpf_compiler.core
 
 deriving instance DecidableEq for Arg, Pred, Rmw, Alu, Bpf
 

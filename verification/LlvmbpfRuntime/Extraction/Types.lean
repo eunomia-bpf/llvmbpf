@@ -24,47 +24,47 @@ set_option maxRecDepth 2048
 
 namespace llvmbpf_runtime
 
-/-- [llvmbpf_runtime::Layout]
-    Source: 'runtime/src/lib.rs', lines 5:0-9:1
+/-- [llvmbpf_runtime::loader::Layout]
+    Source: 'runtime/src/loader.rs', lines 4:0-8:1
     Visibility: public -/
-structure Layout where
+structure loader.Layout where
   entry : Std.Usize
   size : Std.Usize
   mapped : Std.Usize
 
-/-- [llvmbpf_runtime::Phase]
-    Source: 'runtime/src/lib.rs', lines 66:0-71:1
+/-- [llvmbpf_runtime::loader::Phase]
+    Source: 'runtime/src/loader.rs', lines 65:0-70:1
     Visibility: public -/
 @[discriminant u32]
-inductive Phase where
-| Unmapped : Phase
-| Writable : Phase
-| Protected : Phase
-| Executable : Phase
+inductive loader.Phase where
+| Unmapped : loader.Phase
+| Writable : loader.Phase
+| Protected : loader.Phase
+| Executable : loader.Phase
 
-/-- [llvmbpf_runtime::Event]
-    Source: 'runtime/src/lib.rs', lines 72:0-77:1
+/-- [llvmbpf_runtime::loader::Event]
+    Source: 'runtime/src/loader.rs', lines 71:0-76:1
     Visibility: public -/
 @[discriminant isize]
-inductive Event where
-| Map : Event
-| Protect : Event
-| Sync : Event
-| Unmap : Event
+inductive loader.Event where
+| Map : loader.Event
+| Protect : loader.Event
+| Sync : loader.Event
+| Unmap : loader.Event
 
-/-- [llvmbpf_runtime::LoadedImage]
-    Source: 'runtime/src/lib.rs', lines 94:0-99:1
+/-- [llvmbpf_runtime::loader::LoadedImage]
+    Source: 'runtime/src/loader.rs', lines 93:0-98:1
     Visibility: public -/
-structure LoadedImage where
+structure loader.LoadedImage where
   base : Std.Usize
   mapped : Std.Usize
   entry : Std.Usize
-  phase : Phase
+  phase : loader.Phase
 
-/-- Trait declaration: [llvmbpf_runtime::RuntimeOs]
-    Source: 'runtime/src/lib.rs', lines 101:0-110:1
+/-- Trait declaration: [llvmbpf_runtime::loader::RuntimeOs]
+    Source: 'runtime/src/loader.rs', lines 100:0-109:1
     Visibility: public -/
-structure RuntimeOs (Self : Type _) where
+structure loader.RuntimeOs (Self : Type _) where
   page_size : Self → RustM Std.Usize
   mmap_rw : Self → Std.Usize → RustM (Std.Usize × Self)
   copy_code : Self → Std.Usize → Slice Std.U8 → Std.Usize → Std.Usize

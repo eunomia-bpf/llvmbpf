@@ -227,7 +227,7 @@ def icmp {w : Nat} (c : IntPred) (x y : IntW w) : IntW 1 := do
 end LLVM
 end Upstream
 
-open llvmbpf_compiler Upstream.LLVM
+open llvmbpf_compiler llvmbpf_compiler.core Upstream.LLVM
 namespace VerifiedBpf
 
 def upstreamBinary {w} (op : Bin) (x y : BitVec w) : IntW w :=

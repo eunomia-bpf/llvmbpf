@@ -30,7 +30,7 @@ noncomputable section
 namespace llvmbpf_conformance_plugin
 
 /-- [llvmbpf_conformance_plugin::logic::is_ws]:
-    Source: 'plugin/src/logic.rs', lines 4:0-6:1 -/
+    Source: 'plugin/src/logic.rs', lines 5:0-7:1 -/
 def logic.is_ws (b : Std.U8) : RustM Bool := do
   if b = 32#u8
   then ok true
@@ -45,7 +45,7 @@ def logic.is_ws (b : Std.U8) : RustM Bool := do
            else ok (b = 12#u8)
 
 /-- [llvmbpf_conformance_plugin::logic::hex_nibble]:
-    Source: 'plugin/src/logic.rs', lines 8:0-18:1 -/
+    Source: 'plugin/src/logic.rs', lines 9:0-19:1 -/
 def logic.hex_nibble (b : Std.U8) : RustM (core.option.Option Std.U8) := do
   let b1 ←
     if 48#u8 <= b
@@ -83,7 +83,7 @@ def logic.hex_nibble (b : Std.U8) : RustM (core.option.Option Std.U8) := do
       else ok core.option.Option.None
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop body 1:
-    Source: 'plugin/src/logic.rs', lines 25:8-27:9
+    Source: 'plugin/src/logic.rs', lines 26:8-28:9
     Visibility: public -/
 @[rust_loop_body]
 def logic.decode_ws_hex_loop0_loop0.body
@@ -102,7 +102,7 @@ def logic.decode_ws_hex_loop0_loop0.body
   else ok (done i)
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop 1:
-    Source: 'plugin/src/logic.rs', lines 25:8-27:9
+    Source: 'plugin/src/logic.rs', lines 26:8-28:9
     Visibility: public -/
 @[rust_loop]
 def logic.decode_ws_hex_loop0_loop0
@@ -112,7 +112,7 @@ def logic.decode_ws_hex_loop0_loop0
     i
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop body 2:
-    Source: 'plugin/src/logic.rs', lines 30:12-32:13
+    Source: 'plugin/src/logic.rs', lines 31:12-33:13
     Visibility: public -/
 @[rust_loop_body]
 def logic.decode_ws_hex_loop0_loop1.body
@@ -131,7 +131,7 @@ def logic.decode_ws_hex_loop0_loop1.body
   else ok (done i)
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop 2:
-    Source: 'plugin/src/logic.rs', lines 30:12-32:13
+    Source: 'plugin/src/logic.rs', lines 31:12-33:13
     Visibility: public -/
 @[rust_loop]
 def logic.decode_ws_hex_loop0_loop1
@@ -141,7 +141,7 @@ def logic.decode_ws_hex_loop0_loop1
     i
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop body 0:
-    Source: 'plugin/src/logic.rs', lines 24:4-49:5
+    Source: 'plugin/src/logic.rs', lines 25:4-50:5
     Visibility: public -/
 @[rust_loop_body]
 def logic.decode_ws_hex_loop0.body
@@ -194,7 +194,7 @@ def logic.decode_ws_hex_loop0.body
   else ok (done (out, ok1))
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop 0:
-    Source: 'plugin/src/logic.rs', lines 24:4-49:5
+    Source: 'plugin/src/logic.rs', lines 25:4-50:5
     Visibility: public -/
 @[rust_loop]
 def logic.decode_ws_hex_loop0
@@ -207,7 +207,7 @@ def logic.decode_ws_hex_loop0
     (out, i, ok1)
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]:
-    Source: 'plugin/src/logic.rs', lines 20:0-55:1
+    Source: 'plugin/src/logic.rs', lines 21:0-56:1
     Visibility: public -/
 def logic.decode_ws_hex
   (input : Slice Std.U8) :
@@ -220,7 +220,7 @@ def logic.decode_ws_hex
   else ok core.option.Option.None
 
 /-- [llvmbpf_conformance_plugin::logic::execute_plugin]: loop body 0:
-    Source: 'plugin/src/logic.rs', lines 74:8-77:9
+    Source: 'plugin/src/logic.rs', lines 75:8-78:9
     Visibility: public -/
 @[rust_loop_body]
 def logic.execute_plugin_loop.body
@@ -238,7 +238,7 @@ def logic.execute_plugin_loop.body
   else ok (done copy)
 
 /-- [llvmbpf_conformance_plugin::logic::execute_plugin]: loop 0:
-    Source: 'plugin/src/logic.rs', lines 74:8-77:9
+    Source: 'plugin/src/logic.rs', lines 75:8-78:9
     Visibility: public -/
 @[rust_loop]
 def logic.execute_plugin_loop
@@ -250,7 +250,7 @@ def logic.execute_plugin_loop
     (copy, i)
 
 /-- [llvmbpf_conformance_plugin::logic::execute_plugin]:
-    Source: 'plugin/src/logic.rs', lines 64:0-92:1
+    Source: 'plugin/src/logic.rs', lines 65:0-93:1
     Visibility: public -/
 def logic.execute_plugin
   {O : Type _} (PluginOsInst : logic.PluginOs O) (os : O) (is_aarch64 : Bool)
@@ -338,7 +338,7 @@ def logic.execute_plugin
       ok (o1, os)
 
 /-- [llvmbpf_conformance_plugin::main]:
-    Source: 'plugin/src/main.rs', lines 86:0-86:12 -/
+    Source: 'plugin/src/main.rs', lines 85:0-85:12 -/
 def main : RustM Unit := do
   ok ()
 

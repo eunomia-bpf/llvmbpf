@@ -10,9 +10,12 @@ fi
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-# Unified crates: no compiler/core or runtime/core split; zero unsafe in verified modules.
+# Unified crates: no compiler/core or runtime/core split; compiler-enforced #![forbid(unsafe_code)] in all 6 verified modules.
 test ! -d compiler/core
 test ! -d runtime/core
+for mod in runtime/src/loader.rs compiler/src/core.rs compiler/src/ir_emit.rs compiler/src/pipeline.rs cli/src/logic.rs plugin/src/logic.rs; do
+    grep -q '^#!\[forbid(unsafe_code)\]' "$mod"
+done
 cargo build --release -p llvmbpf-cli
 cargo rustc --release -p llvmbpf-compiler --crate-type cdylib,staticlib
 cargo rustc --release -p llvmbpf-runtime --features standalone --crate-type cdylib

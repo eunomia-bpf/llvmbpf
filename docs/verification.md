@@ -6,14 +6,27 @@ It regenerates all four workspace crates (`llvmbpf-compiler`, `llvmbpf-runtime`,
 `llvmbpf-cli`, and `llvmbpf-conformance-plugin`) in a fresh directory, compares
 every generated source with zero external assumptions, and builds Lean.
 `VerifiedBpf.lean` runs a compile-time meta-audit enforcing 100% extracted
-function coverage (112/112 production functions, 176/176 including loops across
-all four crates) and verifying that every theorem and extracted definition uses
-only the standard axioms `propext`, `Classical.choice` and `Quot.sound`.
-Lean 4.36.0 checks 108+ handwritten theorems covering RFC 9669 decoding, stack
-bounds, SSA well-formedness, LLVM IR emission, compiler pipeline cleanup and
-zero LLVM handle leaks, runtime W^X loader/unloader safety, CLI verification
-gates, and conformance plugin execution. Function coverage measures extraction. It does not imply that each function
-has a complete specification.
+function coverage (**112/112 production functions, 188/188 including loops**
+across all four crates, 4,821 audited declarations) and verifying that every
+theorem and extracted definition uses only the standard axioms `propext`,
+`Classical.choice` and `Quot.sound`. All six safe-core modules
+(`runtime/src/loader.rs`, `compiler/src/{core,ir_emit,pipeline}.rs`,
+`cli/src/logic.rs`, `plugin/src/logic.rs`) carry compiler-enforced
+`#![forbid(unsafe_code)]`.
+
+In addition, `verification/flow.py` extracts a full-crate Charon ULLBC
+control-flow graph (`VerifiedBpf/Runtime.lean`) covering **212 distinct MIR
+bodies across all 11/11 production `.rs` files** (zero unmodeled files), and
+`VerifiedBpf/RuntimeOrder.lean` proves **24 kernel-checked `Requires`
+call-ordering theorems** directly on the compiled MIR of all five `unsafe`
+boundary files (`runtime/src/sys.rs`, `compiler/src/sys.rs`,
+`compiler/src/object.rs`, `cli/src/main.rs`, `plugin/src/main.rs`). Across both
+layers, Lean 4.36.0 checks **139 audited theorems** (141 including the two CFG
+cut-soundness lemmas in `Flow.lean`) covering RFC 9669 decoding, stack bounds,
+SSA well-formedness, LLVM IR emission, compiler pipeline cleanup and zero LLVM
+handle leaks, runtime W^X loader/unloader safety, CLI/plugin orchestration, and
+MIR call ordering. Function coverage measures extraction; it does not imply that
+each function has a complete specification.
 
 ## Direct frame-pointer bounds
 
@@ -208,11 +221,19 @@ wrapper leaves changes to errno made by helpers visible to the caller.
   `llc`, `ld.lld`, image packaging and the correspondence of native code to the
   program are trusted. Packaging rejects unresolved symbols and relocations.
   The loader accepts trusted images only. A valid header cannot authenticate code.
-* [RuntimeProofs.lean](../verification/VerifiedBpf/RuntimeProofs.lean) checks
-  parse success, rejection outside the accepted layout, checked page rounding
-  and W^X. Publication requires Map, Protect and Sync in order.
-  The unsafe shell, Rust and C ABI, Linux mapping operations and hardware
-  remain trusted.
+* [RuntimeProofs.lean](../verification/VerifiedBpf/RuntimeProofs.lean) and
+  [RuntimeLoaderProofs.lean](../verification/VerifiedBpf/RuntimeLoaderProofs.lean)
+  check parse success, rejection outside the accepted layout, checked page
+  rounding, W^X transitions, and full load/exec/unload orchestration.
+  Publication requires Map, Protect and Sync in order.
+  [RuntimeOrder.lean](../verification/VerifiedBpf/RuntimeOrder.lean) proves
+  control-flow call ordering directly on the Charon ULLBC MIR of the unsafe
+  shell (`runtime/src/sys.rs`, `compiler/src/sys.rs`, `compiler/src/object.rs`,
+  `cli/src/main.rs`, `plugin/src/main.rs`), ensuring argument validation, null
+  checks, slice construction, handle replacement, and drop ordering precede
+  every unsafe FFI or OS operation across all control-flow and unwind paths.
+  Rust/C ABI lowering, Linux kernel syscalls, `libLLVM`, and hardware remain
+  trusted.
 * The execution wrapper checks the image and phase and calls the entry.
   The ABI test checks that a helper can change errno. The shared library
   check rejects an errno accessor import. These checks exercise the shell

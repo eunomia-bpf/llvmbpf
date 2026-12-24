@@ -1,5 +1,5 @@
 import VerifiedBpf.CompilerProofs
-open Aeneas Aeneas.Std llvmbpf_compiler
+open Aeneas Aeneas.Std llvmbpf_compiler llvmbpf_compiler.core
 namespace VerifiedBpf
 
 abbrev Word := BitVec 64

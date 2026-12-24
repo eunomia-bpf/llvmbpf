@@ -5,7 +5,6 @@ edition = "2021"
 description = "Linux loader and C ABI for trusted llvmbpf native images"
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 readme.workspace = true
 keywords.workspace = true
 categories.workspace = true

@@ -1,6 +1,6 @@
 import VerifiedBpf.RuntimeProofs
 
-open CoreModels Aeneas Aeneas.Std RustM llvmbpf_runtime
+open CoreModels Aeneas Aeneas.Std RustM llvmbpf_runtime llvmbpf_runtime.loader
 open CoreModels.core.option.Option
 namespace VerifiedBpf
 
@@ -111,24 +111,40 @@ theorem exec_image_when_executable {O : Type} (inst : RuntimeOs O) (os : O)
   unfold exec_image
   simp [hexec, can_exec]
 
+-- Proves BOTH clearing of all handle fields AND that munmap(base, mapped) is genuinely invoked whenever base != 0 && mapped != 0.
 theorem unload_image_clears_and_unmaps {O : Type} (inst : RuntimeOs O) (os os' : O)
     (image image' : LoadedImage)
     (h : unload_image inst os image = ok (image', os')) :
     image'.base = 0#usize ∧ image'.mapped = 0#usize ∧
-    image'.entry = 0#usize ∧ image'.phase = Phase.Unmapped := by
+    image'.entry = 0#usize ∧ image'.phase = Phase.Unmapped ∧
+    (image.base ≠ 0#usize → image.mapped ≠ 0#usize →
+      ∃ rc, inst.munmap os image.base image.mapped = ok (rc, os')) ∧
+    ((image.base = 0#usize ∨ image.mapped = 0#usize) → os' = os) := by
   unfold unload_image at h
   by_cases hb : image.base = 0#usize
   · simp [hb] at h
     rcases h with ⟨rfl, rfl⟩
-    exact ⟨rfl, rfl, rfl, rfl⟩
+    exact ⟨rfl, rfl, rfl, rfl, fun hbn => absurd hb hbn, fun _ => rfl⟩
   · by_cases hm : image.mapped = 0#usize
     · simp [hb, hm] at h
       rcases h with ⟨rfl, rfl⟩
-      exact ⟨rfl, rfl, rfl, rfl⟩
+      exact ⟨rfl, rfl, rfl, rfl, fun _ hmn => absurd hm hmn, fun _ => rfl⟩
     · simp only [bne_iff_ne, ne_eq, hb, not_false_eq_true, ↓reduceIte, hm] at h
-      obtain ⟨⟨_, os1⟩, _, h⟩ := bind_ok_inv h
+      obtain ⟨⟨rc, os1⟩, hmun, h⟩ := bind_ok_inv h
       cases hp : image.phase <;> simp [hp, transition] at h <;>
-        (rcases h with ⟨rfl, rfl⟩; exact ⟨rfl, rfl, rfl, rfl⟩)
+        (rcases h with ⟨rfl, rfl⟩;
+         exact ⟨rfl, rfl, rfl, rfl, fun _ _ => ⟨rc, hmun⟩,
+           fun hor => hor.elim (fun h0 => absurd h0 hb) (fun h0 => absurd h0 hm)⟩)
+
+theorem unload_image_rtlog_unmaps_once (s : RtLog) (image : LoadedImage)
+    (hb : image.base ≠ 0#usize) (hm : image.mapped ≠ 0#usize) :
+    ∃ img' s', unload_image rtLogOs s image = ok (img', s') ∧
+      s'.unmaps = s.unmaps + 1 ∧ img'.phase = Phase.Unmapped ∧
+      img'.base = 0#usize ∧ img'.mapped = 0#usize := by
+  refine ⟨{ base := 0#usize, mapped := 0#usize, entry := 0#usize, phase := Phase.Unmapped },
+    { s with unmaps := s.unmaps + 1 }, ?_, rfl, rfl, rfl, rfl⟩
+  unfold unload_image
+  cases image.phase <;> simp [hb, hm, rtLogOs, transition]
 
 theorem unload_image_idempotent {O : Type} (inst : RuntimeOs O) (os : O)
     (image : LoadedImage) (hzero : image.base = 0#usize) :

@@ -209,6 +209,10 @@ impl LlvmBackend for SysLlvm<'_> {
                 ir.len(),
                 c"in.ll".as_ptr(),
             );
+            if input.is_null() {
+                self.last_err = Some("IR memory buffer allocation failed".to_owned());
+                return None;
+            }
             if (self.api.LLVMParseIRInContext)(ctx as usize as Handle, input, &mut module, &mut msg)
                 != 0
             {
@@ -259,11 +263,17 @@ impl LlvmBackend for SysLlvm<'_> {
                 self.record_err(msg, "object emission failed");
                 return None;
             }
-            let bytes = std::slice::from_raw_parts(
-                (self.api.LLVMGetBufferStart)(obj).cast(),
-                (self.api.LLVMGetBufferSize)(obj),
-            )
-            .to_vec();
+            let size = (self.api.LLVMGetBufferSize)(obj);
+            let start = (self.api.LLVMGetBufferStart)(obj);
+            let bytes = if size == 0 {
+                Vec::new()
+            } else if start.is_null() {
+                (self.api.LLVMDisposeMemoryBuffer)(obj);
+                self.last_err = Some("object buffer start was null".to_owned());
+                return None;
+            } else {
+                std::slice::from_raw_parts(start.cast(), size).to_vec()
+            };
             (self.api.LLVMDisposeMemoryBuffer)(obj);
             Some(bytes)
         }

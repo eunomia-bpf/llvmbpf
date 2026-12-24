@@ -164,55 +164,117 @@ fn push_dec4_u32(out: &mut Vec<u8>, v: u32) {
     push_u64(out, v as u64);
 }
 
-fn insert_unique_usize(list: &mut Vec<usize>, val: usize) {
-    let mut i = 0;
-    let mut exists = false;
-    let mut stop = false;
-    while !stop && i < list.len() {
-        if list[i] == val {
-            exists = true;
-            stop = true;
-        } else if val < list[i] {
-            stop = true;
+fn sift_down_usize(list: &mut [usize], mut root: usize, end: usize) {
+    let mut done = false;
+    while !done {
+        let left = root.saturating_mul(2).saturating_add(1);
+        if left >= end {
+            done = true;
         } else {
-            i += 1;
+            let right = left.saturating_add(1);
+            let mut largest = root;
+            if list[largest] < list[left] {
+                largest = left;
+            }
+            if right < end && list[largest] < list[right] {
+                largest = right;
+            }
+            if largest == root {
+                done = true;
+            } else {
+                list.swap(root, largest);
+                root = largest;
+            }
         }
-    }
-    if !exists {
-        list.push(val);
-        let mut j = list.len() - 1;
-        while j > i {
-            list[j] = list[j - 1];
-            j -= 1;
-        }
-        list[i] = val;
     }
 }
 
-fn insert_unique_decl(list: &mut Vec<Vec<u8>>, val: Vec<u8>) {
-    let mut i = 0;
-    let mut exists = false;
-    let mut stop = false;
-    while !stop && i < list.len() {
-        if bytes_eq(&list[i], &val) {
-            exists = true;
-            stop = true;
-        } else if bytes_lt(&val, &list[i]) {
-            stop = true;
+pub fn sort_dedup_usize(list: &mut Vec<usize>) {
+    let n = list.len();
+    if n <= 1 {
+        return;
+    }
+    let mut start = n / 2;
+    while start > 0 {
+        start -= 1;
+        sift_down_usize(list.as_mut_slice(), start, n);
+    }
+    let mut end = n;
+    while end > 1 {
+        end -= 1;
+        list.as_mut_slice().swap(0, end);
+        sift_down_usize(list.as_mut_slice(), 0, end);
+    }
+    let mut write = 1usize;
+    let mut read = 1usize;
+    while read < n {
+        if list[read] != list[write - 1] {
+            if write != read {
+                list.as_mut_slice().swap(write, read);
+            }
+            write += 1;
+        }
+        read += 1;
+    }
+    while list.len() > write {
+        let _ = list.pop();
+    }
+}
+
+fn sift_down_decl(list: &mut [Vec<u8>], mut root: usize, end: usize) {
+    let mut done = false;
+    while !done {
+        let left = root.saturating_mul(2).saturating_add(1);
+        if left >= end {
+            done = true;
         } else {
-            i += 1;
+            let right = left.saturating_add(1);
+            let mut largest = root;
+            if bytes_lt(&list[largest], &list[left]) {
+                largest = left;
+            }
+            if right < end && bytes_lt(&list[largest], &list[right]) {
+                largest = right;
+            }
+            if largest == root {
+                done = true;
+            } else {
+                list.swap(root, largest);
+                root = largest;
+            }
         }
     }
-    if !exists {
-        list.push(val);
-        let mut j = list.len() - 1;
-        while j > i {
-            let prev = list[j - 1].clone();
-            let cur = list[j].clone();
-            list[j] = prev;
-            list[j - 1] = cur;
-            j -= 1;
+}
+
+pub fn sort_dedup_decls(list: &mut Vec<Vec<u8>>) {
+    let n = list.len();
+    if n <= 1 {
+        return;
+    }
+    let mut start = n / 2;
+    while start > 0 {
+        start -= 1;
+        sift_down_decl(list.as_mut_slice(), start, n);
+    }
+    let mut end = n;
+    while end > 1 {
+        end -= 1;
+        list.as_mut_slice().swap(0, end);
+        sift_down_decl(list.as_mut_slice(), 0, end);
+    }
+    let mut write = 1usize;
+    let mut read = 1usize;
+    while read < n {
+        if !bytes_eq(&list[read], &list[write - 1]) {
+            if write != read {
+                list.as_mut_slice().swap(write, read);
+            }
+            write += 1;
         }
+        read += 1;
+    }
+    while list.len() > write {
+        let _ = list.pop();
     }
 }
 
@@ -611,7 +673,7 @@ fn emit_ops(
             }
             IrOp::Next(n) => {
                 push_bytes(out, b"br label %b");
-                push_u64(out, (pc + *n as usize) as u64);
+                push_u64(out, pc.saturating_add(*n as usize) as u64);
                 out.push(b'\n');
             }
             IrOp::BranchIf(a, t) => {
@@ -620,7 +682,7 @@ fn emit_ops(
                 push_bytes(out, b", label %b");
                 push_u64(out, *t as u64);
                 push_bytes(out, b", label %b");
-                push_u64(out, (pc + 1) as u64);
+                push_u64(out, pc.saturating_add(1) as u64);
                 out.push(b'\n');
             }
         }
@@ -648,7 +710,8 @@ fn find_arg1(ops: &[IrOp]) -> Option<usize> {
 }
 
 fn read_u32_le(b: &[u8], off: usize) -> Option<u32> {
-    if off + 4 > b.len() {
+    let end = off.checked_add(4)?;
+    if end > b.len() {
         return None;
     }
     Some(u32::from_le_bytes([
@@ -696,14 +759,15 @@ fn emit_one_insn<H: IrHost>(
                 push_bytes(&mut decl, b"declare i64 @");
                 push_bytes(&mut decl, &name);
                 push_bytes(&mut decl, b"(i64, i64, i64, i64, i64)");
-                insert_unique_decl(declarations, decl);
+                declarations.push(decl);
                 callee.push(b'@');
                 push_bytes(&mut callee, &name);
             }
             Bpf::Slot(dst, _) => {
                 handled_lddw = true;
                 let base_off = pc.checked_mul(8)?;
-                if base_off + 16 > bytes.len() {
+                let end_off = base_off.checked_add(16)?;
+                if end_off > bytes.len() {
                     return None;
                 }
                 let src = bytes[base_off + 1] >> 4;
@@ -721,7 +785,7 @@ fn emit_one_insn<H: IrHost>(
                 } else if cfg.object && src == 2 {
                     let mut decl = Vec::new();
                     push_bytes(&mut decl, b"declare i64 @__lddw_helper_map_val(i64)");
-                    insert_unique_decl(declarations, decl);
+                    declarations.push(decl);
                     push_bytes(out, b"%map");
                     push_u64(out, pc as u64);
                     push_bytes(out, b" = call i64 @__lddw_helper_map_val(i64 ");
@@ -771,7 +835,7 @@ fn emit_one_insn<H: IrHost>(
                     }
                     let mut decl = global.clone();
                     push_bytes(&mut decl, b" = external global i8");
-                    insert_unique_decl(declarations, decl);
+                    declarations.push(decl);
                     push_bytes(&mut value, b"ptrtoint (ptr ");
                     push_bytes(&mut value, &global);
                     push_bytes(&mut value, b" to i64)");
@@ -781,13 +845,14 @@ fn emit_one_insn<H: IrHost>(
                 push_bytes(out, b", ptr %r");
                 push_u64(out, *dst as u64);
                 push_bytes(out, b"\nbr label %b");
-                push_u64(out, (pc + 2) as u64);
+                push_u64(out, pc.saturating_add(2) as u64);
                 out.push(b'\n');
             }
             Bpf::Immediate(dst, _) if cfg.symbolic_constants => {
                 handled_lddw = true;
                 let base_off = pc.checked_mul(8)?;
-                if base_off + 16 > bytes.len() {
+                let end_off = base_off.checked_add(16)?;
+                if end_off > bytes.len() {
                     return None;
                 }
                 let src = bytes[base_off + 1] >> 4;
@@ -802,13 +867,13 @@ fn emit_one_insn<H: IrHost>(
                 push_hex_u32(&mut global, id);
                 let mut decl = global.clone();
                 push_bytes(&mut decl, b" = external global i8");
-                insert_unique_decl(declarations, decl);
+                declarations.push(decl);
                 push_bytes(out, b"store i64 ptrtoint (ptr ");
                 push_bytes(out, &global);
                 push_bytes(out, b" to i64), ptr %r");
                 push_u64(out, *dst as u64);
                 push_bytes(out, b"\nbr label %b");
-                push_u64(out, (pc + 2) as u64);
+                push_u64(out, pc.saturating_add(2) as u64);
                 out.push(b'\n');
             }
             _ => {}
@@ -909,10 +974,11 @@ pub fn emit_ir_with<H: IrHost>(
     let mut idx = 0;
     while idx < m.ops.len() {
         if let Bpf::Local(p) = m.ops[idx].1 {
-            insert_unique_usize(&mut labels, p);
+            labels.push(p);
         }
         idx += 1;
     }
+    sort_dedup_usize(&mut labels);
     let mut li = 0;
     while li < labels.len() {
         push_bytes(&mut out, b"i32 ");
@@ -946,6 +1012,7 @@ pub fn emit_ir_with<H: IrHost>(
         return None;
     }
     push_bytes(&mut out, b"}\n");
+    sort_dedup_decls(&mut declarations);
     let mut di = 0;
     while di < declarations.len() {
         push_bytes(&mut out, &declarations[di]);

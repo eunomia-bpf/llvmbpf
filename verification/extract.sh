@@ -29,5 +29,4 @@ done
 
 (cd .. && python3 verification/flow.py --output "$out/Runtime.lean")
 diff -u VerifiedBpf/Runtime.lean "$out/Runtime.lean"
-rm -rf llbc
 echo "VerifiedBpf/Runtime.lean verified fresh (100% full-crate Charon CFG)"

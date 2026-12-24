@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 import sys
 
 def find_charon():
@@ -22,7 +23,6 @@ def find_charon():
     if xdg := os.getenv("XDG_CACHE_HOME"):
         roots.append(Path(xdg) / "hax/tools/charon")
     roots.append(Path.home() / ".cache/hax/tools/charon")
-    roots.append(Path("/workspaces/.agent-state/llvmbpf/verification/cache/hax/tools/charon"))
     for r in roots:
         if r.is_dir():
             candidates.extend(sorted(r.glob("*/charon"), reverse=True))
@@ -33,7 +33,6 @@ def find_charon():
         return found
     raise FileNotFoundError(f"charon binary not found in {roots}")
 
-work = Path("verification/llbc")
 output = Path(sys.argv[2]) if len(sys.argv) == 3 and sys.argv[1] == "--output" else Path("verification/VerifiedBpf/Runtime.lean")
 crates = [
     ("runtime", "llvmbpf-runtime", ["--lib"]),
@@ -88,8 +87,7 @@ def exit_edges(term, names):
     return kind, [i for i in successors if i is not None]
 
 
-def extract(charon, label, pkg, target_args):
-    work.mkdir(parents=True, exist_ok=True)
+def extract(charon, work, label, pkg, target_args):
     path = work / (label + ".ullbc")
     subprocess.run(
         [charon, "cargo", "--ullbc", "--sysroot", "default",
@@ -151,9 +149,11 @@ def has_fn_items(path: Path) -> bool:
 def generate():
     charon = find_charon()
     graphs = defaultdict(list)
-    for label, pkg, target_args in crates:
-        for graph in extract(charon, label, pkg, target_args):
-            graphs[graph].append(label)
+    with tempfile.TemporaryDirectory(prefix="llvmbpf-ullbc-") as tmp:
+        work = Path(tmp)
+        for label, pkg, target_args in crates:
+            for graph in extract(charon, work, label, pkg, target_args):
+                graphs[graph].append(label)
     sources = {source for _, source, _, _ in graphs}
     expected = {
         str(p) for root in src_roots for p in Path(root).rglob("*.rs")

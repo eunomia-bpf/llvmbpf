@@ -226,14 +226,16 @@ wrapper leaves changes to errno made by helpers visible to the caller.
   check parse success, rejection outside the accepted layout, checked page
   rounding, W^X transitions, and full load/exec/unload orchestration.
   Publication requires Map, Protect and Sync in order.
-  [RuntimeOrder.lean](../verification/VerifiedBpf/RuntimeOrder.lean) proves
-  control-flow call ordering directly on the Charon ULLBC MIR of the unsafe
-  shell (`runtime/src/sys.rs`, `compiler/src/sys.rs`, `compiler/src/object.rs`,
-  `cli/src/main.rs`, `plugin/src/main.rs`), ensuring argument validation, null
-  checks, slice construction, handle replacement, and drop ordering precede
-  every unsafe FFI or OS operation across all control-flow and unwind paths.
-  Rust/C ABI lowering, Linux kernel syscalls, `libLLVM`, and hardware remain
-  trusted.
+  [RuntimeOrder.lean](../verification/VerifiedBpf/RuntimeOrder.lean) proves 24
+  control-flow dominance (`Requires`) theorems directly on the x86-64 Linux
+  host Charon ULLBC MIR of the unsafe shell (`runtime/src/sys.rs`,
+  `compiler/src/sys.rs`, `compiler/src/object.rs`, `cli/src/main.rs`,
+  `plugin/src/main.rs`), certifying that key argument validations, null checks,
+  slice constructions, handle replacements, and cleanup calls execute on every
+  control-flow and unwind path before the guarded FFI or OS operations.
+  Branch-condition polarity, AArch64-only `#[cfg(target_arch = "aarch64")]`
+  inline assembly, remaining FFI interiors, Rust/C ABI lowering, Linux kernel
+  syscalls, `libLLVM`, and hardware remain trusted.
 * The execution wrapper checks the image and phase and calls the entry.
   The ABI test checks that a helper can change errno. The shared library
   check rejects an errno accessor import. These checks exercise the shell

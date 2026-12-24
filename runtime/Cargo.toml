@@ -10,8 +10,8 @@ readme.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
-[dependencies]
-llvmbpf-runtime-core = { version = "0.1.0", path = "core" }
-
 [features]
 standalone = []
+
+[lints]
+workspace = true

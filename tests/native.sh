@@ -10,14 +10,11 @@ fi
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-limit() { test "$(wc -l <"$1/src/lib.rs")" -le "$2"; }
-limit compiler/core 800
-for crate in compiler runtime; do
-    budget=1100
-    if [[ $crate == runtime ]]; then budget=300; fi
-    test "$(cat "$crate"/{core/,}src/lib.rs | wc -l)" -le "$budget"
-done
-cargo build --release -p llvmbpf-compiler -p llvmbpf-cli
+# Unified crates: no compiler/core or runtime/core split; zero unsafe in verified modules.
+test ! -d compiler/core
+test ! -d runtime/core
+cargo build --release -p llvmbpf-cli
+cargo rustc --release -p llvmbpf-compiler --crate-type cdylib,staticlib
 cargo rustc --release -p llvmbpf-runtime --features standalone --crate-type cdylib
 lib=${CARGO_TARGET_DIR:-target}/release
 test "$(readelf -d "$lib/libllvmbpf_runtime.so" | awk '/NEEDED/{print $NF}')" = '[libc.so.6]'

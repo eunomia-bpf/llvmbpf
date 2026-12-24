@@ -1,5 +1,5 @@
 [workspace]
-members = ["compiler", "compiler/core", "runtime", "runtime/core", "plugin", "cli"]
+members = ["compiler", "runtime", "plugin", "cli"]
 resolver = "2"
 
 [workspace.package]
@@ -15,3 +15,6 @@ panic = "abort"
 
 [profile.dev]
 panic = "abort"
+
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(charon)'] }

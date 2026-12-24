@@ -1,5 +1,5 @@
 import VerifiedBpf.CompilerProofs
-open CoreModels Aeneas Aeneas.Std RustM llvmbpf_compiler_core
+open CoreModels Aeneas Aeneas.Std RustM llvmbpf_compiler
 namespace VerifiedBpf
 
 -- Byte sizes and bases for every accepted memory opcode, including signed loads.

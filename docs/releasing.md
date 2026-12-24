@@ -1,8 +1,8 @@
 # Releasing llvmbpf
 
-The five public crates share version 0.1.0: `llvmbpf-compiler-core`,
-`llvmbpf-runtime-core`, `llvmbpf-compiler`, `llvmbpf-runtime` and `llvmbpf-cli`.
-The conformance plugin is private (`publish = false`). All five names were
+The three public crates share version 0.1.0: `llvmbpf-compiler`,
+`llvmbpf-runtime` and `llvmbpf-cli`.
+The conformance plugin is private (`publish = false`). All three names were
 unregistered on crates.io when checked on 2026-12-22; availability is not a reservation.
 
 Update every package version and internal dependency version together, refresh
@@ -32,7 +32,7 @@ for OIDC Trusted Publishing. Configure each crate to trust repository
 before Trusted Publishing can be configured. For that first release, set the
 repository secret `CARGO_REGISTRY_TOKEN` to a token permitted to publish these
 crates. The workflow uses that fallback when present; remove it after configuring
-all five Trusted Publishers to use OIDC on subsequent releases.
+all three Trusted Publishers to use OIDC on subsequent releases.
 
 ## Workflow
 

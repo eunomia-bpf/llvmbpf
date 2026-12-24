@@ -17,3 +17,6 @@ llvmbpf-runtime = { version = "0.1.0", path = "../runtime" }
 [[bin]]
 name = "llvmbpf"
 path = "src/main.rs"
+
+[lints]
+workspace = true

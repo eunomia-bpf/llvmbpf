@@ -13,13 +13,6 @@ dependencies = [
 [[package]]
 name = "llvmbpf-compiler"
 version = "0.1.0"
-dependencies = [
- "llvmbpf-compiler-core",
-]
-
-[[package]]
-name = "llvmbpf-compiler-core"
-version = "0.1.0"
 
 [[package]]
 name = "llvmbpf-conformance-plugin"
@@ -31,11 +24,4 @@ dependencies = [
 
 [[package]]
 name = "llvmbpf-runtime"
-version = "0.1.0"
-dependencies = [
- "llvmbpf-runtime-core",
-]
-
-[[package]]
-name = "llvmbpf-runtime-core"
 version = "0.1.0"

@@ -122,7 +122,7 @@ tests/native.sh
 tests/conformance.sh x86_64
 tests/conformance.sh aarch64
 tests/package.sh
-cargo +nightly-2026-11-25 miri test -p llvmbpf-compiler-core -p llvmbpf-runtime-core
+cargo +nightly-2026-11-25 miri test -p llvmbpf-compiler --lib --test bounds && cargo +nightly-2026-11-25 miri test -p llvmbpf-runtime --lib
 verification/check.sh
 tests/verify_e2e.sh
 ```

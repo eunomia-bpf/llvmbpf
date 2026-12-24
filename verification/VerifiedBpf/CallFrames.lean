@@ -1,6 +1,6 @@
 import VerifiedBpf.Rfc9669
 import VerifiedBpf.SsaWf
-open Aeneas Aeneas.Std RustM llvmbpf_compiler_core
+open Aeneas Aeneas.Std RustM llvmbpf_compiler
 namespace VerifiedBpf
 set_option maxHeartbeats 5000000
 set_option maxRecDepth 4096
@@ -193,7 +193,7 @@ theorem r10_preserved_by_valid {b : Slice Std.U8} {p : Std.Usize} {i : Bpf}
   (frame_step o s i live stay (decoded_operands h).2).2
 
 -- A balanced execution may contain arbitrarily nested matched calls.
-inductive Balanced (o : Oracle) (m : llvmbpf_compiler_core.Module) : State → State → Prop
+inductive Balanced (o : Oracle) (m : llvmbpf_compiler.Module) : State → State → Prop
   | refl (s) : Balanced o m s s
   | step {s t i} : s.halted = false → fetch m s.pc = some i → inFrame o i →
       NoWrite10 i → Balanced o m (EbpfSem.step o s i) t → Balanced o m s t
@@ -201,7 +201,7 @@ inductive Balanced (o : Oracle) (m : llvmbpf_compiler_core.Module) : State → S
       Balanced o m (EbpfSem.step o s (.Local k)) u → u.halted = false →
       fetch m u.pc = some .Exit → Balanced o m (EbpfSem.step o u .Exit) t → Balanced o m s t
 
-theorem balanced_frames {o : Oracle} {m : llvmbpf_compiler_core.Module} {s t : State}
+theorem balanced_frames {o : Oracle} {m : llvmbpf_compiler.Module} {s t : State}
     (run : Balanced o m s t) : t.frames = s.frames := by
   induction run with
   | refl => rfl
@@ -215,7 +215,7 @@ def Restored (s u t : State) : Prop :=
   t.pc = s.pc + 1 ∧ t.frames = s.frames ∧ t.regs 0 = u.regs 0 ∧
   ∀ r, 6 ≤ r → r ≤ 10 → t.regs r = s.regs r
 
-theorem local_call_preserves_caller_frame {o : Oracle} {m : llvmbpf_compiler_core.Module}
+theorem local_call_preserves_caller_frame {o : Oracle} {m : llvmbpf_compiler.Module}
     {s u : State} {k : Std.Usize} (live : s.halted = false) (_call : fetch m s.pc = some (.Local k))
     (inner : Balanced o m (EbpfSem.step o s (.Local k)) u)
     (ret : u.halted = false) (_exit : fetch m u.pc = some .Exit) :

@@ -1,5 +1,5 @@
 import VerifiedBpf.LlvmIrSem
-open Aeneas Aeneas.Std RustM llvmbpf_compiler_core
+open Aeneas Aeneas.Std RustM llvmbpf_compiler
 namespace VerifiedBpf
 open PoisonOr
 set_option maxRecDepth 4096

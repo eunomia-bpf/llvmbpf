@@ -1,159 +1,214 @@
 #![no_std]
+#![deny(unsafe_op_in_unsafe_fn)]
 //! Linux loader for trusted, self-contained images.
-use core::{ffi::c_void, mem, ptr, slice};
-use llvmbpf_runtime_core::{can_exec, parse, transition, Event, Phase};
 
-#[cfg(feature = "standalone")]
-#[panic_handler]
-fn panic(_: &core::panic::PanicInfo) -> ! {
-    unsafe { abort() }
+pub struct Layout {
+    pub entry: usize,
+    pub size: usize,
+    pub mapped: usize,
 }
 
-#[link(name = "c")]
-extern "C" {
-    #[cfg(feature = "standalone")]
-    fn abort() -> !;
-    fn mmap(addr: *mut u8, len: usize, prot: i32, flags: i32, fd: i32, off: i64) -> *mut u8;
-    fn mprotect(addr: *mut u8, len: usize, prot: i32) -> i32;
-    fn munmap(addr: *mut u8, len: usize) -> i32;
-    fn getpagesize() -> i32;
+pub fn valid_header(magic: u32, tag: u32, arch: u32, flags: u32, reserved: u32) -> bool {
+    magic == 0x46504256
+        && (arch == 1 || arch == 2)
+        && tag == 1 + arch * 65536
+        && flags == 0
+        && reserved == 0
 }
 
-#[cfg(target_arch = "aarch64")]
-unsafe fn sync(base: *mut u8, size: usize) {
-    use core::arch::asm;
-    let ctr: usize;
-    asm!("mrs {}, ctr_el0", out(reg) ctr);
-    let end = base as usize + size;
-    let d = 4 << ((ctr >> 16) & 15);
-    let i = 4 << (ctr & 15);
-    for p in (base as usize..end).step_by(d) {
-        asm!("dc cvau, {}", in(reg) p);
+pub fn valid_range(size: usize, entry: usize, len: usize, max: usize, arch: u32) -> bool {
+    size > 0
+        && size <= max
+        && entry < size
+        && len >= 32
+        && len - 32 == size
+        && (arch == 1 || (entry & 3 == 0 && size & 3 == 0))
+}
+
+pub fn page_aligned_size(size: usize, page: usize) -> Option<usize> {
+    if page == 0 || !page.is_power_of_two() || size > usize::MAX - (page - 1) {
+        return None;
     }
-    asm!("dsb ish");
-    for p in (base as usize..end).step_by(i) {
-        asm!("ic ivau, {}", in(reg) p);
+    Some((size + (page - 1)) & !(page - 1))
+}
+
+fn word(bytes: &[u8], i: usize) -> u32 {
+    u32::from_le_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]])
+}
+
+pub fn parse(bytes: &[u8], arch: u32, max: usize, page: usize) -> Option<Layout> {
+    if bytes.len() < 32
+        || !valid_header(
+            word(bytes, 0),
+            word(bytes, 4),
+            arch,
+            word(bytes, 24),
+            word(bytes, 28),
+        )
+    {
+        return None;
     }
-    asm!("dsb ish", "isb");
-}
-
-pub type Helper = unsafe extern "C" fn(u64, u64, u64, u64, u64) -> u64;
-#[repr(C)]
-pub struct Env {
-    pub helpers: *const Option<Helper>,
-    pub helper_count: u32,
-    pub lddw_count: u32,
-    pub lddw_values: *const u64,
-}
-
-#[repr(C)]
-pub struct Image {
-    base: *mut u8,
-    mapped: usize,
-    entry: usize,
-    phase: Phase,
-}
-
-impl Image {
-    fn advance(&mut self, event: Event) -> Option<()> {
-        self.phase = transition(mem::replace(&mut self.phase, Phase::Unmapped), event)?;
-        Some(())
+    let entry = word(bytes, 8) as usize;
+    let size = word(bytes, 12) as usize;
+    if !valid_range(size, entry, bytes.len(), max, arch) {
+        return None;
     }
+    let mapped = page_aligned_size(size, page)?;
+    Some(Layout {
+        entry,
+        size,
+        mapped,
+    })
+}
 
-    pub fn load(bytes: &[u8], max: usize) -> Option<Self> {
-        #[cfg(target_arch = "aarch64")]
-        let arch = 2;
-        #[cfg(target_arch = "x86_64")]
-        let arch = 1;
-        unsafe {
-            let layout = parse(bytes, arch, max, getpagesize() as usize)?;
-            let base = mmap(ptr::null_mut(), layout.mapped, 3, 0x22, -1, 0);
-            if base as usize == usize::MAX || base.is_null() {
-                return None;
-            }
-            let mut image = Image {
-                base,
-                mapped: layout.mapped,
-                entry: layout.entry,
-                phase: Phase::Unmapped,
-            };
-            image.advance(Event::Map)?;
-            ptr::copy_nonoverlapping(bytes.as_ptr().add(32), base, layout.size);
-            if mprotect(base, layout.mapped, 5) != 0 {
-                return None;
-            }
-            image.advance(Event::Protect)?;
-            #[cfg(target_arch = "aarch64")]
-            sync(base, layout.size);
-            image.advance(Event::Sync)?;
-            Some(image)
+#[repr(u32)]
+#[derive(Clone, Copy)]
+pub enum Phase {
+    Unmapped,
+    Writable,
+    Protected,
+    Executable,
+}
+pub enum Event {
+    Map,
+    Protect,
+    Sync,
+    Unmap,
+}
+
+pub fn transition(p: Phase, e: Event) -> Option<Phase> {
+    match (p, e) {
+        (Phase::Unmapped, Event::Map) => Some(Phase::Writable),
+        (Phase::Writable, Event::Protect) => Some(Phase::Protected),
+        (Phase::Protected, Event::Sync) => Some(Phase::Executable),
+        (Phase::Executable | Phase::Writable | Phase::Protected, Event::Unmap) => {
+            Some(Phase::Unmapped)
         }
+        _ => None,
     }
 }
-
-impl Drop for Image {
-    fn drop(&mut self) {
-        unsafe {
-            munmap(self.base, self.mapped);
-        }
-        let _ = self.advance(Event::Unmap);
-    }
+pub fn can_exec(p: &Phase) -> bool {
+    matches!(p, Phase::Executable)
 }
 
-/// # Safety
-/// Input spans len bytes. Out points to fresh, aligned image storage.
-#[no_mangle]
-pub unsafe extern "C" fn llvmbpf_rt_load(
-    input: *const u8,
-    len: usize,
+pub struct LoadedImage {
+    pub base: usize,
+    pub mapped: usize,
+    pub entry: usize,
+    pub phase: Phase,
+}
+
+pub trait RuntimeOs {
+    fn page_size(&self) -> usize;
+    fn mmap_rw(&mut self, len: usize) -> usize;
+    fn copy_code(&mut self, base: usize, bytes: &[u8], offset: usize, size: usize);
+    fn mprotect_rx(&mut self, base: usize, len: usize) -> i32;
+    fn sync_icache(&mut self, base: usize, size: usize);
+    fn munmap(&mut self, base: usize, len: usize) -> i32;
+    fn exec_entry(&mut self, base: usize, entry: usize, data: usize, len: usize, env: usize)
+        -> u64;
+}
+
+pub fn valid_c_load_args(input_non_null: bool, len: usize, out_non_null: bool) -> bool {
+    input_non_null && len <= isize::MAX as usize && out_non_null
+}
+
+pub fn load_image<O: RuntimeOs>(
+    os: &mut O,
+    bytes: &[u8],
+    arch: u32,
     max: usize,
-    out: *mut Image,
-) -> i32 {
-    if input.is_null() || len > isize::MAX as usize || out.is_null() {
-        return -1;
+) -> Option<LoadedImage> {
+    let page = os.page_size();
+    let layout = parse(bytes, arch, max, page)?;
+    let base = os.mmap_rw(layout.mapped);
+    if base == usize::MAX || base == 0 {
+        return None;
     }
-    match Image::load(slice::from_raw_parts(input, len), max) {
-        Some(image) => {
-            out.write(image);
-            0
-        }
-        None => -1,
+    let phase = transition(Phase::Unmapped, Event::Map)?;
+    os.copy_code(base, bytes, 32, layout.size);
+    if os.mprotect_rx(base, layout.mapped) != 0 {
+        let _ = os.munmap(base, layout.mapped);
+        let _ = transition(phase, Event::Unmap);
+        return None;
     }
+    let phase = transition(phase, Event::Protect)?;
+    os.sync_icache(base, layout.size);
+    let phase = transition(phase, Event::Sync)?;
+    Some(LoadedImage {
+        base,
+        mapped: layout.mapped,
+        entry: layout.entry,
+        phase,
+    })
 }
 
-/// # Safety
-/// Use initialized image storage. Only live images execute. All memory accesses, helper calls and table
-/// entries used by the program must be valid for the entire invocation.
-#[no_mangle]
-pub unsafe extern "C" fn llvmbpf_rt_exec(
-    image: *const Image,
-    data: *mut c_void,
+pub fn exec_image<O: RuntimeOs>(
+    os: &mut O,
+    image: &LoadedImage,
+    data: usize,
     len: usize,
-    env: *const Env,
+    env: usize,
 ) -> u64 {
-    let Some(image) = image.as_ref() else {
-        return 0;
-    };
     if !can_exec(&image.phase) {
         return 0;
     }
-    let entry: unsafe extern "C" fn(*mut c_void, usize, *const Env) -> u64 =
-        mem::transmute(image.base.add(image.entry));
-    #[cfg(target_arch = "aarch64")]
-    core::arch::asm!("isb");
-    entry(data, len, env)
+    os.exec_entry(image.base, image.entry, data, len, env)
 }
 
-/// # Safety
-/// Pass a successfully loaded image exactly once, after all users finish.
-#[no_mangle]
-pub unsafe extern "C" fn llvmbpf_rt_unload(image: *mut Image) {
-    if !image.is_null() {
-        drop(image.replace(Image {
-            base: ptr::null_mut(),
-            mapped: 0,
-            entry: 0,
-            phase: Phase::Unmapped,
-        }));
+pub fn unload_image<O: RuntimeOs>(os: &mut O, image: LoadedImage) -> LoadedImage {
+    let phase = if image.base != 0 && image.mapped != 0 {
+        let _ = os.munmap(image.base, image.mapped);
+        match transition(image.phase, Event::Unmap) {
+            Some(p) => p,
+            None => Phase::Unmapped,
+        }
+    } else {
+        Phase::Unmapped
+    };
+    LoadedImage {
+        base: 0,
+        mapped: 0,
+        entry: 0,
+        phase,
+    }
+}
+
+#[cfg(not(charon))]
+mod sys;
+#[cfg(not(charon))]
+pub use sys::{llvmbpf_rt_exec, llvmbpf_rt_load, llvmbpf_rt_unload, Env, Helper, Image};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rejects_invalid_layouts() {
+        let mut b = [0; 36];
+        b[..8].copy_from_slice(b"VBPF\x01\0\x02\0");
+        b[12] = 4;
+        assert_eq!(parse(&b, 2, 4, 4096).unwrap().mapped, 4096);
+        for n in 0..36 {
+            assert!(parse(&b[..n], 2, 4, 4096).is_none());
+        }
+        assert!(parse(&b, 1, 4, 4096).is_none());
+        assert!(parse(&b, 2, 3, 4096).is_none());
+        for i in [0, 4, 6, 24, 28] {
+            b[i] ^= 1;
+            assert!(parse(&b, 2, 4, 4096).is_none());
+            b[i] ^= 1;
+        }
+        for page in [0, 3] {
+            assert!(parse(&b, 2, 4, page).is_none());
+        }
+        assert!(!valid_range(0, 0, 32, 4, 1));
+        assert!(!valid_range(4, 4, 36, 4, 1));
+        assert!(!valid_range(4, 5, 36, 4, 1));
+        assert!(!valid_range(3, 0, 35, 4, 2));
+        b[8] = 1;
+        assert!(parse(&b, 2, 4, 4096).is_none());
+        assert_eq!(page_aligned_size(usize::MAX, 4096), None);
+        assert!(!can_exec(&Phase::Protected));
+        assert!(transition(Phase::Writable, Event::Sync).is_none());
     }
 }

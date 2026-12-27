@@ -5,28 +5,73 @@ Run `verification/check.sh` from the repository root with the tools pinned in th
 It regenerates all four workspace crates (`llvmbpf-compiler`, `llvmbpf-runtime`,
 `llvmbpf-cli`, and `llvmbpf-conformance-plugin`) in a fresh directory, compares
 every generated source with zero external assumptions, and builds Lean.
-`VerifiedBpf.lean` runs a compile-time meta-audit enforcing 100% extracted
-function coverage (**112/112 production functions, 188/188 including loops**
-across all four crates, 4,821 audited declarations) and verifying that every
-theorem and extracted definition uses only the standard axioms `propext`,
-`Classical.choice` and `Quot.sound`. All six safe-core modules
+`VerifiedBpf.lean` runs a compile-time audit across **5467
+declarations** verifying that every theorem and extracted definition uses only
+the standard axioms `propext`, `Classical.choice` and `Quot.sound`, and that
+all **113 extracted safe-core functions (191 including loops)**
+are transitively reachable from theorem statements. Reachability is a
+completeness check on extraction; it does **not** mean every reachable function
+has a full semantic specification. All six extracted safe-core modules
 (`runtime/src/loader.rs`, `compiler/src/{core,ir_emit,pipeline}.rs`,
 `cli/src/logic.rs`, `plugin/src/logic.rs`) carry compiler-enforced
-`#![forbid(unsafe_code)]`.
+`#![forbid(unsafe_code)]`. (The `Verification/ProofObligations.lean` files under
+each extracted crate are Hax template stubs; all handwritten proofs live under
+`verification/VerifiedBpf/`.)
 
-In addition, `verification/flow.py` extracts a full-crate Charon ULLBC
-control-flow graph (`VerifiedBpf/Runtime.lean`) covering **212 distinct MIR
-bodies across all 11/11 production `.rs` files** (zero unmodeled files), and
-`VerifiedBpf/RuntimeOrder.lean` proves **24 kernel-checked `Requires`
-call-ordering theorems** directly on the compiled MIR of all five `unsafe`
-boundary files (`runtime/src/sys.rs`, `compiler/src/sys.rs`,
-`compiler/src/object.rs`, `cli/src/main.rs`, `plugin/src/main.rs`). Across both
-layers, Lean 4.36.0 checks **139 audited theorems** (141 including the two CFG
-cut-soundness lemmas in `Flow.lean`) covering RFC 9669 decoding, stack bounds,
-SSA well-formedness, LLVM IR emission, compiler pipeline cleanup and zero LLVM
-handle leaks, runtime W^X loader/unloader safety, CLI/plugin orchestration, and
-MIR call ordering. Function coverage measures extraction; it does not imply that
-each function has a complete specification.
+### What is semantically proven vs. trusted
+
+- **Semantically proven in Lean 4 on extracted Rust:**
+  - RFC 9669 little-endian decoding (`Rfc9669.lean`), direct `r10` 512-byte
+    stack-frame byte-range containment (`StackBounds.lean`), SSA
+    well-formedness (`SsaWf.lean`), and local call-frame save/restore
+    (`CallFrames.lean`).
+  - Instruction lowering refinement and UB/poison freedom of `IrPlan` against
+    `EbpfSem` and pinned `lean-mlir` integer/comparison semantics
+    (`Refinement.lean`, `LeanMlirRefinement.lean`, `raw_bytes_end_to_end_refines`).
+  - Weak-memory W^X publication model (`WeakMemory.lean`,
+    `MasterNonDestruction.lean`).
+  - Runtime VBPF header/range/page-alignment parsing, W^X phase transitions,
+    and opaque-handle load/exec/unload lifecycle (`RuntimeProofs.lean`,
+    `RuntimeLoaderProofs.lean`).
+  - Compiler AOT temporary-directory cleanup, LLVM opaque-handle disposal order
+    and zero handle leaks, `dlopen` probe zero handle leaks, VBPF image header
+    construction, **arbitrary-length heapsort + deduplication correctness** for
+    `ir_emit::sort_dedup_usize` (`SortDedupProofs.lean`), CLI argument/arch/hex
+    parsing and error status classification, and plugin whitespace-hex parsing
+    (`PipelineProofs.lean`).
+- **Proven on unsafe-boundary MIR CFGs (`RuntimeOrder.lean`):**
+  - `verification/flow.py` extracts Charon ULLBC CFGs for all 11 production
+    `.rs` files (241 distinct MIR bodies), confirming file-level
+    extraction completeness.
+  - On the specific unsafe OS/FFI/LLVM/loader entry points (not all 241
+    bodies), `RuntimeOrder.lean` proves **24 `Requires`
+    call-ordering theorems** and **10 `GuardedBy` guard-polarity
+    theorems**. `GuardedBy` refines `Flow.Walk` to prove that a failing guard
+    return value (`valid_c_load_args = false`, `valid_c_emit_args = false`,
+    `valid_c_compile_aot_arch = false`, `is_null = true` (or `is_null = false` on error-path `dlclose`), `as_ref = None`, or
+    `Image::load = None`) makes the guarded FFI call unreachable along every
+    normal and unwind path.
+- **Not semantically proven in Lean (part of the TCB):**
+  - **LLVM IR text serialization (`compiler/src/ir_emit.rs`):** `emit_ir_with`
+    is extracted (using an explicit in-place heapsort and single-pass dedup
+    matching `BTreeSet`'s O(n log n) complexity so Charon/Aeneas can extract it
+    without `BTreeSet` models), and its early-reject paths and
+    `sort_dedup_usize` helper are proven in Lean. **Semantic equivalence between
+    emitted LLVM IR text and BPF/`IrPlan` semantics is NOT proven in Lean**; it
+    is tested by `opt -passes=verify` (211/211), the differential suite
+    (422/422), and `bpf_conformance` v4 (312/312 on x86-64 and AArch64).
+  - **Unsafe OS/FFI interiors** (`runtime/src/sys.rs`, `compiler/src/sys.rs`,
+    `compiler/src/object.rs`, `cli/src/main.rs`, `plugin/src/main.rs`): excluded
+    from Aeneas value-semantics extraction via `#[cfg(not(charon))]`. Safe
+    trait boundaries use private opaque handle newtypes (`DlHandle`,
+    `LlvmTarget`/`LlvmCtx`/`LlvmModule`/`LlvmMachine`,
+    `LinuxMapping`/`LinuxExecArgs`), while the runtime semantics of `mmap`,
+    `mprotect`, `munmap`, AArch64 icache assembly, `transmute`, `dlopen`, and
+    LLVM-C remain trusted.
+
+Across both layers, Lean 4.36.0 checks **156 audited theorems**
+(160 including the CFG soundness lemmas in
+`Flow.lean`).
 
 ## Direct frame-pointer bounds
 
@@ -224,18 +269,19 @@ wrapper leaves changes to errno made by helpers visible to the caller.
 * [RuntimeProofs.lean](../verification/VerifiedBpf/RuntimeProofs.lean) and
   [RuntimeLoaderProofs.lean](../verification/VerifiedBpf/RuntimeLoaderProofs.lean)
   check parse success, rejection outside the accepted layout, checked page
-  rounding, W^X transitions, and full load/exec/unload orchestration.
+  rounding, W^X transitions, and opaque-handle load/exec/unload orchestration.
   Publication requires Map, Protect and Sync in order.
-  [RuntimeOrder.lean](../verification/VerifiedBpf/RuntimeOrder.lean) proves 24
-  control-flow dominance (`Requires`) theorems directly on the x86-64 Linux
-  host Charon ULLBC MIR of the unsafe shell (`runtime/src/sys.rs`,
-  `compiler/src/sys.rs`, `compiler/src/object.rs`, `cli/src/main.rs`,
-  `plugin/src/main.rs`), certifying that key argument validations, null checks,
-  slice constructions, handle replacements, and cleanup calls execute on every
-  control-flow and unwind path before the guarded FFI or OS operations.
-  Branch-condition polarity, AArch64-only `#[cfg(target_arch = "aarch64")]`
-  inline assembly, remaining FFI interiors, Rust/C ABI lowering, Linux kernel
-  syscalls, `libLLVM`, and hardware remain trusted.
+  [RuntimeOrder.lean](../verification/VerifiedBpf/RuntimeOrder.lean) proves
+  24 control-flow dominance (`Requires`) theorems and
+  10 guard-polarity (`GuardedBy`) theorems directly on the x86-64
+  Linux host Charon ULLBC MIR of the unsafe boundary entry points in
+  `runtime/src/sys.rs`, `compiler/src/sys.rs`, `compiler/src/object.rs`,
+  `cli/src/main.rs`, and `plugin/src/main.rs`. The `GuardedBy` theorems certify that the
+  guarded FFI/OS calls cannot be reached when the preceding validation or
+  null check takes its failing outcome, on every normal and unwind path. Remaining
+  bodies, AArch64-only `#[cfg(target_arch = "aarch64")]` inline assembly,
+  FFI interiors, Rust/C ABI lowering, Linux kernel syscalls, `libLLVM`, and
+  hardware remain trusted.
 * The execution wrapper checks the image and phase and calls the entry.
   The ABI test checks that a helper can change errno. The shared library
   check rejects an errno accessor import. These checks exercise the shell

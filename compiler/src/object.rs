@@ -1,10 +1,12 @@
 //! Relocatable objects are compiled inside the caller. Spawning a child here
 //! would deliver SIGCHLD to applications that use it to end tracing.
 use crate::pipeline::{emit_object_with, probe_llvm_library, ArchKind, DlProbe, LlvmBackend};
+use std::cell::Cell;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::ptr::null_mut;
+use std::ptr::{null_mut, NonNull};
+use std::rc::Rc;
 use std::sync::OnceLock;
 
 type Handle = *mut c_void;
@@ -69,33 +71,26 @@ fn candidate_paths() -> Vec<PathBuf> {
     out
 }
 
+struct DlHandle(NonNull<c_void>);
+
 struct SysDlProbe {
     paths: Vec<PathBuf>,
 }
 
 impl DlProbe for SysDlProbe {
-    fn open_candidate(&mut self, idx: usize) -> u64 {
-        let Some(p) = self.paths.get(idx) else {
-            return 0;
-        };
-        let Ok(name) = CString::new(p.as_os_str().as_encoded_bytes()) else {
-            return 0;
-        };
+    type Handle = DlHandle;
+    fn open_candidate(&mut self, idx: usize) -> Option<DlHandle> {
+        let p = self.paths.get(idx)?;
+        let name = CString::new(p.as_os_str().as_encoded_bytes()).ok()?;
         let flags = if cfg!(target_os = "macos") { 2 | 4 } else { 2 };
-        unsafe { dlopen(name.as_ptr(), flags) as usize as u64 }
+        NonNull::new(unsafe { dlopen(name.as_ptr(), flags) }).map(DlHandle)
     }
-    fn has_opaque_pointers(&mut self, handle: u64) -> bool {
-        unsafe {
-            !dlsym(
-                handle as usize as Handle,
-                c"LLVMPointerTypeInContext".as_ptr(),
-            )
-            .is_null()
-        }
+    fn has_opaque_pointers(&mut self, handle: &DlHandle) -> bool {
+        unsafe { !dlsym(handle.0.as_ptr(), c"LLVMPointerTypeInContext".as_ptr()).is_null() }
     }
-    fn close_handle(&mut self, handle: u64) {
+    fn close_handle(&mut self, handle: DlHandle) {
         unsafe {
-            dlclose(handle as usize as Handle);
+            dlclose(handle.0.as_ptr());
         }
     }
 }
@@ -105,7 +100,7 @@ fn library() -> io::Result<Handle> {
     let n = paths.len();
     let mut probe = SysDlProbe { paths };
     probe_llvm_library(&mut probe, n)
-        .map(|h| h as usize as Handle)
+        .map(|h| h.0.as_ptr())
         .ok_or_else(|| io::Error::other("cannot load libLLVM 15 or newer"))
 }
 
@@ -167,6 +162,20 @@ fn triple_cstr(arch: ArchKind) -> &'static CStr {
     }
 }
 
+struct LlvmTarget(NonNull<c_void>);
+
+struct LlvmCtx {
+    ptr: NonNull<c_void>,
+    live_modules: Rc<Cell<usize>>,
+}
+
+struct LlvmModule {
+    ptr: NonNull<c_void>,
+    ctx_modules: Rc<Cell<usize>>,
+}
+
+struct LlvmMachine(NonNull<c_void>);
+
 struct SysLlvm<'a> {
     api: &'a Api,
     last_err: Option<String>,
@@ -187,7 +196,12 @@ impl<'a> SysLlvm<'a> {
 }
 
 impl LlvmBackend for SysLlvm<'_> {
-    fn get_target(&mut self, arch: ArchKind) -> Option<u64> {
+    type Target = LlvmTarget;
+    type Ctx = LlvmCtx;
+    type Module = LlvmModule;
+    type Machine = LlvmMachine;
+
+    fn get_target(&mut self, arch: ArchKind) -> Option<LlvmTarget> {
         let (mut target, mut msg) = (null_mut(), null_mut());
         let rc = unsafe {
             (self.api.LLVMGetTargetFromTriple)(triple_cstr(arch).as_ptr(), &mut target, &mut msg)
@@ -196,12 +210,18 @@ impl LlvmBackend for SysLlvm<'_> {
             unsafe { self.record_err(msg, "target lookup failed") };
             return None;
         }
-        Some(target as usize as u64)
+        NonNull::new(target).map(LlvmTarget).or_else(|| {
+            self.last_err = Some("target lookup returned null".to_owned());
+            None
+        })
     }
-    fn create_ctx(&mut self) -> u64 {
-        unsafe { (self.api.LLVMContextCreate)() as usize as u64 }
+    fn create_ctx(&mut self) -> Option<LlvmCtx> {
+        NonNull::new(unsafe { (self.api.LLVMContextCreate)() }).map(|ptr| LlvmCtx {
+            ptr,
+            live_modules: Rc::new(Cell::new(0)),
+        })
     }
-    fn parse_ir(&mut self, ctx: u64, ir: &[u8]) -> Option<u64> {
+    fn parse_ir(&mut self, ctx: &LlvmCtx, ir: &[u8]) -> Option<LlvmModule> {
         let (mut module, mut msg) = (null_mut(), null_mut());
         unsafe {
             let input = (self.api.LLVMCreateMemoryBufferWithMemoryRangeCopy)(
@@ -213,29 +233,36 @@ impl LlvmBackend for SysLlvm<'_> {
                 self.last_err = Some("IR memory buffer allocation failed".to_owned());
                 return None;
             }
-            if (self.api.LLVMParseIRInContext)(ctx as usize as Handle, input, &mut module, &mut msg)
-                != 0
+            if (self.api.LLVMParseIRInContext)(ctx.ptr.as_ptr(), input, &mut module, &mut msg) != 0
             {
                 self.record_err(msg, "IR parse failed");
                 return None;
             }
         }
-        Some(module as usize as u64)
+        let ptr = NonNull::new(module).or_else(|| {
+            self.last_err = Some("IR parse returned null module".to_owned());
+            None
+        })?;
+        ctx.live_modules.set(ctx.live_modules.get() + 1);
+        Some(LlvmModule {
+            ptr,
+            ctx_modules: Rc::clone(&ctx.live_modules),
+        })
     }
-    fn set_target(&mut self, module: u64, arch: ArchKind) {
-        unsafe { (self.api.LLVMSetTarget)(module as usize as Handle, triple_cstr(arch).as_ptr()) };
+    fn set_target(&mut self, module: &LlvmModule, arch: ArchKind) {
+        unsafe { (self.api.LLVMSetTarget)(module.ptr.as_ptr(), triple_cstr(arch).as_ptr()) };
     }
     fn create_machine(
         &mut self,
-        target: u64,
+        target: &LlvmTarget,
         arch: ArchKind,
         opt_level: i32,
         reloc_mode: i32,
         code_model: i32,
-    ) -> u64 {
+    ) -> Option<LlvmMachine> {
         let m = unsafe {
             (self.api.LLVMCreateTargetMachine)(
-                target as usize as Handle,
+                target.0.as_ptr(),
                 triple_cstr(arch).as_ptr(),
                 c"".as_ptr(),
                 c"".as_ptr(),
@@ -244,17 +271,17 @@ impl LlvmBackend for SysLlvm<'_> {
                 code_model,
             )
         };
-        if m.is_null() {
+        NonNull::new(m).map(LlvmMachine).or_else(|| {
             self.last_err = Some("target machine unavailable".to_owned());
-        }
-        m as usize as u64
+            None
+        })
     }
-    fn emit_obj(&mut self, machine: u64, module: u64) -> Option<Vec<u8>> {
+    fn emit_obj(&mut self, machine: &LlvmMachine, module: &LlvmModule) -> Option<Vec<u8>> {
         let (mut msg, mut obj) = (null_mut(), null_mut());
         unsafe {
             let status = (self.api.LLVMTargetMachineEmitToMemoryBuffer)(
-                machine as usize as Handle,
-                module as usize as Handle,
+                machine.0.as_ptr(),
+                module.ptr.as_ptr(),
                 1,
                 &mut msg,
                 &mut obj,
@@ -278,14 +305,22 @@ impl LlvmBackend for SysLlvm<'_> {
             Some(bytes)
         }
     }
-    fn dispose_machine(&mut self, machine: u64) {
-        unsafe { (self.api.LLVMDisposeTargetMachine)(machine as usize as Handle) };
+    fn dispose_machine(&mut self, machine: LlvmMachine) {
+        unsafe { (self.api.LLVMDisposeTargetMachine)(machine.0.as_ptr()) };
     }
-    fn dispose_module(&mut self, module: u64) {
-        unsafe { (self.api.LLVMDisposeModule)(module as usize as Handle) };
+    fn dispose_module(&mut self, module: LlvmModule) {
+        unsafe { (self.api.LLVMDisposeModule)(module.ptr.as_ptr()) };
+        module
+            .ctx_modules
+            .set(module.ctx_modules.get().saturating_sub(1));
     }
-    fn dispose_ctx(&mut self, ctx: u64) {
-        unsafe { (self.api.LLVMContextDispose)(ctx as usize as Handle) };
+    fn dispose_ctx(&mut self, ctx: LlvmCtx) {
+        assert_eq!(
+            ctx.live_modules.get(),
+            0,
+            "cannot dispose LLVM context with live modules"
+        );
+        unsafe { (self.api.LLVMContextDispose)(ctx.ptr.as_ptr()) };
     }
 }
 

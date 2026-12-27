@@ -91,24 +91,23 @@ compile time. Return the base for kinds 2 and 6, as emission adds the offset.
 
 ## Verification
 
-[Proof scope and assumptions](docs/verification.md) describes the dual-layer
-Lean 4.36.0 proofs covering decoding, lowering, call frames, 512-byte
-stack-frame bounds, LLVM IR emission, compiler pipeline cleanup, runtime W^X
-publication/unloading, CLI/plugin logic, and MIR call-ordering across every
-unsafe OS/FFI/ELF/LLVM boundary. Direct r10 loads, stores and atomics must
-satisfy `offset >= -512` and `offset + access_size <= 0` for access sizes 1, 2,
-4 or 8. Lean proves every accessed byte lies inside that allocation. Aliases
-and other pointer bases still require an embedding verifier; the proofs assume
-permitted memory accesses and host behavior. All six verified safe-core modules
-enforce `#![forbid(unsafe_code)]`, while the Rust-to-Lean translation, LLVM
-backend, OS syscalls and hardware remain trusted. Native execution is checked
-separately.
+[Proof scope and assumptions](docs/verification.md) documents what Lean 4.36.0
+proves and what remains in the trusted computing base. All six extracted
+safe-core modules enforce `#![forbid(unsafe_code)]`, while the Rust-to-Lean
+translation, LLVM IR text serialization semantics, LLVM backend, unsafe OS/FFI
+interiors and hardware remain trusted.
+
+Direct r10 loads, stores and atomics must satisfy `offset >= -512` and
+`offset + access_size <= 0` for access sizes 1, 2, 4 or 8. Lean proves every
+accessed byte lies inside that allocation. Aliases and other pointer bases
+still require an embedding verifier; the proofs assume permitted memory
+accesses and host behavior. Native execution is checked separately.
 
 | Check | Result |
 | --- | --- |
-| Lean kernel | 139 audited theorems (141 including CFG meta-lemmas) using only `propext`, `Classical.choice` and `Quot.sound` |
-| Fresh extraction (Layer 1 - Aeneas/Hax) | 112/112 production functions (188/188 including loops) across all 4 crates (`llvmbpf-compiler`, `llvmbpf-runtime`, `llvmbpf-cli`, `llvmbpf-conformance-plugin`), 0 external assumptions, pinned lean-mlir snippets |
-| Full-crate CFG (Layer 2 - Charon ULLBC) | 212 distinct MIR bodies across 11/11 production `.rs` files (0 unmodeled files) with 24 kernel-checked `Requires` call-ordering theorems on all 5 unsafe boundary files |
+| Lean kernel | 156 audited theorems (160 including `Flow.lean` CFG lemmas) using only `propext`, `Classical.choice` and `Quot.sound` |
+| Extracted safe core (Aeneas/Hax) | 113 safe-core functions (191 including loops) across all 4 crates (`llvmbpf-compiler`, `llvmbpf-runtime`, `llvmbpf-cli`, `llvmbpf-conformance-plugin`), 0 external assumptions, pinned lean-mlir snippets; reachability audit checks every extracted function is reachable from theorem statements (see [scope](docs/verification.md) for what is semantically proved vs. trusted) |
+| Unsafe-boundary CFG (Charon ULLBC) | 241 distinct MIR bodies extracted across all 11 production `.rs` files, with 24 `Requires` call-ordering theorems and 10 `GuardedBy` guard-polarity theorems on the unsafe FFI/OS entry points |
 | [bpf_conformance](https://github.com/Alan-Jowett/bpf_conformance) v4 | 312/312 on x86-64 and 312/312 on AArch64 under QEMU, no exclusions |
 | Differential suite | 211/211 verified IR modules and 422/422 return values matching Lean, plus rejection tests |
 

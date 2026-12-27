@@ -275,29 +275,31 @@ structure pipeline.CompilerOs (Self : Type _) where
   cleanup_dir : Self → RustM (Bool × Self)
 
 /-- Trait declaration: [llvmbpf_compiler::pipeline::LlvmBackend]
-    Source: 'compiler/src/pipeline.rs', lines 111:0-128:1
+    Source: 'compiler/src/pipeline.rs', lines 111:0-132:1
     Visibility: public -/
-structure pipeline.LlvmBackend (Self : Type _) where
+structure pipeline.LlvmBackend (Self : Type _) (Self_Target : Type _) (Self_Ctx
+  : Type _) (Self_Module : Type _) (Self_Machine : Type _) where
   get_target : Self → pipeline.ArchKind → RustM ((core.option.Option
-    Std.U64) × Self)
-  create_ctx : Self → RustM (Std.U64 × Self)
-  parse_ir : Self → Std.U64 → Slice Std.U8 → RustM ((core.option.Option
-    Std.U64) × Self)
-  set_target : Self → Std.U64 → pipeline.ArchKind → RustM Self
-  create_machine : Self → Std.U64 → pipeline.ArchKind → Std.I32 →
-    Std.I32 → Std.I32 → RustM (Std.U64 × Self)
-  emit_obj : Self → Std.U64 → Std.U64 → RustM ((core.option.Option
-    (alloc.vec.Vec Std.U8)) × Self)
-  dispose_machine : Self → Std.U64 → RustM Self
-  dispose_module : Self → Std.U64 → RustM Self
-  dispose_ctx : Self → Std.U64 → RustM Self
+    Self_Target) × Self)
+  create_ctx : Self → RustM ((core.option.Option Self_Ctx) × Self)
+  parse_ir : Self → Self_Ctx → Slice Std.U8 → RustM ((core.option.Option
+    Self_Module) × Self)
+  set_target : Self → Self_Module → pipeline.ArchKind → RustM Self
+  create_machine : Self → Self_Target → pipeline.ArchKind → Std.I32 →
+    Std.I32 → Std.I32 → RustM ((core.option.Option Self_Machine) × Self)
+  emit_obj : Self → Self_Machine → Self_Module → RustM
+    ((core.option.Option (alloc.vec.Vec Std.U8)) × Self)
+  dispose_machine : Self → Self_Machine → RustM Self
+  dispose_module : Self → Self_Module → RustM Self
+  dispose_ctx : Self → Self_Ctx → RustM Self
 
 /-- Trait declaration: [llvmbpf_compiler::pipeline::DlProbe]
-    Source: 'compiler/src/pipeline.rs', lines 165:0-169:1
+    Source: 'compiler/src/pipeline.rs', lines 166:0-171:1
     Visibility: public -/
-structure pipeline.DlProbe (Self : Type _) where
-  open_candidate : Self → Std.Usize → RustM (Std.U64 × Self)
-  has_opaque_pointers : Self → Std.U64 → RustM (Bool × Self)
-  close_handle : Self → Std.U64 → RustM Self
+structure pipeline.DlProbe (Self : Type _) (Self_Handle : Type _) where
+  open_candidate : Self → Std.Usize → RustM ((core.option.Option
+    Self_Handle) × Self)
+  has_opaque_pointers : Self → Self_Handle → RustM (Bool × Self)
+  close_handle : Self → Self_Handle → RustM Self
 
 end llvmbpf_compiler

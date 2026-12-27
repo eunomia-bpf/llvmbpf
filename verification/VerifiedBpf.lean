@@ -63,6 +63,6 @@ run_cmd do
       c.toString.endsWith "_loop2" || c.toString.endsWith "_loop3"
   let covered := production.filter seen.contains
   let missing := allFunctions.filter (!seen.contains ·)
-  logInfo m!"Audited {audited} declarations, {proofs} theorems, covered {covered.size}/{production.size} production functions ({allFunctions.size - missing.size}/{allFunctions.size} including loops)"
+  logInfo m!"Audited {audited} declarations, {proofs} theorems; {covered.size}/{production.size} extracted safe-core functions ({allFunctions.size - missing.size}/{allFunctions.size} including loops) reachable from theorem statements"
   if production.isEmpty || proofs == 0 || !missing.isEmpty then
     throwError "Missing proof coverage: {missing}"

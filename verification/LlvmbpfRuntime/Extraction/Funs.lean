@@ -235,7 +235,7 @@ def loader.can_exec (p : loader.Phase) : RustM Bool := do
   | loader.Phase.Executable => ok true
 
 /-- [llvmbpf_runtime::loader::valid_c_load_args]:
-    Source: 'runtime/src/loader.rs', lines 111:0-113:1
+    Source: 'runtime/src/loader.rs', lines 112:0-114:1
     Visibility: public -/
 def loader.valid_c_load_args
   (input_non_null : Bool) (len : Std.Usize) (out_non_null : Bool) :
@@ -250,131 +250,144 @@ def loader.valid_c_load_args
   else ok false
 
 /-- [llvmbpf_runtime::loader::load_image]:
-    Source: 'runtime/src/loader.rs', lines 115:0-143:1
+    Source: 'runtime/src/loader.rs', lines 116:0-141:1
     Visibility: public -/
 def loader.load_image
-  {O : Type _} (RuntimeOsInst : loader.RuntimeOs O) (os : O)
-  (bytes : Slice Std.U8) (arch : Std.U32) (max : Std.Usize) :
-  RustM ((core.option.Option loader.LoadedImage) × O)
+  {O : Type _} {Clause0_Mapping : Type _} {Clause0_ExecArgs : Type _}
+  (RuntimeOsInst : loader.RuntimeOs O Clause0_Mapping Clause0_ExecArgs)
+  (os : O) (bytes : Slice Std.U8) (arch : Std.U32) (max : Std.Usize) :
+  RustM ((core.option.Option (loader.LoadedImage Clause0_Mapping)) × O)
   := do
   let page ← RuntimeOsInst.page_size os
   let o ← loader.parse bytes arch max page
   let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let (base, os1) ← RuntimeOsInst.mmap_rw os val.mapped
-    if base = core.num.Usize.MAX
-    then ok (core.option.Option.None, os1)
-    else
-      if base = 0#usize
-      then ok (core.option.Option.None, os1)
-      else
-        let o1 ← loader.transition loader.Phase.Unmapped loader.Event.Map
-        let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          let os2 ← RuntimeOsInst.copy_code os1 base bytes 32#usize val.size
-          let (i, os3) ← RuntimeOsInst.mprotect_rx os2 base val.mapped
-          if i != 0#i32
-          then
-            let (_, os4) ← RuntimeOsInst.munmap os3 base val.mapped
-            let _ ← loader.transition val1 loader.Event.Unmap
-            ok (core.option.Option.None, os4)
-          else
-            let o2 ← loader.transition val1 loader.Event.Protect
-            let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-            match cf2 with
-            | core.ops.control_flow.ControlFlow.Continue val2 =>
-              let os4 ← RuntimeOsInst.sync_icache os3 base val.size
-              let o3 ← loader.transition val2 loader.Event.Sync
-              let cf3 ←
-                core.option.Option.Insts.CoreOpsTry_traitTry.branch o3
-              match cf3 with
-              | core.ops.control_flow.ControlFlow.Continue val3 =>
-                ok (core.option.Option.Some
-                  {
-                    base,
-                    mapped := val.mapped,
-                    entry := val.entry,
-                    phase := val3
-                  }, os4)
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                let o4 ←
-                  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                    loader.LoadedImage residual
-                ok (o4, os4)
+    let (o1, os1) ← RuntimeOsInst.mmap_rw os val.mapped
+    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let o2 ← loader.transition loader.Phase.Unmapped loader.Event.Map
+      let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let (os2, val3) ←
+          RuntimeOsInst.copy_code os1 val1 bytes 32#usize val.size
+        let (i, os3, val4) ← RuntimeOsInst.mprotect_rx os2 val3 val.mapped
+        if i != 0#i32
+        then
+          let (_, os4) ← RuntimeOsInst.munmap os3 val4 val.mapped
+          let _ ← loader.transition val2 loader.Event.Unmap
+          ok (core.option.Option.None, os4)
+        else
+          let o3 ← loader.transition val2 loader.Event.Protect
+          let cf3 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue val5 =>
+            let os4 ← RuntimeOsInst.sync_icache os3 val4 val.size
+            let o4 ← loader.transition val5 loader.Event.Sync
+            let cf4 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o4
+            match cf4 with
+            | core.ops.control_flow.ControlFlow.Continue val6 =>
+              ok (core.option.Option.Some
+                {
+                  mapping := (core.option.Option.Some val4),
+                  mapped := val.mapped,
+                  entry := val.entry,
+                  phase := val6
+                }, os4)
             | core.ops.control_flow.ControlFlow.Break residual =>
-              let o3 ←
+              let o5 ←
                 core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  loader.LoadedImage residual
-              ok (o3, os3)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let o2 ←
-            core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-              loader.LoadedImage residual
-          ok (o2, os1)
+                  (loader.LoadedImage Clause0_Mapping) residual
+              ok (o5, os4)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let o4 ←
+              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+                (loader.LoadedImage Clause0_Mapping) residual
+            ok (o4, os3)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let o3 ←
+          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+            (loader.LoadedImage Clause0_Mapping) residual
+        ok (o3, os1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let o2 ←
+        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+          (loader.LoadedImage Clause0_Mapping) residual
+      ok (o2, os1)
   | core.ops.control_flow.ControlFlow.Break residual =>
     let o1 ←
       core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-        loader.LoadedImage residual
+        (loader.LoadedImage Clause0_Mapping) residual
     ok (o1, os)
 
 /-- [llvmbpf_runtime::loader::exec_image]:
-    Source: 'runtime/src/loader.rs', lines 145:0-156:1
+    Source: 'runtime/src/loader.rs', lines 143:0-155:1
     Visibility: public -/
 def loader.exec_image
-  {O : Type _} (RuntimeOsInst : loader.RuntimeOs O) (os : O)
-  (image : loader.LoadedImage) (data : Std.Usize) (len : Std.Usize)
-  (env : Std.Usize) :
+  {O : Type _} {Clause0_Mapping : Type _} {Clause0_ExecArgs : Type _}
+  (RuntimeOsInst : loader.RuntimeOs O Clause0_Mapping Clause0_ExecArgs)
+  (os : O) (image : loader.LoadedImage Clause0_Mapping)
+  (args : Clause0_ExecArgs) :
   RustM (Std.U64 × O)
   := do
   let b ← loader.can_exec image.phase
   if b
-  then RuntimeOsInst.exec_entry os image.base image.entry data len env
+  then
+    match image.mapping with
+    | core.option.Option.None => ok (0#u64, os)
+    | core.option.Option.Some mapping =>
+      RuntimeOsInst.exec_entry os mapping image.entry args
   else ok (0#u64, os)
 
 /-- [llvmbpf_runtime::loader::unload_image]:
-    Source: 'runtime/src/loader.rs', lines 158:0-174:1
+    Source: 'runtime/src/loader.rs', lines 157:0-177:1
     Visibility: public -/
 def loader.unload_image
-  {O : Type _} (RuntimeOsInst : loader.RuntimeOs O) (os : O)
-  (image : loader.LoadedImage) :
-  RustM (loader.LoadedImage × O)
+  {O : Type _} {Clause0_Mapping : Type _} {Clause0_ExecArgs : Type _}
+  (RuntimeOsInst : loader.RuntimeOs O Clause0_Mapping Clause0_ExecArgs)
+  (os : O) (image : loader.LoadedImage Clause0_Mapping) :
+  RustM ((loader.LoadedImage Clause0_Mapping) × O)
   := do
-  if image.base != 0#usize
-  then
+  match image.mapping with
+  | core.option.Option.None =>
+    ok
+      ({
+         mapping := core.option.Option.None,
+         mapped := 0#usize,
+         entry := 0#usize,
+         phase := loader.Phase.Unmapped
+       }, os)
+  | core.option.Option.Some mapping =>
     if image.mapped != 0#usize
     then
-      let (_, os1) ← RuntimeOsInst.munmap os image.base image.mapped
+      let (_, os1) ← RuntimeOsInst.munmap os mapping image.mapped
       let o ← loader.transition image.phase loader.Event.Unmap
       match o with
       | core.option.Option.None =>
         ok
           ({
-             base := 0#usize,
+             mapping := core.option.Option.None,
              mapped := 0#usize,
              entry := 0#usize,
              phase := loader.Phase.Unmapped
            }, os1)
       | core.option.Option.Some p =>
         ok
-          ({ base := 0#usize, mapped := 0#usize, entry := 0#usize, phase := p },
-          os1)
+          ({
+             mapping := core.option.Option.None,
+             mapped := 0#usize,
+             entry := 0#usize,
+             phase := p
+           }, os1)
     else
       ok
         ({
-           base := 0#usize,
+           mapping := core.option.Option.None,
            mapped := 0#usize,
            entry := 0#usize,
            phase := loader.Phase.Unmapped
          }, os)
-  else
-    ok
-      ({
-         base := 0#usize,
-         mapped := 0#usize,
-         entry := 0#usize,
-         phase := loader.Phase.Unmapped
-       }, os)
 
 end llvmbpf_runtime

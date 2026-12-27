@@ -37,8 +37,18 @@ inductive logic.CliAction where
 | RunNoMem : logic.CliAction
 | RunWithMem : logic.CliAction
 
+/-- [llvmbpf::logic::CliStatus]
+    Source: 'cli/src/logic.rs', lines 17:0-22:1
+    Visibility: public -/
+@[discriminant isize]
+inductive logic.CliStatus where
+| Ok : logic.CliStatus
+| Usage : logic.CliStatus
+| InvalidHex : logic.CliStatus
+| IoError : logic.CliStatus
+
 /-- Trait declaration: [llvmbpf::logic::CliOs]
-    Source: 'cli/src/logic.rs', lines 111:0-121:1
+    Source: 'cli/src/logic.rs', lines 120:0-130:1
     Visibility: public -/
 structure logic.CliOs (Self : Type _) where
   read_file : Self → Slice Std.U8 → RustM ((core.option.Option

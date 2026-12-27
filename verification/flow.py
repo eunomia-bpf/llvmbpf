@@ -1,9 +1,10 @@
 """Lower every local Charon ULLBC body across all workspace crates to a Lean CFG.
 
-Covers 100% of production Rust files including thin unsafe OS/FFI/ELF adapters
+Extracts all production Rust files including thin unsafe OS/FFI/ELF adapters
 (`runtime/src/sys.rs`, `compiler/src/sys.rs`, `compiler/src/object.rs`,
 `cli/src/main.rs`, `plugin/src/main.rs`) as well as all safe core modules.
-Edges come directly from Charon's serialized ULLBC AST, including unwinds.
+Edges and guard-branch metadata come directly from Charon's serialized ULLBC AST
+and pretty-printer, including unwind edges.
 """
 from collections import defaultdict
 import json
@@ -14,6 +15,7 @@ import shutil
 import subprocess
 import tempfile
 import sys
+
 
 def find_charon():
     candidates = []
@@ -32,6 +34,7 @@ def find_charon():
     if found := shutil.which("charon"):
         return found
     raise FileNotFoundError(f"charon binary not found in {roots}")
+
 
 output = Path(sys.argv[2]) if len(sys.argv) == 3 and sys.argv[1] == "--output" else Path("verification/VerifiedBpf/Runtime.lean")
 crates = [
@@ -57,6 +60,131 @@ def symbol(meta):
             name = next(iter(name.keys()))
         parts.append(str(name) + (str(index) if index else ""))
     return "::".join(parts)
+
+
+def base_local(place):
+    if not isinstance(place, dict):
+        return None
+    kind = place.get("kind")
+    if not isinstance(kind, dict):
+        return None
+    if "Local" in kind and isinstance(kind["Local"], int):
+        return kind["Local"]
+    if "Projection" in kind and isinstance(kind["Projection"], list) and kind["Projection"]:
+        return base_local(kind["Projection"][0])
+    return None
+
+
+def direct_local(place):
+    if isinstance(place, dict) and isinstance(place.get("kind"), dict):
+        loc = place["kind"].get("Local")
+        if isinstance(loc, int):
+            return loc
+    return None
+
+
+def collect_mut_borrows(obj, out):
+    if isinstance(obj, dict):
+        if "Ref" in obj and isinstance(obj["Ref"], dict):
+            ref = obj["Ref"]
+            if ref.get("kind") != "Shared":
+                loc = base_local(ref.get("place"))
+                if loc is not None:
+                    out.add(loc)
+        if "RawPtr" in obj and isinstance(obj["RawPtr"], dict):
+            loc = base_local(obj["RawPtr"].get("place"))
+            if loc is not None:
+                out.add(loc)
+        for v in obj.values():
+            collect_mut_borrows(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            collect_mut_borrows(v, out)
+
+
+def analyze_block(b, term, edges, ops):
+    writes = set()
+    discr_src = {}
+    for st in b.get("statements", []):
+        k = st.get("kind")
+        if isinstance(k, dict):
+            if "Assign" in k:
+                lhs, rhs = k["Assign"]
+                loc = base_local(lhs)
+                if loc is not None:
+                    writes.add(loc)
+                    discr_src.pop(loc, None)
+                    for dk in [x for x, src in discr_src.items() if src == loc]:
+                        discr_src.pop(dk, None)
+                muts = set()
+                collect_mut_borrows(rhs, muts)
+                for m in muts:
+                    writes.add(m)
+                    discr_src.pop(m, None)
+                    for dk in [x for x, src in discr_src.items() if src == m]:
+                        discr_src.pop(dk, None)
+                d_loc = direct_local(lhs)
+                if d_loc is not None and isinstance(rhs, dict) and "Discriminant" in rhs:
+                    src_loc = direct_local(rhs["Discriminant"])
+                    if src_loc is not None and src_loc not in writes:
+                        discr_src[d_loc] = src_loc
+            elif "StorageDead" in k and isinstance(k["StorageDead"], int):
+                loc = k["StorageDead"]
+                writes.add(loc)
+                discr_src.pop(loc, None)
+            elif "StorageLive" in k and isinstance(k["StorageLive"], int):
+                loc = k["StorageLive"]
+                writes.add(loc)
+                discr_src.pop(loc, None)
+            elif "SetDiscriminant" in k and isinstance(k["SetDiscriminant"], list):
+                loc = base_local(k["SetDiscriminant"][0])
+                if loc is not None:
+                    writes.add(loc)
+                    discr_src.pop(loc, None)
+
+    guard_term = ".other"
+    if isinstance(term, dict):
+        [(kind, data)] = term.items()
+        if kind == "Call":
+            d_loc = direct_local(data.get("dest"))
+            target = data.get("target")
+            if d_loc is not None and isinstance(target, int) and target in edges:
+                guard_term = f".call {d_loc} {target}"
+        elif kind == "Switch":
+            scrut = data.get("data", {}).get("scrutinee", {})
+            sv = None
+            if isinstance(scrut, dict) and "Value" in scrut and isinstance(scrut["Value"], dict):
+                val = scrut["Value"]
+                if "Move" in val:
+                    sv = direct_local(val["Move"])
+                elif "Copy" in val:
+                    sv = direct_local(val["Copy"])
+            if sv is not None:
+                m_if = re.search(r"if (?:move|copy) _(\d+) -> bb(\d+) else -> bb(\d+);$", ops)
+                m_sw = re.search(r"switch (?:move|copy) _(\d+) -> (.*);$", ops)
+                if m_if and int(m_if.group(1)) == sv and sv not in writes:
+                    t_bb, f_bb = int(m_if.group(2)), int(m_if.group(3))
+                    if t_bb in edges and f_bb in edges:
+                        guard_term = f".switchBool {sv} {t_bb} {f_bb}"
+                elif m_sw and int(m_sw.group(1)) == sv and sv in discr_src:
+                    src_loc = discr_src[sv]
+                    if src_loc not in writes:
+                        arms = []
+                        fb = None
+                        ok = True
+                        for part in m_sw.group(2).split(", "):
+                            if part.startswith("otherwise: bb"):
+                                fb = int(part.split("bb", 1)[1])
+                            else:
+                                am = re.match(r"(\d+)(?:isize|usize|u8|u16|u32|u64|i8|i16|i32|i64): bb(\d+)$", part)
+                                if not am:
+                                    ok = False
+                                    break
+                                arms.append((int(am.group(1)), int(am.group(2))))
+                        if ok and fb is not None and fb in edges and all(bb in edges for _, bb in arms):
+                            arms_s = "[" + ", ".join(f"({v}, {bb})" for v, bb in arms) + "]"
+                            guard_term = f".switchDiscr {src_loc} {arms_s} {fb}"
+    return sorted(writes), guard_term
 
 
 def exit_edges(term, names):
@@ -132,8 +260,11 @@ def extract(charon, work, label, pkg, target_args):
             index, ops = next(printed)
             if int(index) != i:
                 raise ValueError((pkg, meta["name"], index, i))
-            event, edges = exit_edges(b["terminator"]["kind"], names)
-            blocks.append((event, tuple(edges), " ".join(l.strip() for l in ops.splitlines())))
+            term = b["terminator"]["kind"]
+            event, edges = exit_edges(term, names)
+            ops_str = " ".join(l.strip() for l in ops.splitlines())
+            writes, guard_term = analyze_block(b, term, edges, ops_str)
+            blocks.append((event, tuple(edges), ops_str, tuple(writes), guard_term))
         yield names[f["def_id"]], source, span["beg"]["line"], tuple(blocks)
     if next(printed, None) is not None:
         raise ValueError(f"extra printed blocks in {pkg}")
@@ -141,7 +272,6 @@ def extract(charon, work, label, pkg, target_args):
 
 def has_fn_items(path: Path) -> bool:
     txt = path.read_text()
-    # Strip // comments
     txt = re.sub(r"//.*", "", txt)
     return bool(re.search(r"\bfn\s+[a-zA-Z_]", txt))
 
@@ -172,8 +302,10 @@ def generate():
             suffix = "" if serial[base] == 1 else f"_{serial[base]}"
             print(f"\n-- {source}:{line} {name} ({', '.join(labels)})", file=out)
             print(f"def «{base}{suffix}» : Body := ⟨[", file=out)
-            rows = [f"  ⟨{json.dumps(event)}, {list(edges)}, {json.dumps(ops, ensure_ascii=False)}⟩"
-                    for event, edges, ops in blocks]
+            rows = [
+                f"  ⟨{json.dumps(event)}, {list(edges)}, {json.dumps(ops, ensure_ascii=False)}, {list(writes)}, {guard_term}⟩"
+                for event, edges, ops, writes, guard_term in blocks
+            ]
             print(",\n".join(rows) + "], by decide +kernel⟩", file=out)
         print("\nend Flow.Runtime", file=out)
     print(f"{len(graphs)} distinct bodies from {len(sources)} Rust sources (expected {len(expected)})")

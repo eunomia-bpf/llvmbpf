@@ -87,8 +87,66 @@ def logic.CliAction.Insts.CoreCmpEq : core.cmp.Eq logic.CliAction := {
   PartialEqInst := logic.CliAction.Insts.CoreCmpPartialEqCliAction
 }
 
+/-- [llvmbpf::logic::{impl core::clone::Clone for llvmbpf::logic::CliStatus}::clone]:
+    Source: 'cli/src/logic.rs', lines 15:9-15:14
+    Visibility: public -/
+def logic.CliStatus.Insts.CoreCloneClone.clone
+  (self : logic.CliStatus) : RustM logic.CliStatus := do
+  ok self
+
+/-- Trait implementation: [llvmbpf::logic::{impl core::clone::Clone for llvmbpf::logic::CliStatus}]
+    Source: 'cli/src/logic.rs', lines 15:9-15:14 -/
+@[reducible]
+impl_def logic.CliStatus.Insts.CoreCloneClone : core.clone.Clone
+  logic.CliStatus := {
+  clone := logic.CliStatus.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    logic.CliStatus.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [llvmbpf::logic::{impl core::marker::Copy for llvmbpf::logic::CliStatus}]
+    Source: 'cli/src/logic.rs', lines 15:16-15:20 -/
+@[reducible]
+def logic.CliStatus.Insts.CoreMarkerCopy : core.marker.Copy logic.CliStatus
+  := {
+  cloneCloneInst := logic.CliStatus.Insts.CoreCloneClone
+}
+
+/-- [llvmbpf::logic::{impl core::cmp::PartialEq<llvmbpf::logic::CliStatus> for llvmbpf::logic::CliStatus}::eq]:
+    Source: 'cli/src/logic.rs', lines 15:22-15:31
+    Visibility: public -/
+def logic.CliStatus.Insts.CoreCmpPartialEqCliStatus.eq
+  (self : logic.CliStatus) (other : logic.CliStatus) : RustM Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- Trait implementation: [llvmbpf::logic::{impl core::cmp::PartialEq<llvmbpf::logic::CliStatus> for llvmbpf::logic::CliStatus}]
+    Source: 'cli/src/logic.rs', lines 15:22-15:31 -/
+@[reducible]
+impl_def logic.CliStatus.Insts.CoreCmpPartialEqCliStatus : core.cmp.PartialEq
+  logic.CliStatus logic.CliStatus := {
+  eq := logic.CliStatus.Insts.CoreCmpPartialEqCliStatus.eq
+  ne := core.cmp.PartialEq.ne.default
+    logic.CliStatus.Insts.CoreCmpPartialEqCliStatus
+}
+
+/-- Trait implementation: [llvmbpf::logic::{impl core::marker::StructuralPartialEq for llvmbpf::logic::CliStatus}]
+    Source: 'cli/src/logic.rs', lines 15:22-15:31 -/
+@[reducible]
+def logic.CliStatus.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq logic.CliStatus := {
+}
+
+/-- Trait implementation: [llvmbpf::logic::{impl core::cmp::Eq for llvmbpf::logic::CliStatus}]
+    Source: 'cli/src/logic.rs', lines 15:33-15:35 -/
+@[reducible]
+def logic.CliStatus.Insts.CoreCmpEq : core.cmp.Eq logic.CliStatus := {
+  PartialEqInst := logic.CliStatus.Insts.CoreCmpPartialEqCliStatus
+}
+
 /-- [llvmbpf::logic::bytes_eq]: loop body 0:
-    Source: 'cli/src/logic.rs', lines 21:4-26:5 -/
+    Source: 'cli/src/logic.rs', lines 30:4-35:5 -/
 @[rust_loop_body]
 def logic.bytes_eq_loop.body
   (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) (eq : Bool) :
@@ -110,7 +168,7 @@ def logic.bytes_eq_loop.body
   else ok (done eq)
 
 /-- [llvmbpf::logic::bytes_eq]: loop 0:
-    Source: 'cli/src/logic.rs', lines 21:4-26:5 -/
+    Source: 'cli/src/logic.rs', lines 30:4-35:5 -/
 @[rust_loop]
 def logic.bytes_eq_loop
   (a : Slice Std.U8) (b : Slice Std.U8) (i : Std.Usize) (eq : Bool) :
@@ -121,7 +179,7 @@ def logic.bytes_eq_loop
     (i, eq)
 
 /-- [llvmbpf::logic::bytes_eq]:
-    Source: 'cli/src/logic.rs', lines 15:0-28:1 -/
+    Source: 'cli/src/logic.rs', lines 24:0-37:1 -/
 def logic.bytes_eq (a : Slice Std.U8) (b : Slice Std.U8) : RustM Bool := do
   let i ← core.slice.Slice.len a
   let i1 ← core.slice.Slice.len b
@@ -130,7 +188,7 @@ def logic.bytes_eq (a : Slice Std.U8) (b : Slice Std.U8) : RustM Bool := do
   else logic.bytes_eq_loop a b 0#usize true
 
 /-- [llvmbpf::logic::parse_arch_bytes]:
-    Source: 'cli/src/logic.rs', lines 30:0-38:1
+    Source: 'cli/src/logic.rs', lines 39:0-47:1
     Visibility: public -/
 def logic.parse_arch_bytes
   (s : Slice Std.U8) : RustM (core.option.Option Std.U16) := do
@@ -152,7 +210,7 @@ def logic.parse_arch_bytes
     else ok core.option.Option.None
 
 /-- [llvmbpf::logic::hex_nibble]:
-    Source: 'cli/src/logic.rs', lines 40:0-50:1
+    Source: 'cli/src/logic.rs', lines 49:0-59:1
     Visibility: public -/
 def logic.hex_nibble (b : Std.U8) : RustM (core.option.Option Std.U8) := do
   let b1 ←
@@ -191,7 +249,7 @@ def logic.hex_nibble (b : Std.U8) : RustM (core.option.Option Std.U8) := do
       else ok core.option.Option.None
 
 /-- [llvmbpf::logic::decode_hex_pairs]: loop body 0:
-    Source: 'cli/src/logic.rs', lines 59:4-65:5
+    Source: 'cli/src/logic.rs', lines 68:4-74:5
     Visibility: public -/
 @[rust_loop_body]
 def logic.decode_hex_pairs_loop.body
@@ -228,7 +286,7 @@ def logic.decode_hex_pairs_loop.body
   else ok (done (out, ok1))
 
 /-- [llvmbpf::logic::decode_hex_pairs]: loop 0:
-    Source: 'cli/src/logic.rs', lines 59:4-65:5
+    Source: 'cli/src/logic.rs', lines 68:4-74:5
     Visibility: public -/
 @[rust_loop]
 def logic.decode_hex_pairs_loop
@@ -241,7 +299,7 @@ def logic.decode_hex_pairs_loop
     (out, i, ok1)
 
 /-- [llvmbpf::logic::decode_hex_pairs]:
-    Source: 'cli/src/logic.rs', lines 52:0-71:1
+    Source: 'cli/src/logic.rs', lines 61:0-80:1
     Visibility: public -/
 def logic.decode_hex_pairs
   (hex : Slice Std.U8) :
@@ -259,7 +317,7 @@ def logic.decode_hex_pairs
     else ok core.option.Option.None
 
 /-- [llvmbpf::logic::parse_cli_args]:
-    Source: 'cli/src/logic.rs', lines 73:0-109:1
+    Source: 'cli/src/logic.rs', lines 82:0-118:1
     Visibility: public -/
 def logic.parse_cli_args
   (args : Slice (Slice Std.U8)) :
@@ -342,93 +400,100 @@ def logic.parse_cli_args
   | _ => ok core.option.Option.None
 
 /-- [llvmbpf::logic::run_compile_aot]:
-    Source: 'cli/src/logic.rs', lines 123:0-134:1 -/
+    Source: 'cli/src/logic.rs', lines 132:0-147:1 -/
 def logic.run_compile_aot
   {O : Type _} (CliOsInst : logic.CliOs O) (os : O) (input : Slice Std.U8)
   (output : Slice Std.U8) (arch : Slice Std.U8) :
-  RustM (Bool × O)
+  RustM (logic.CliStatus × O)
   := do
   let o ← logic.parse_arch_bytes arch
   match o with
-  | core.option.Option.None => ok (false, os)
+  | core.option.Option.None => ok (logic.CliStatus.Usage, os)
   | core.option.Option.Some target =>
     let (o1, os1) ← CliOsInst.read_file os input
     match o1 with
-    | core.option.Option.None => ok (false, os1)
+    | core.option.Option.None => ok (logic.CliStatus.IoError, os1)
     | core.option.Option.Some code =>
       let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref code
       let (o2, os2) ← CliOsInst.compile_aot os1 s target
       match o2 with
-      | core.option.Option.None => ok (false, os2)
+      | core.option.Option.None => ok (logic.CliStatus.IoError, os2)
       | core.option.Option.Some img =>
         let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref img
-        CliOsInst.write_file os2 output s1
+        let (b, os3) ← CliOsInst.write_file os2 output s1
+        if b
+        then ok (logic.CliStatus.Ok, os3)
+        else ok (logic.CliStatus.IoError, os3)
 
 /-- [llvmbpf::logic::run_execute_image]:
-    Source: 'cli/src/logic.rs', lines 136:0-148:1 -/
+    Source: 'cli/src/logic.rs', lines 149:0-161:1 -/
 def logic.run_execute_image
   {O : Type _} (CliOsInst : logic.CliOs O) (os : O) (input : Slice Std.U8)
   (hex : Slice Std.U8) :
-  RustM (Bool × O)
+  RustM (logic.CliStatus × O)
   := do
   let o ← logic.decode_hex_pairs hex
   match o with
-  | core.option.Option.None => ok (false, os)
+  | core.option.Option.None => ok (logic.CliStatus.InvalidHex, os)
   | core.option.Option.Some mem =>
     let (o1, os1) ← CliOsInst.read_file os input
     match o1 with
-    | core.option.Option.None => ok (false, os1)
+    | core.option.Option.None => ok (logic.CliStatus.IoError, os1)
     | core.option.Option.Some bytes =>
       let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref bytes
       let (s1, _) ←
         alloc.vec.Vec.Insts.CoreOpsDerefDerefMutSlice.deref_mut mem
       let (o2, os2, _) ← CliOsInst.run_image os1 s s1
       match o2 with
-      | core.option.Option.None => ok (false, os2)
+      | core.option.Option.None => ok (logic.CliStatus.IoError, os2)
       | core.option.Option.Some result =>
         let os3 ← CliOsInst.print_u64 os2 result
-        ok (true, os3)
+        ok (logic.CliStatus.Ok, os3)
 
 /-- [llvmbpf::logic::execute_cli]:
-    Source: 'cli/src/logic.rs', lines 150:0-199:1
+    Source: 'cli/src/logic.rs', lines 163:0-216:1
     Visibility: public -/
 def logic.execute_cli
   {O : Type _} (CliOsInst : logic.CliOs O) (os : O)
   (args : Slice (Slice Std.U8)) (host_arch : Slice Std.U8) :
-  RustM (Bool × O)
+  RustM (logic.CliStatus × O)
   := do
   let o ← logic.parse_cli_args args
   match o with
-  | core.option.Option.None => ok (false, os)
+  | core.option.Option.None => ok (logic.CliStatus.Usage, os)
   | core.option.Option.Some action =>
     match action with
     | logic.CliAction.Help =>
       let os1 ← CliOsInst.print_usage os
-      ok (true, os1)
+      ok (logic.CliStatus.Ok, os1)
     | logic.CliAction.EmitIr =>
       let i ← core.slice.Slice.len args
       if i < 2#usize
-      then ok (false, os)
+      then ok (logic.CliStatus.Usage, os)
       else
         let s ← Slice.index_usize args 1#usize
         let (o1, os1) ← CliOsInst.read_file os s
         match o1 with
-        | core.option.Option.None => ok (false, os1)
+        | core.option.Option.None => ok (logic.CliStatus.IoError, os1)
         | core.option.Option.Some code =>
           let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref code
           let (o2, os2) ← CliOsInst.emit_ir os1 s1
           match o2 with
-          | core.option.Option.None => ok (false, os2)
+          | core.option.Option.None => ok (logic.CliStatus.IoError, os2)
           | core.option.Option.Some ir =>
             let s2 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref ir
             let (b, os3) ← CliOsInst.verify_ir os2 s2
             if b
-            then CliOsInst.write_stdout os3 s2
-            else ok (false, os3)
+            then
+              let (b1, os4) ← CliOsInst.write_stdout os3 s2
+              if b1
+              then ok (logic.CliStatus.Ok, os4)
+              else ok (logic.CliStatus.IoError, os4)
+            else ok (logic.CliStatus.IoError, os3)
     | logic.CliAction.CompileAotHost =>
       let i ← core.slice.Slice.len args
       if i < 3#usize
-      then ok (false, os)
+      then ok (logic.CliStatus.Usage, os)
       else
         let s ← Slice.index_usize args 1#usize
         let s1 ← Slice.index_usize args 2#usize
@@ -436,7 +501,7 @@ def logic.execute_cli
     | logic.CliAction.CompileAotExplicit =>
       let i ← core.slice.Slice.len args
       if i < 5#usize
-      then ok (false, os)
+      then ok (logic.CliStatus.Usage, os)
       else
         let s ← Slice.index_usize args 1#usize
         let s1 ← Slice.index_usize args 2#usize
@@ -445,7 +510,7 @@ def logic.execute_cli
     | logic.CliAction.RunNoMem =>
       let i ← core.slice.Slice.len args
       if i < 2#usize
-      then ok (false, os)
+      then ok (logic.CliStatus.Usage, os)
       else
         let s ← Slice.index_usize args 1#usize
         let s1 ← core.array.Array.as_slice (Std.Array.empty Std.U8)
@@ -453,14 +518,14 @@ def logic.execute_cli
     | logic.CliAction.RunWithMem =>
       let i ← core.slice.Slice.len args
       if i < 3#usize
-      then ok (false, os)
+      then ok (logic.CliStatus.Usage, os)
       else
         let s ← Slice.index_usize args 1#usize
         let s1 ← Slice.index_usize args 2#usize
         logic.run_execute_image CliOsInst os s s1
 
 /-- [llvmbpf::main]:
-    Source: 'cli/src/main.rs', lines 125:0-125:12 -/
+    Source: 'cli/src/main.rs', lines 136:0-136:12 -/
 def main : RustM Unit := do
   ok ()
 

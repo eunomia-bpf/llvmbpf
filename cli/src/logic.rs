@@ -12,6 +12,15 @@ pub enum CliAction {
     RunWithMem,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(charon), derive(Debug))]
+pub enum CliStatus {
+    Ok,
+    Usage,
+    InvalidHex,
+    IoError,
+}
+
 fn bytes_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
@@ -120,78 +129,86 @@ pub trait CliOs {
     fn print_u64(&mut self, val: u64);
 }
 
-fn run_compile_aot<O: CliOs>(os: &mut O, input: &[u8], output: &[u8], arch: &[u8]) -> bool {
+fn run_compile_aot<O: CliOs>(os: &mut O, input: &[u8], output: &[u8], arch: &[u8]) -> CliStatus {
     let Some(target) = parse_arch_bytes(arch) else {
-        return false;
+        return CliStatus::Usage;
     };
     let Some(code) = os.read_file(input) else {
-        return false;
+        return CliStatus::IoError;
     };
     let Some(img) = os.compile_aot(&code, target) else {
-        return false;
+        return CliStatus::IoError;
     };
-    os.write_file(output, &img)
+    if os.write_file(output, &img) {
+        CliStatus::Ok
+    } else {
+        CliStatus::IoError
+    }
 }
 
-fn run_execute_image<O: CliOs>(os: &mut O, input: &[u8], hex: &[u8]) -> bool {
+fn run_execute_image<O: CliOs>(os: &mut O, input: &[u8], hex: &[u8]) -> CliStatus {
     let Some(mut mem) = decode_hex_pairs(hex) else {
-        return false;
+        return CliStatus::InvalidHex;
     };
     let Some(bytes) = os.read_file(input) else {
-        return false;
+        return CliStatus::IoError;
     };
     let Some(result) = os.run_image(&bytes, &mut mem) else {
-        return false;
+        return CliStatus::IoError;
     };
     os.print_u64(result);
-    true
+    CliStatus::Ok
 }
 
-pub fn execute_cli<O: CliOs>(os: &mut O, args: &[&[u8]], host_arch: &[u8]) -> bool {
+pub fn execute_cli<O: CliOs>(os: &mut O, args: &[&[u8]], host_arch: &[u8]) -> CliStatus {
     let Some(action) = parse_cli_args(args) else {
-        return false;
+        return CliStatus::Usage;
     };
     match action {
         CliAction::Help => {
             os.print_usage();
-            true
+            CliStatus::Ok
         }
         CliAction::EmitIr => {
             if args.len() < 2 {
-                return false;
+                return CliStatus::Usage;
             }
             let Some(code) = os.read_file(args[1]) else {
-                return false;
+                return CliStatus::IoError;
             };
             let Some(ir) = os.emit_ir(&code) else {
-                return false;
+                return CliStatus::IoError;
             };
             if !os.verify_ir(&ir) {
-                return false;
+                return CliStatus::IoError;
             }
-            os.write_stdout(&ir)
+            if os.write_stdout(&ir) {
+                CliStatus::Ok
+            } else {
+                CliStatus::IoError
+            }
         }
         CliAction::CompileAotHost => {
             if args.len() < 3 {
-                return false;
+                return CliStatus::Usage;
             }
             run_compile_aot(os, args[1], args[2], host_arch)
         }
         CliAction::CompileAotExplicit => {
             if args.len() < 5 {
-                return false;
+                return CliStatus::Usage;
             }
             run_compile_aot(os, args[1], args[2], args[4])
         }
         CliAction::RunNoMem => {
             if args.len() < 2 {
-                return false;
+                return CliStatus::Usage;
             }
             run_execute_image(os, args[1], b"")
         }
         CliAction::RunWithMem => {
             if args.len() < 3 {
-                return false;
+                return CliStatus::Usage;
             }
             run_execute_image(os, args[1], args[2])
         }

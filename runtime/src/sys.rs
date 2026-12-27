@@ -1,7 +1,12 @@
 use crate::{
     exec_image, load_image, unload_image, valid_c_load_args, LoadedImage, Phase, RuntimeOs,
 };
-use core::{ffi::c_void, mem, ptr, slice};
+use core::{
+    ffi::c_void,
+    mem,
+    ptr::{self, NonNull},
+    slice,
+};
 
 #[cfg(feature = "standalone")]
 #[panic_handler]
@@ -47,46 +52,114 @@ unsafe fn sync(base: *mut u8, size: usize) {
     }
 }
 
+struct LinuxMapping {
+    base: NonNull<u8>,
+    len: usize,
+    writable: bool,
+}
+
+impl LinuxMapping {
+    /// # Safety
+    /// If `base` is non-null and `len > 0`, `[base, base + len)` must be an active anonymous
+    /// mapping created by `LinuxOs::mmap_rw` with writability matching `writable`.
+    unsafe fn from_raw_parts(base: *mut u8, len: usize, writable: bool) -> Option<Self> {
+        if len == 0 {
+            return None;
+        }
+        NonNull::new(base).map(|base| Self {
+            base,
+            len,
+            writable,
+        })
+    }
+}
+
+struct LinuxExecArgs {
+    data: *mut c_void,
+    len: usize,
+    env: *const Env,
+}
+
+impl LinuxExecArgs {
+    /// # Safety
+    /// The executed image must contain trusted native code valid for `(data, len, env)`, and all
+    /// memory, helper, and table pointers reachable by that code must remain valid for the call.
+    unsafe fn new(data: *mut c_void, len: usize, env: *const Env) -> Self {
+        Self { data, len, env }
+    }
+}
+
 struct LinuxOs;
 
 impl RuntimeOs for LinuxOs {
+    type Mapping = LinuxMapping;
+    type ExecArgs = LinuxExecArgs;
+
     fn page_size(&self) -> usize {
         unsafe { getpagesize() as usize }
     }
-    fn mmap_rw(&mut self, len: usize) -> usize {
-        unsafe { mmap(ptr::null_mut(), len, 3, 0x22, -1, 0) as usize }
+    fn mmap_rw(&mut self, len: usize) -> Option<LinuxMapping> {
+        if len == 0 {
+            return None;
+        }
+        let p = unsafe { mmap(ptr::null_mut(), len, 3, 0x22, -1, 0) };
+        if p as usize == usize::MAX {
+            return None;
+        }
+        NonNull::new(p).map(|base| LinuxMapping {
+            base,
+            len,
+            writable: true,
+        })
     }
-    fn copy_code(&mut self, base: usize, bytes: &[u8], offset: usize, size: usize) {
+    fn copy_code(&mut self, mapping: &mut LinuxMapping, bytes: &[u8], offset: usize, size: usize) {
+        if !mapping.writable || size > mapping.len {
+            return;
+        }
+        let Some(end) = offset.checked_add(size) else {
+            return;
+        };
+        let Some(src) = bytes.get(offset..end) else {
+            return;
+        };
         unsafe {
-            ptr::copy_nonoverlapping(bytes.as_ptr().add(offset), base as *mut u8, size);
+            ptr::copy_nonoverlapping(src.as_ptr(), mapping.base.as_ptr(), size);
         }
     }
-    fn mprotect_rx(&mut self, base: usize, len: usize) -> i32 {
-        unsafe { mprotect(base as *mut u8, len, 5) }
+    fn mprotect_rx(&mut self, mapping: &mut LinuxMapping, len: usize) -> i32 {
+        if len != mapping.len {
+            return -1;
+        }
+        let rc = unsafe { mprotect(mapping.base.as_ptr(), mapping.len, 5) };
+        if rc == 0 {
+            mapping.writable = false;
+        }
+        rc
     }
-    fn sync_icache(&mut self, _base: usize, _size: usize) {
+    fn sync_icache(&mut self, mapping: &LinuxMapping, size: usize) {
+        if size > mapping.len {
+            return;
+        }
         #[cfg(target_arch = "aarch64")]
         unsafe {
-            sync(_base as *mut u8, _size);
+            sync(mapping.base.as_ptr(), size);
         }
+        #[cfg(not(target_arch = "aarch64"))]
+        let _ = (mapping, size);
     }
-    fn munmap(&mut self, base: usize, len: usize) -> i32 {
-        unsafe { munmap(base as *mut u8, len) }
+    fn munmap(&mut self, mapping: LinuxMapping, _len: usize) -> i32 {
+        unsafe { munmap(mapping.base.as_ptr(), mapping.len) }
     }
-    fn exec_entry(
-        &mut self,
-        base: usize,
-        entry: usize,
-        data: usize,
-        len: usize,
-        env: usize,
-    ) -> u64 {
+    fn exec_entry(&mut self, mapping: &LinuxMapping, entry: usize, args: LinuxExecArgs) -> u64 {
+        if mapping.writable || entry >= mapping.len {
+            return 0;
+        }
         unsafe {
             let f: unsafe extern "C" fn(*mut c_void, usize, *const Env) -> u64 =
-                mem::transmute((base as *const u8).add(entry));
+                mem::transmute(mapping.base.as_ptr().add(entry));
             #[cfg(target_arch = "aarch64")]
             core::arch::asm!("isb");
-            f(data as *mut c_void, len, env as *const Env)
+            f(args.data, args.len, args.env)
         }
     }
 }
@@ -116,8 +189,9 @@ impl Image {
         let arch = 1;
         let mut os = LinuxOs;
         let loaded = load_image(&mut os, bytes, arch, max)?;
+        let mapping = loaded.mapping?;
         Some(Self {
-            base: loaded.base as *mut u8,
+            base: mapping.base.as_ptr(),
             mapped: loaded.mapped,
             entry: loaded.entry,
             phase: loaded.phase,
@@ -128,17 +202,17 @@ impl Image {
 impl Drop for Image {
     fn drop(&mut self) {
         let mut os = LinuxOs;
+        let phase = mem::replace(&mut self.phase, Phase::Unmapped);
+        let base = mem::replace(&mut self.base, ptr::null_mut());
+        let mapped = mem::replace(&mut self.mapped, 0);
+        let entry = mem::replace(&mut self.entry, 0);
         let current = LoadedImage {
-            base: self.base as usize,
-            mapped: self.mapped,
-            entry: self.entry,
-            phase: mem::replace(&mut self.phase, Phase::Unmapped),
+            mapping: unsafe { LinuxMapping::from_raw_parts(base, mapped, false) },
+            mapped,
+            entry,
+            phase,
         };
-        let cleared = unload_image(&mut os, current);
-        self.base = cleared.base as *mut u8;
-        self.mapped = cleared.mapped;
-        self.entry = cleared.entry;
-        self.phase = cleared.phase;
+        let _ = unload_image(&mut os, current);
     }
 }
 
@@ -179,12 +253,13 @@ pub unsafe extern "C" fn llvmbpf_rt_exec(
     let mut os = LinuxOs;
     let phase = image.phase;
     let view = LoadedImage {
-        base: image.base as usize,
+        mapping: unsafe { LinuxMapping::from_raw_parts(image.base, image.mapped, false) },
         mapped: image.mapped,
         entry: image.entry,
         phase,
     };
-    exec_image(&mut os, &view, data as usize, len, env as usize)
+    let args = unsafe { LinuxExecArgs::new(data, len, env) };
+    exec_image(&mut os, &view, args)
 }
 
 /// # Safety

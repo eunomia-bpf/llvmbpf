@@ -29,8 +29,79 @@ noncomputable section
 
 namespace llvmbpf_conformance_plugin
 
+/-- [llvmbpf_conformance_plugin::logic::{impl core::clone::Clone for llvmbpf_conformance_plugin::logic::PluginResult}::clone]:
+    Source: 'plugin/src/logic.rs', lines 5:9-5:14
+    Visibility: public -/
+def logic.PluginResult.Insts.CoreCloneClone.clone
+  (self : logic.PluginResult) : RustM logic.PluginResult := do
+  ok self
+
+/-- Trait implementation: [llvmbpf_conformance_plugin::logic::{impl core::clone::Clone for llvmbpf_conformance_plugin::logic::PluginResult}]
+    Source: 'plugin/src/logic.rs', lines 5:9-5:14 -/
+@[reducible]
+impl_def logic.PluginResult.Insts.CoreCloneClone : core.clone.Clone
+  logic.PluginResult := {
+  clone := logic.PluginResult.Insts.CoreCloneClone.clone
+  clone_from := core.clone.Clone.clone_from.default
+    logic.PluginResult.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [llvmbpf_conformance_plugin::logic::{impl core::marker::Copy for llvmbpf_conformance_plugin::logic::PluginResult}]
+    Source: 'plugin/src/logic.rs', lines 5:16-5:20 -/
+@[reducible]
+def logic.PluginResult.Insts.CoreMarkerCopy : core.marker.Copy
+  logic.PluginResult := {
+  cloneCloneInst := logic.PluginResult.Insts.CoreCloneClone
+}
+
+/-- [llvmbpf_conformance_plugin::logic::{impl core::cmp::PartialEq<llvmbpf_conformance_plugin::logic::PluginResult> for llvmbpf_conformance_plugin::logic::PluginResult}::eq]:
+    Source: 'plugin/src/logic.rs', lines 5:22-5:31
+    Visibility: public -/
+def logic.PluginResult.Insts.CoreCmpPartialEqPluginResult.eq
+  (self : logic.PluginResult) (other : logic.PluginResult) : RustM Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  if self1 = other1
+  then
+    match self with
+    | logic.PluginResult.Exit __self_0 =>
+      match other with
+      | logic.PluginResult.Exit __arg1_0 =>
+        core.I32.Insts.CoreCmpPartialEqI32.eq __self_0 __arg1_0
+      | logic.PluginResult.InvalidHex => ok true
+      | logic.PluginResult.CompileFailed => ok true
+      | logic.PluginResult.LoadFailed => ok true
+    | logic.PluginResult.InvalidHex => ok true
+    | logic.PluginResult.CompileFailed => ok true
+    | logic.PluginResult.LoadFailed => ok true
+  else ok false
+
+/-- Trait implementation: [llvmbpf_conformance_plugin::logic::{impl core::cmp::PartialEq<llvmbpf_conformance_plugin::logic::PluginResult> for llvmbpf_conformance_plugin::logic::PluginResult}]
+    Source: 'plugin/src/logic.rs', lines 5:22-5:31 -/
+@[reducible]
+impl_def logic.PluginResult.Insts.CoreCmpPartialEqPluginResult :
+  core.cmp.PartialEq logic.PluginResult logic.PluginResult := {
+  eq := logic.PluginResult.Insts.CoreCmpPartialEqPluginResult.eq
+  ne := core.cmp.PartialEq.ne.default
+    logic.PluginResult.Insts.CoreCmpPartialEqPluginResult
+}
+
+/-- Trait implementation: [llvmbpf_conformance_plugin::logic::{impl core::marker::StructuralPartialEq for llvmbpf_conformance_plugin::logic::PluginResult}]
+    Source: 'plugin/src/logic.rs', lines 5:22-5:31 -/
+@[reducible]
+def logic.PluginResult.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq logic.PluginResult := {
+}
+
+/-- Trait implementation: [llvmbpf_conformance_plugin::logic::{impl core::cmp::Eq for llvmbpf_conformance_plugin::logic::PluginResult}]
+    Source: 'plugin/src/logic.rs', lines 5:33-5:35 -/
+@[reducible]
+def logic.PluginResult.Insts.CoreCmpEq : core.cmp.Eq logic.PluginResult := {
+  PartialEqInst := logic.PluginResult.Insts.CoreCmpPartialEqPluginResult
+}
+
 /-- [llvmbpf_conformance_plugin::logic::is_ws]:
-    Source: 'plugin/src/logic.rs', lines 5:0-7:1 -/
+    Source: 'plugin/src/logic.rs', lines 14:0-16:1 -/
 def logic.is_ws (b : Std.U8) : RustM Bool := do
   if b = 32#u8
   then ok true
@@ -45,7 +116,7 @@ def logic.is_ws (b : Std.U8) : RustM Bool := do
            else ok (b = 12#u8)
 
 /-- [llvmbpf_conformance_plugin::logic::hex_nibble]:
-    Source: 'plugin/src/logic.rs', lines 9:0-19:1 -/
+    Source: 'plugin/src/logic.rs', lines 18:0-28:1 -/
 def logic.hex_nibble (b : Std.U8) : RustM (core.option.Option Std.U8) := do
   let b1 ←
     if 48#u8 <= b
@@ -82,8 +153,74 @@ def logic.hex_nibble (b : Std.U8) : RustM (core.option.Option Std.U8) := do
         ok (core.option.Option.Some i1)
       else ok core.option.Option.None
 
+/-- [llvmbpf_conformance_plugin::logic::parse_hex_u8]: loop body 0:
+    Source: 'plugin/src/logic.rs', lines 40:4-52:5 -/
+@[rust_loop_body]
+def logic.parse_hex_u8_loop.body
+  (input : Slice Std.U8) («end» : Std.Usize) (i : Std.Usize) (val : Std.U8)
+  (ok1 : Bool) :
+  RustM (ControlFlow (Std.Usize × Std.U8 × Bool) (Std.U8 × Bool))
+  := do
+  if ok1
+  then
+    if i < «end»
+    then
+      let i1 ← Slice.index_usize input i
+      let o ← logic.hex_nibble i1
+      let (val1, ok2) ←
+        match o with
+        | core.option.Option.None => ok (val, false)
+        | core.option.Option.Some d =>
+          if val > 15#u8
+          then ok (val, false)
+          else
+            do
+            let i2 ← val <<< 4#i32
+            let val2 ← lift (i2 ||| d)
+            ok (val2, ok1)
+      let i2 ← i + 1#usize
+      ok (cont (i2, val1, ok2))
+    else ok (done (val, ok1))
+  else ok (done (val, ok1))
+
+/-- [llvmbpf_conformance_plugin::logic::parse_hex_u8]: loop 0:
+    Source: 'plugin/src/logic.rs', lines 40:4-52:5 -/
+@[rust_loop]
+def logic.parse_hex_u8_loop
+  (input : Slice Std.U8) («end» : Std.Usize) (i : Std.Usize) (val : Std.U8)
+  (ok1 : Bool) :
+  RustM (Std.U8 × Bool)
+  := do
+  loop
+    (fun (i1, val1, ok2) => logic.parse_hex_u8_loop.body input «end» i1 val1
+      ok2)
+    (i, val, ok1)
+
+/-- [llvmbpf_conformance_plugin::logic::parse_hex_u8]:
+    Source: 'plugin/src/logic.rs', lines 30:0-58:1 -/
+def logic.parse_hex_u8
+  (input : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  RustM (core.option.Option Std.U8)
+  := do
+  let i ←
+    if start < «end»
+    then
+      do
+      let i1 ← Slice.index_usize input start
+      if i1 = 43#u8
+      then start + 1#usize
+      else ok start
+    else ok start
+  if i >= «end»
+  then ok core.option.Option.None
+  else
+    let (val, ok1) ← logic.parse_hex_u8_loop input «end» i 0#u8 true
+    if ok1
+    then ok (core.option.Option.Some val)
+    else ok core.option.Option.None
+
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop body 1:
-    Source: 'plugin/src/logic.rs', lines 26:8-28:9
+    Source: 'plugin/src/logic.rs', lines 65:8-67:9
     Visibility: public -/
 @[rust_loop_body]
 def logic.decode_ws_hex_loop0_loop0.body
@@ -102,7 +239,7 @@ def logic.decode_ws_hex_loop0_loop0.body
   else ok (done i)
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop 1:
-    Source: 'plugin/src/logic.rs', lines 26:8-28:9
+    Source: 'plugin/src/logic.rs', lines 65:8-67:9
     Visibility: public -/
 @[rust_loop]
 def logic.decode_ws_hex_loop0_loop0
@@ -112,7 +249,7 @@ def logic.decode_ws_hex_loop0_loop0
     i
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop body 2:
-    Source: 'plugin/src/logic.rs', lines 31:12-33:13
+    Source: 'plugin/src/logic.rs', lines 70:12-72:13
     Visibility: public -/
 @[rust_loop_body]
 def logic.decode_ws_hex_loop0_loop1.body
@@ -131,7 +268,7 @@ def logic.decode_ws_hex_loop0_loop1.body
   else ok (done i)
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop 2:
-    Source: 'plugin/src/logic.rs', lines 31:12-33:13
+    Source: 'plugin/src/logic.rs', lines 70:12-72:13
     Visibility: public -/
 @[rust_loop]
 def logic.decode_ws_hex_loop0_loop1
@@ -141,7 +278,7 @@ def logic.decode_ws_hex_loop0_loop1
     i
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop body 0:
-    Source: 'plugin/src/logic.rs', lines 25:4-50:5
+    Source: 'plugin/src/logic.rs', lines 64:4-79:5
     Visibility: public -/
 @[rust_loop_body]
 def logic.decode_ws_hex_loop0.body
@@ -160,41 +297,18 @@ def logic.decode_ws_hex_loop0.body
       if i2 < i3
       then
         let i4 ← logic.decode_ws_hex_loop0_loop1 input i2
-        let tok_len ← i4 - i2
-        if tok_len = 1#usize
-        then
-          let i5 ← Slice.index_usize input i2
-          let o ← logic.hex_nibble i5
-          match o with
-          | core.option.Option.None => ok (cont (out, i4, false))
-          | core.option.Option.Some v =>
-            let out1 ← alloc.vec.Vec.push out v
-            ok (cont (out1, i4, ok1))
-        else
-          if tok_len = 2#usize
-          then
-            let i5 ← Slice.index_usize input i2
-            let o ← logic.hex_nibble i5
-            let i6 ← i2 + 1#usize
-            let i7 ← Slice.index_usize input i6
-            let o1 ← logic.hex_nibble i7
-            match o with
-            | core.option.Option.None => ok (cont (out, i4, false))
-            | core.option.Option.Some hi =>
-              match o1 with
-              | core.option.Option.None => ok (cont (out, i4, false))
-              | core.option.Option.Some lo =>
-                let i8 ← hi <<< 4#i32
-                let i9 ← lift (i8 ||| lo)
-                let out1 ← alloc.vec.Vec.push out i9
-                ok (cont (out1, i4, ok1))
-          else ok (cont (out, i4, false))
+        let o ← logic.parse_hex_u8 input i2 i4
+        match o with
+        | core.option.Option.None => ok (cont (out, i4, false))
+        | core.option.Option.Some v =>
+          let out1 ← alloc.vec.Vec.push out v
+          ok (cont (out1, i4, ok1))
       else ok (cont (out, i2, ok1))
     else ok (done (out, ok1))
   else ok (done (out, ok1))
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]: loop 0:
-    Source: 'plugin/src/logic.rs', lines 25:4-50:5
+    Source: 'plugin/src/logic.rs', lines 64:4-79:5
     Visibility: public -/
 @[rust_loop]
 def logic.decode_ws_hex_loop0
@@ -207,7 +321,7 @@ def logic.decode_ws_hex_loop0
     (out, i, ok1)
 
 /-- [llvmbpf_conformance_plugin::logic::decode_ws_hex]:
-    Source: 'plugin/src/logic.rs', lines 21:0-56:1
+    Source: 'plugin/src/logic.rs', lines 60:0-85:1
     Visibility: public -/
 def logic.decode_ws_hex
   (input : Slice Std.U8) :
@@ -220,7 +334,7 @@ def logic.decode_ws_hex
   else ok core.option.Option.None
 
 /-- [llvmbpf_conformance_plugin::logic::execute_plugin]: loop body 0:
-    Source: 'plugin/src/logic.rs', lines 75:8-78:9
+    Source: 'plugin/src/logic.rs', lines 104:8-107:9
     Visibility: public -/
 @[rust_loop_body]
 def logic.execute_plugin_loop.body
@@ -238,7 +352,7 @@ def logic.execute_plugin_loop.body
   else ok (done copy)
 
 /-- [llvmbpf_conformance_plugin::logic::execute_plugin]: loop 0:
-    Source: 'plugin/src/logic.rs', lines 75:8-78:9
+    Source: 'plugin/src/logic.rs', lines 104:8-107:9
     Visibility: public -/
 @[rust_loop]
 def logic.execute_plugin_loop
@@ -250,95 +364,66 @@ def logic.execute_plugin_loop
     (copy, i)
 
 /-- [llvmbpf_conformance_plugin::logic::execute_plugin]:
-    Source: 'plugin/src/logic.rs', lines 65:0-93:1
+    Source: 'plugin/src/logic.rs', lines 94:0-130:1
     Visibility: public -/
 def logic.execute_plugin
   {O : Type _} (PluginOsInst : logic.PluginOs O) (os : O) (is_aarch64 : Bool)
   (has_qemu : Bool) (stdin_bytes : Slice Std.U8) (arg_bytes : Slice Std.U8) :
-  RustM ((core.option.Option Std.I32) × O)
+  RustM (logic.PluginResult × O)
   := do
   if is_aarch64
   then
     let copy ← alloc.vec.Vec.new Std.U8
     let image ← logic.execute_plugin_loop stdin_bytes copy 0#usize
     let o ← logic.decode_ws_hex arg_bytes
-    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
+    match o with
+    | core.option.Option.None => ok (logic.PluginResult.InvalidHex, os)
+    | core.option.Option.Some memory =>
       let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref image
       let (s1, _) ←
-        alloc.vec.Vec.Insts.CoreOpsDerefDerefMutSlice.deref_mut val
+        alloc.vec.Vec.Insts.CoreOpsDerefDerefMutSlice.deref_mut memory
       let (o1, os1, _) ← PluginOsInst.run_native os s s1
-      let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let os2 ← PluginOsInst.print_hex os1 val1
-        ok (core.option.Option.Some 0#i32, os2)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let o2 ←
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            Std.I32 residual
-        ok (o2, os1)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let o1 ←
-        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-          Std.I32 residual
-      ok (o1, os)
+      match o1 with
+      | core.option.Option.None => ok (logic.PluginResult.LoadFailed, os1)
+      | core.option.Option.Some result =>
+        let os2 ← PluginOsInst.print_hex os1 result
+        ok (logic.PluginResult.Exit 0#i32, os2)
   else
     let o ← logic.decode_ws_hex stdin_bytes
-    let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
+    match o with
+    | core.option.Option.None => ok (logic.PluginResult.InvalidHex, os)
+    | core.option.Option.Some bytes =>
       let arch ← if has_qemu
                    then ok 2#u16
                    else ok 1#u16
-      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref val
+      let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref bytes
       let (o1, os1) ← PluginOsInst.compile_aot os s arch
-      let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
+      match o1 with
+      | core.option.Option.None => ok (logic.PluginResult.CompileFailed, os1)
+      | core.option.Option.Some img =>
         if has_qemu
         then
-          let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref val1
+          let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref img
           let (i, os2) ← PluginOsInst.exec_qemu os1 s1 arg_bytes
-          ok (core.option.Option.Some i, os2)
+          ok (logic.PluginResult.Exit i, os2)
         else
           let o2 ← logic.decode_ws_hex arg_bytes
-          let cf2 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o2
-          match cf2 with
-          | core.ops.control_flow.ControlFlow.Continue val2 =>
-            let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref val1
+          match o2 with
+          | core.option.Option.None => ok (logic.PluginResult.InvalidHex, os1)
+          | core.option.Option.Some memory =>
+            let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref img
             let (s2, _) ←
-              alloc.vec.Vec.Insts.CoreOpsDerefDerefMutSlice.deref_mut val2
+              alloc.vec.Vec.Insts.CoreOpsDerefDerefMutSlice.deref_mut memory
             let (o3, os2, _) ← PluginOsInst.run_native os1 s1 s2
-            let cf3 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o3
-            match cf3 with
-            | core.ops.control_flow.ControlFlow.Continue val3 =>
-              let os3 ← PluginOsInst.print_hex os2 val3
-              ok (core.option.Option.Some 0#i32, os3)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let o4 ←
-                core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                  Std.I32 residual
-              ok (o4, os2)
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let o3 ←
-              core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-                Std.I32 residual
-            ok (o3, os1)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let o2 ←
-          core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-            Std.I32 residual
-        ok (o2, os1)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let o1 ←
-        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-          Std.I32 residual
-      ok (o1, os)
+            match o3 with
+            | core.option.Option.None =>
+              ok (logic.PluginResult.LoadFailed, os2)
+            | core.option.Option.Some result =>
+              let os3 ← PluginOsInst.print_hex os2 result
+              ok (logic.PluginResult.Exit 0#i32, os3)
 
 /-- [llvmbpf_conformance_plugin::main]:
-    Source: 'plugin/src/main.rs', lines 85:0-85:12 -/
+    Source: 'plugin/src/main.rs', lines 140:0-140:12 -/
 def main : RustM Unit := do
   ok ()
 

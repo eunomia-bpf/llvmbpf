@@ -9044,10 +9044,12 @@ def pipeline.run_aot_pipeline
   else ok (core.option.Option.None, os3)
 
 /-- [llvmbpf_compiler::pipeline::emit_object_with]:
-    Source: 'compiler/src/pipeline.rs', lines 130:0-163:1
+    Source: 'compiler/src/pipeline.rs', lines 134:0-164:1
     Visibility: public -/
 def pipeline.emit_object_with
-  {L : Type _} (LlvmBackendInst : pipeline.LlvmBackend L) (llvm : L)
+  {L : Type _} {Clause0_Target : Type _} {Clause0_Ctx : Type _} {Clause0_Module
+  : Type _} {Clause0_Machine : Type _} (LlvmBackendInst : pipeline.LlvmBackend
+  L Clause0_Target Clause0_Ctx Clause0_Module Clause0_Machine) (llvm : L)
   (arch : pipeline.ArchKind) (ir : Slice Std.U8) :
   RustM ((core.option.Option (alloc.vec.Vec Std.U8)) × L)
   := do
@@ -9055,14 +9057,14 @@ def pipeline.emit_object_with
   let cf ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let (ctx, llvm2) ← LlvmBackendInst.create_ctx llvm1
-    if ctx = 0#u64
-    then ok (core.option.Option.None, llvm2)
-    else
-      let (o1, llvm3) ← LlvmBackendInst.parse_ir llvm2 ctx ir
-      match o1 with
+    let (o1, llvm2) ← LlvmBackendInst.create_ctx llvm1
+    let cf1 ← core.option.Option.Insts.CoreOpsTry_traitTry.branch o1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let (o2, llvm3) ← LlvmBackendInst.parse_ir llvm2 val1 ir
+      match o2 with
       | core.option.Option.None =>
-        let llvm4 ← LlvmBackendInst.dispose_ctx llvm3 ctx
+        let llvm4 ← LlvmBackendInst.dispose_ctx llvm3 val1
         ok (core.option.Option.None, llvm4)
       | core.option.Option.Some m =>
         let llvm4 ← LlvmBackendInst.set_target llvm3 m arch
@@ -9071,19 +9073,24 @@ def pipeline.emit_object_with
           | pipeline.ArchKind.X86_64 => ok 6#i32
           | pipeline.ArchKind.AArch64 => ok 0#i32
           | pipeline.ArchKind.RiscV64 => ok 0#i32
-        let (machine, llvm5) ←
+        let (o3, llvm5) ←
           LlvmBackendInst.create_machine llvm4 val arch 3#i32 1#i32 code_model
         let (llvm6, result) ←
-          if machine = 0#u64
-          then ok (llvm5, core.option.Option.None)
-          else
+          match o3 with
+          | core.option.Option.None => ok (llvm5, core.option.Option.None)
+          | core.option.Option.Some machine =>
             do
             let (obj, llvm7) ← LlvmBackendInst.emit_obj llvm5 machine m
             let llvm8 ← LlvmBackendInst.dispose_machine llvm7 machine
             ok (llvm8, obj)
         let llvm7 ← LlvmBackendInst.dispose_module llvm6 m
-        let llvm8 ← LlvmBackendInst.dispose_ctx llvm7 ctx
+        let llvm8 ← LlvmBackendInst.dispose_ctx llvm7 val1
         ok (result, llvm8)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let result ←
+        core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+          (alloc.vec.Vec Std.U8) residual
+      ok (result, llvm2)
   | core.ops.control_flow.ControlFlow.Break residual =>
     let result ←
       core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
@@ -9091,45 +9098,46 @@ def pipeline.emit_object_with
     ok (result, llvm1)
 
 /-- [llvmbpf_compiler::pipeline::probe_llvm_library]: loop body 0:
-    Source: 'compiler/src/pipeline.rs', lines 174:4-184:5
+    Source: 'compiler/src/pipeline.rs', lines 176:4-185:5
     Visibility: public -/
 @[rust_loop_body]
 def pipeline.probe_llvm_library_loop.body
-  {D : Type _} (DlProbeInst : pipeline.DlProbe D) (candidate_count : Std.Usize)
-  (dl : D) (i : Std.Usize) (found : core.option.Option Std.U64) :
-  RustM (ControlFlow (D × Std.Usize × (core.option.Option Std.U64))
-    ((core.option.Option Std.U64) × D))
+  {D : Type _} {Clause0_Handle : Type _} (DlProbeInst : pipeline.DlProbe D
+  Clause0_Handle) (candidate_count : Std.Usize) (dl : D) (i : Std.Usize)
+  (found : core.option.Option Clause0_Handle) :
+  RustM (ControlFlow (D × Std.Usize × (core.option.Option Clause0_Handle))
+    ((core.option.Option Clause0_Handle) × D))
   := do
   let b ← core.option.Option.is_none found
   if b
   then
     if i < candidate_count
     then
-      let (h, dl1) ← DlProbeInst.open_candidate dl i
+      let (o, dl1) ← DlProbeInst.open_candidate dl i
       let (dl2, found1) ←
-        if h != 0#u64
-        then
+        match o with
+        | core.option.Option.None => ok (dl1, found)
+        | core.option.Option.Some h =>
           do
           let (b1, dl3) ← DlProbeInst.has_opaque_pointers dl1 h
           if b1
-          then ok (dl3, core.option.Option.Some h)
+          then ok (dl3, o)
           else let dl4 ← DlProbeInst.close_handle dl3 h
                ok (dl4, found)
-        else ok (dl1, found)
       let i1 ← i + 1#usize
       ok (cont (dl2, i1, found1))
     else ok (done (found, dl))
   else ok (done (found, dl))
 
 /-- [llvmbpf_compiler::pipeline::probe_llvm_library]: loop 0:
-    Source: 'compiler/src/pipeline.rs', lines 174:4-184:5
+    Source: 'compiler/src/pipeline.rs', lines 176:4-185:5
     Visibility: public -/
 @[rust_loop]
 def pipeline.probe_llvm_library_loop
-  {D : Type _} (DlProbeInst : pipeline.DlProbe D) (dl : D)
-  (candidate_count : Std.Usize) (i : Std.Usize)
-  (found : core.option.Option Std.U64) :
-  RustM ((core.option.Option Std.U64) × D)
+  {D : Type _} {Clause0_Handle : Type _} (DlProbeInst : pipeline.DlProbe D
+  Clause0_Handle) (dl : D) (candidate_count : Std.Usize) (i : Std.Usize)
+  (found : core.option.Option Clause0_Handle) :
+  RustM ((core.option.Option Clause0_Handle) × D)
   := do
   loop
     (fun (dl1, i1, found1) => pipeline.probe_llvm_library_loop.body DlProbeInst
@@ -9137,19 +9145,19 @@ def pipeline.probe_llvm_library_loop
     (dl, i, found)
 
 /-- [llvmbpf_compiler::pipeline::probe_llvm_library]:
-    Source: 'compiler/src/pipeline.rs', lines 171:0-186:1
+    Source: 'compiler/src/pipeline.rs', lines 173:0-187:1
     Visibility: public -/
 @[reducible]
 def pipeline.probe_llvm_library
-  {D : Type _} (DlProbeInst : pipeline.DlProbe D) (dl : D)
-  (candidate_count : Std.Usize) :
-  RustM ((core.option.Option Std.U64) × D)
+  {D : Type _} {Clause0_Handle : Type _} (DlProbeInst : pipeline.DlProbe D
+  Clause0_Handle) (dl : D) (candidate_count : Std.Usize) :
+  RustM ((core.option.Option Clause0_Handle) × D)
   := do
   pipeline.probe_llvm_library_loop DlProbeInst dl candidate_count 0#usize
     core.option.Option.None
 
 /-- [llvmbpf_compiler::pipeline::compile_plan]:
-    Source: 'compiler/src/pipeline.rs', lines 188:0-201:1
+    Source: 'compiler/src/pipeline.rs', lines 189:0-202:1
     Visibility: public -/
 def pipeline.compile_plan
   {H : Type _} (ir_emitIrHostInst : ir_emit.IrHost H) (host : H)

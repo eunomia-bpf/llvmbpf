@@ -55,24 +55,27 @@ inductive loader.Event where
 /-- [llvmbpf_runtime::loader::LoadedImage]
     Source: 'runtime/src/loader.rs', lines 93:0-98:1
     Visibility: public -/
-structure loader.LoadedImage where
-  base : Std.Usize
+structure loader.LoadedImage (M : Type _) where
+  mapping : core.option.Option M
   mapped : Std.Usize
   entry : Std.Usize
   phase : loader.Phase
 
 /-- Trait declaration: [llvmbpf_runtime::loader::RuntimeOs]
-    Source: 'runtime/src/loader.rs', lines 100:0-109:1
+    Source: 'runtime/src/loader.rs', lines 100:0-110:1
     Visibility: public -/
-structure loader.RuntimeOs (Self : Type _) where
+structure loader.RuntimeOs (Self : Type _) (Self_Mapping : Type _)
+  (Self_ExecArgs : Type _) where
   page_size : Self → RustM Std.Usize
-  mmap_rw : Self → Std.Usize → RustM (Std.Usize × Self)
-  copy_code : Self → Std.Usize → Slice Std.U8 → Std.Usize → Std.Usize
-    → RustM Self
-  mprotect_rx : Self → Std.Usize → Std.Usize → RustM (Std.I32 × Self)
-  sync_icache : Self → Std.Usize → Std.Usize → RustM Self
-  munmap : Self → Std.Usize → Std.Usize → RustM (Std.I32 × Self)
-  exec_entry : Self → Std.Usize → Std.Usize → Std.Usize → Std.Usize →
-    Std.Usize → RustM (Std.U64 × Self)
+  mmap_rw : Self → Std.Usize → RustM ((core.option.Option Self_Mapping) ×
+    Self)
+  copy_code : Self → Self_Mapping → Slice Std.U8 → Std.Usize →
+    Std.Usize → RustM (Self × Self_Mapping)
+  mprotect_rx : Self → Self_Mapping → Std.Usize → RustM (Std.I32 × Self
+    × Self_Mapping)
+  sync_icache : Self → Self_Mapping → Std.Usize → RustM Self
+  munmap : Self → Self_Mapping → Std.Usize → RustM (Std.I32 × Self)
+  exec_entry : Self → Self_Mapping → Std.Usize → Self_ExecArgs → RustM
+    (Std.U64 × Self)
 
 end llvmbpf_runtime

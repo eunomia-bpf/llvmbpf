@@ -109,22 +109,26 @@ pub fn run_aot_pipeline<O: CompilerOs>(
 }
 
 pub trait LlvmBackend {
-    fn get_target(&mut self, arch: ArchKind) -> Option<u64>;
-    fn create_ctx(&mut self) -> u64;
-    fn parse_ir(&mut self, ctx: u64, ir: &[u8]) -> Option<u64>;
-    fn set_target(&mut self, module: u64, arch: ArchKind);
+    type Target;
+    type Ctx;
+    type Module;
+    type Machine;
+    fn get_target(&mut self, arch: ArchKind) -> Option<Self::Target>;
+    fn create_ctx(&mut self) -> Option<Self::Ctx>;
+    fn parse_ir(&mut self, ctx: &Self::Ctx, ir: &[u8]) -> Option<Self::Module>;
+    fn set_target(&mut self, module: &Self::Module, arch: ArchKind);
     fn create_machine(
         &mut self,
-        target: u64,
+        target: &Self::Target,
         arch: ArchKind,
         opt_level: i32,
         reloc_mode: i32,
         code_model: i32,
-    ) -> u64;
-    fn emit_obj(&mut self, machine: u64, module: u64) -> Option<Vec<u8>>;
-    fn dispose_machine(&mut self, machine: u64);
-    fn dispose_module(&mut self, module: u64);
-    fn dispose_ctx(&mut self, ctx: u64);
+    ) -> Option<Self::Machine>;
+    fn emit_obj(&mut self, machine: &Self::Machine, module: &Self::Module) -> Option<Vec<u8>>;
+    fn dispose_machine(&mut self, machine: Self::Machine);
+    fn dispose_module(&mut self, module: Self::Module);
+    fn dispose_ctx(&mut self, ctx: Self::Ctx);
 }
 
 pub fn emit_object_with<L: LlvmBackend>(
@@ -133,29 +137,26 @@ pub fn emit_object_with<L: LlvmBackend>(
     ir: &[u8],
 ) -> Option<Vec<u8>> {
     let target = llvm.get_target(arch)?;
-    let ctx = llvm.create_ctx();
-    if ctx == 0 {
-        return None;
-    }
-    let module = match llvm.parse_ir(ctx, ir) {
+    let ctx = llvm.create_ctx()?;
+    let module = match llvm.parse_ir(&ctx, ir) {
         Some(m) => m,
         None => {
             llvm.dispose_ctx(ctx);
             return None;
         }
     };
-    llvm.set_target(module, arch);
+    llvm.set_target(&module, arch);
     let code_model = match arch {
         ArchKind::X86_64 => 6,
         ArchKind::AArch64 | ArchKind::RiscV64 => 0,
     };
-    let machine = llvm.create_machine(target, arch, 3, 1, code_model);
-    let result = if machine == 0 {
-        None
-    } else {
-        let obj = llvm.emit_obj(machine, module);
-        llvm.dispose_machine(machine);
-        obj
+    let result = match llvm.create_machine(&target, arch, 3, 1, code_model) {
+        None => None,
+        Some(machine) => {
+            let obj = llvm.emit_obj(&machine, &module);
+            llvm.dispose_machine(machine);
+            obj
+        }
     };
     llvm.dispose_module(module);
     llvm.dispose_ctx(ctx);
@@ -163,18 +164,18 @@ pub fn emit_object_with<L: LlvmBackend>(
 }
 
 pub trait DlProbe {
-    fn open_candidate(&mut self, idx: usize) -> u64;
-    fn has_opaque_pointers(&mut self, handle: u64) -> bool;
-    fn close_handle(&mut self, handle: u64);
+    type Handle;
+    fn open_candidate(&mut self, idx: usize) -> Option<Self::Handle>;
+    fn has_opaque_pointers(&mut self, handle: &Self::Handle) -> bool;
+    fn close_handle(&mut self, handle: Self::Handle);
 }
 
-pub fn probe_llvm_library<D: DlProbe>(dl: &mut D, candidate_count: usize) -> Option<u64> {
+pub fn probe_llvm_library<D: DlProbe>(dl: &mut D, candidate_count: usize) -> Option<D::Handle> {
     let mut i = 0;
     let mut found = None;
     while found.is_none() && i < candidate_count {
-        let h = dl.open_candidate(i);
-        if h != 0 {
-            if dl.has_opaque_pointers(h) {
+        if let Some(h) = dl.open_candidate(i) {
+            if dl.has_opaque_pointers(&h) {
                 found = Some(h);
             } else {
                 dl.close_handle(h);

@@ -1,4 +1,4 @@
-import VerifiedBpf.RuntimeLoaderProofs
+import VerifiedBpf.SortDedupProofs
 import LlvmbpfCli.Extraction
 import LlvmbpfConformancePlugin.Extraction
 
@@ -474,31 +474,31 @@ theorem run_aot_pipeline_always_cleans_up (s : CompilerLog) (arch : Std.U16)
       rcases ok_injective h with ⟨rfl, rfl⟩
       exact ⟨rfl, fun _ _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩⟩
 
--- Trace-recording LlvmBackend enforcing BOTH zero handle leaks (including ctx == 0) AND strict disposal order
--- (dispose_machine BEFORE dispose_module BEFORE dispose_ctx: violating order fails with panic!).
+-- Trace-recording LlvmBackend enforcing BOTH zero handle leaks (with abstract Option handles) AND
+-- strict disposal order (dispose_machine BEFORE dispose_module BEFORE dispose_ctx: violating order fails with panic!).
 structure LlvmHandles where
-  target : core.option.Option Std.U64
-  ctxPtr : Std.U64
-  parsedMod : core.option.Option Std.U64
-  machinePtr : Std.U64
+  target : core.option.Option Unit
+  ctxOk : Bool
+  parsedMod : core.option.Option Unit
+  machineOk : Bool
   objRes : core.option.Option (CoreModels.alloc.vec.Vec Std.U8)
   liveCtx : Nat
   liveMod : Nat
   liveMachine : Nat
 
-def llvmHandlesInst : pipeline.LlvmBackend LlvmHandles where
+def llvmHandlesInst : pipeline.LlvmBackend LlvmHandles Unit Unit Unit Unit where
   get_target s _ := ok (s.target, s)
   create_ctx s :=
-    if s.ctxPtr = 0#u64 then ok (0#u64, s)
-    else ok (s.ctxPtr, { s with liveCtx := s.liveCtx + 1 })
+    if s.ctxOk then ok (Some (), { s with liveCtx := s.liveCtx + 1 })
+    else ok (None, s)
   parse_ir s _ _ :=
     match s.parsedMod with
     | none => ok (None, s)
     | some m => ok (Some m, { s with liveMod := s.liveMod + 1 })
   set_target s _ _ := ok s
   create_machine s _ _ _ _ _ :=
-    if s.machinePtr = 0#u64 then ok (0#u64, s)
-    else ok (s.machinePtr, { s with liveMachine := s.liveMachine + 1 })
+    if s.machineOk then ok (Some (), { s with liveMachine := s.liveMachine + 1 })
+    else ok (None, s)
   emit_obj s _ _ := ok (s.objRes, s)
   dispose_machine s _ := ok { s with liveMachine := s.liveMachine - 1 }
   dispose_module s _ :=
@@ -517,39 +517,45 @@ theorem emit_object_with_zero_leaks_and_order (s : LlvmHandles) (arch : pipeline
     simp [ht, hm0, hmac0, CoreModels.core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
       CoreModels.core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual]
   | some t =>
-    by_cases hctx : s.ctxPtr = 0#u64
-    · simp [hctx, hm0, hmac0, CoreModels.core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch]
-    · cases hm : s.parsedMod with
+    cases hctx : s.ctxOk with
+    | false =>
+      simp [ht, hctx, hm0, hmac0, CoreModels.core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch,
+        CoreModels.core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual]
+    | true =>
+      cases hm : s.parsedMod with
       | none =>
         simp [ht, hctx, hm, hm0, hmac0, CoreModels.core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch]
       | some m =>
-        by_cases hmp : s.machinePtr = 0#u64
-        · cases arch <;>
+        cases hmp : s.machineOk with
+        | false =>
+          cases arch <;>
             simp [ht, hctx, hm, hmp, hm0, hmac0, CoreModels.core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch]
-        · cases arch <;>
+        | true =>
+          cases arch <;>
             simp [ht, hctx, hm, hmp, hm0, hmac0, CoreModels.core.option.Option.Insts.CoreOpsTry_traitTryTOptionInfallible.branch]
 
--- REAL inductive zero-leak proof for probe_llvm_library over ARBITRARY candidate_count!
+-- Inductive zero-leak proof for probe_llvm_library over ARBITRARY candidate_count with abstract Option handles!
 structure DlHandles where
-  openHandle : Std.Usize → Std.U64
+  openHandle : Std.Usize → core.option.Option Std.U64
   opaqueOk : Std.U64 → Bool
   liveHandles : Nat
 
-def dlHandlesInst : pipeline.DlProbe DlHandles where
+def dlHandlesInst : pipeline.DlProbe DlHandles Std.U64 where
   open_candidate s i :=
-    let h := s.openHandle i
-    if h = 0#u64 then ok (0#u64, s) else ok (h, { s with liveHandles := s.liveHandles + 1 })
+    match s.openHandle i with
+    | none => ok (None, s)
+    | some h => ok (Some h, { s with liveHandles := s.liveHandles + 1 })
   has_opaque_pointers s h := ok (s.opaqueOk h, s)
   close_handle s _ := ok { s with liveHandles := s.liveHandles - 1 }
 
 private theorem probe_llvm_library_loop_zero_leaks (candidate_count : Std.Usize) :
     ∀ k (dl : DlHandles) (i : Std.Usize) (found : core.option.Option Std.U64),
       i.val ≤ candidate_count.val → candidate_count.val - i.val = k →
-      (∀ h0, found = Some h0 → h0 ≠ 0#u64 ∧ dl.opaqueOk h0 = true) →
+      (∀ h0, found = Some h0 → dl.opaqueOk h0 = true) →
       pipeline.probe_llvm_library_loop dlHandlesInst dl candidate_count i found ⦃ res =>
         (res.1 = None → found = None ∧ res.2.liveHandles = dl.liveHandles) ∧
         (∀ h, res.1 = Some h →
-          h ≠ 0#u64 ∧ dl.opaqueOk h = true ∧
+          dl.opaqueOk h = true ∧
           (found = None → res.2.liveHandles = dl.liveHandles + 1) ∧
           (∀ h0, found = Some h0 → res.2.liveHandles = dl.liveHandles)) ⦄ := by
   intro k
@@ -562,120 +568,83 @@ private theorem probe_llvm_library_loop_zero_leaks (candidate_count : Std.Usize)
     cases found with
     | none => simp [pipeline.probe_llvm_library_loop.body, CoreModels.core.option.Option.is_none, CoreModels.core.option.Option.is_some, hge]
     | some h0 =>
-      have ⟨hne, hop⟩ := hinv h0 rfl
-      have hne' : h0.val ≠ 0 := fun h => hne (by scalar_tac)
+      have hop := hinv h0 rfl
       simp [pipeline.probe_llvm_library_loop.body, CoreModels.core.option.Option.is_none,
-        CoreModels.core.option.Option.is_some, hne', hop]
+        CoreModels.core.option.Option.is_some, hop]
   | succ k ih =>
     intro dl i found hle hk hinv
     unfold pipeline.probe_llvm_library_loop
     rw [loop.eq_def]
     cases found with
     | some h0 =>
-      have ⟨hne, hop⟩ := hinv h0 rfl
-      have hne' : h0.val ≠ 0 := fun h => hne (by scalar_tac)
+      have hop := hinv h0 rfl
       simp [pipeline.probe_llvm_library_loop.body, CoreModels.core.option.Option.is_none,
-        CoreModels.core.option.Option.is_some, hne', hop]
+        CoreModels.core.option.Option.is_some, hop]
     | none =>
       have hlt : i < candidate_count := by scalar_tac
       have hbody : pipeline.probe_llvm_library_loop.body dlHandlesInst candidate_count dl i None ⦃ cf =>
           ∃ dl1 i1 f1, cf = .cont (dl1, i1, f1) ∧ i1.val = i.val + 1 ∧
             dl1.openHandle = dl.openHandle ∧ dl1.opaqueOk = dl.opaqueOk ∧
             (f1 = None → dl1.liveHandles = dl.liveHandles) ∧
-            (∀ h0, f1 = Some h0 → h0 ≠ 0#u64 ∧ dl.opaqueOk h0 = true ∧ dl1.liveHandles = dl.liveHandles + 1) ⦄ := by
-        unfold pipeline.probe_llvm_library_loop.body
-        simp only [CoreModels.core.option.Option.is_none, CoreModels.core.option.Option.is_some,
-          ite_true, hlt, bind_ok]
+            (∀ h0, f1 = Some h0 → dl.opaqueOk h0 = true ∧ dl1.liveHandles = dl.liveHandles + 1) ⦄ := by
         have hi1_spec : (i + 1#usize : RustM Std.Usize) ⦃ i1 => i1.val = i.val + 1 ⦄ := by step; scalar_tac
-        by_cases hh0 : dl.openHandle i = 0#u64
-        · have hopc : dlHandlesInst.open_candidate dl i ⦃ p => p = (0#u64, dl) ⦄ := by
-            simp [dlHandlesInst, hh0]
-          apply spec_bind hopc; rintro ⟨h, dl1⟩ hp; cases hp
-          have hbr0 : (if (0#u64 != 0#u64) = true then (do
-              let (b1, dl3) ← dlHandlesInst.has_opaque_pointers dl 0#u64
-              if b1 = true then ok (dl3, Some 0#u64)
-              else do let dl4 ← dlHandlesInst.close_handle dl3 0#u64; ok (dl4, none))
-            else ok (dl, (none : core.option.Option U64))) ⦃ p => p = (dl, none) ⦄ := (spec_ok _).mpr rfl
-          change ((if (0#u64 != 0#u64) = true then _ else _) >>= _) ⦃ _ ⦄
-          apply spec_bind hbr0; rintro ⟨dl2, f1⟩ hp; cases hp
-          change ((i + 1#usize) >>= _) ⦃ _ ⦄
+        cases hopen : dl.openHandle i with
+        | none =>
+          have hstep : pipeline.probe_llvm_library_loop.body dlHandlesInst candidate_count dl i None =
+              (do let i1 ← i + 1#usize; ok (.cont (dl, i1, None))) := by
+            simp [pipeline.probe_llvm_library_loop.body, CoreModels.core.option.Option.is_none,
+              CoreModels.core.option.Option.is_some, hlt, dlHandlesInst, hopen]
+          rw [hstep]
           apply spec_bind hi1_spec; intro i1 hi1
           apply (spec_ok _).mpr
-          exact ⟨dl, i1, None, rfl, hi1, rfl, rfl, fun _ => rfl, (fun _ hc => by cases hc)⟩
-        · have hopc : dlHandlesInst.open_candidate dl i ⦃ p =>
-              p = (dl.openHandle i, { dl with liveHandles := dl.liveHandles + 1 }) ⦄ := by
-            simp [dlHandlesInst, hh0]
-          apply spec_bind hopc; rintro ⟨h, dl1⟩ hp; cases hp
-          change ((if (dl.openHandle i != 0#u64) = true then _ else _) >>= _) ⦃ _ ⦄
-          cases hop : dl.opaqueOk (dl.openHandle i)
-          · have hsub : (if (dl.openHandle i != 0#u64) = true then (do
-                let (b1, dl3) ← dlHandlesInst.has_opaque_pointers { dl with liveHandles := dl.liveHandles + 1 } (dl.openHandle i)
-                if b1 = true then ok (dl3, Some (dl.openHandle i))
-                else do let dl4 ← dlHandlesInst.close_handle dl3 (dl.openHandle i); ok (dl4, none))
-              else ok ({ dl with liveHandles := dl.liveHandles + 1 }, (none : core.option.Option U64))) ⦃ p =>
-                p = ({ dl with liveHandles := dl.liveHandles + 1 - 1 }, (None : core.option.Option U64)) ⦄ := by
-              split
-              · have hopq : dlHandlesInst.has_opaque_pointers { dl with liveHandles := dl.liveHandles + 1 } (dl.openHandle i) ⦃ p =>
-                    p = (false, { dl with liveHandles := dl.liveHandles + 1 }) ⦄ := by
-                  simp [dlHandlesInst, hop]
-                apply spec_bind hopq; rintro ⟨b1, dl3⟩ hp; cases hp
-                change ((dlHandlesInst.close_handle { dl with liveHandles := dl.liveHandles + 1 } (dl.openHandle i)) >>= fun dl4 => ok (dl4, none)) ⦃ _ ⦄
-                have hcl : dlHandlesInst.close_handle { dl with liveHandles := dl.liveHandles + 1 } (dl.openHandle i) ⦃ d =>
-                    d = { dl with liveHandles := dl.liveHandles + 1 - 1 } ⦄ := (spec_ok _).mpr rfl
-                apply spec_bind hcl; intro dl4 hdl4; subst hdl4
-                exact (spec_ok _).mpr rfl
-              · rename_i hif; exfalso; exact hif (bne_iff_ne.mpr hh0)
-            apply spec_bind hsub; rintro ⟨dl2, f1⟩ hp; cases hp
-            change ((i + 1#usize) >>= _) ⦃ _ ⦄
+          exact ⟨dl, i1, None, rfl, hi1, rfl, rfl, (fun _ => rfl), (fun _ hc => by cases hc)⟩
+        | some h =>
+          cases hop : dl.opaqueOk h with
+          | false =>
+            have hstep : pipeline.probe_llvm_library_loop.body dlHandlesInst candidate_count dl i None =
+                (do let i1 ← i + 1#usize; ok (.cont (dl, i1, None))) := by
+              simp [pipeline.probe_llvm_library_loop.body, CoreModels.core.option.Option.is_none,
+                CoreModels.core.option.Option.is_some, hlt, dlHandlesInst, hopen, hop]
+            rw [hstep]
             apply spec_bind hi1_spec; intro i1 hi1
             apply (spec_ok _).mpr
-            exact ⟨{ dl with liveHandles := dl.liveHandles + 1 - 1 }, i1, None, rfl, hi1, rfl, rfl,
-              (fun _ => by dsimp only; omega), (fun _ hc => by cases hc)⟩
-          · have hsub : (if (dl.openHandle i != 0#u64) = true then (do
-                let (b1, dl3) ← dlHandlesInst.has_opaque_pointers { dl with liveHandles := dl.liveHandles + 1 } (dl.openHandle i)
-                if b1 = true then ok (dl3, Some (dl.openHandle i))
-                else do let dl4 ← dlHandlesInst.close_handle dl3 (dl.openHandle i); ok (dl4, none))
-              else ok ({ dl with liveHandles := dl.liveHandles + 1 }, (none : core.option.Option U64))) ⦃ p =>
-                p = ({ dl with liveHandles := dl.liveHandles + 1 }, Some (dl.openHandle i)) ⦄ := by
-              split
-              · have hopq : dlHandlesInst.has_opaque_pointers { dl with liveHandles := dl.liveHandles + 1 } (dl.openHandle i) ⦃ p =>
-                    p = (true, { dl with liveHandles := dl.liveHandles + 1 }) ⦄ := by
-                  simp [dlHandlesInst, hop]
-                apply spec_bind hopq; rintro ⟨b1, dl3⟩ hp; cases hp
-                exact (spec_ok _).mpr rfl
-              · rename_i hif; exfalso; exact hif (bne_iff_ne.mpr hh0)
-            apply spec_bind hsub; rintro ⟨dl2, f1⟩ hp; cases hp
-            change ((i + 1#usize) >>= _) ⦃ _ ⦄
+            exact ⟨dl, i1, None, rfl, hi1, rfl, rfl, (fun _ => rfl), (fun _ hc => by cases hc)⟩
+          | true =>
+            have hstep : pipeline.probe_llvm_library_loop.body dlHandlesInst candidate_count dl i None =
+                (do let i1 ← i + 1#usize; ok (.cont ({ dl with liveHandles := dl.liveHandles + 1 }, i1, Some h))) := by
+              simp [pipeline.probe_llvm_library_loop.body, CoreModels.core.option.Option.is_none,
+                CoreModels.core.option.Option.is_some, hlt, dlHandlesInst, hopen, hop]
+            rw [hstep]
             apply spec_bind hi1_spec; intro i1 hi1
             apply (spec_ok _).mpr
-            exact ⟨{ dl with liveHandles := dl.liveHandles + 1 }, i1, Some (dl.openHandle i), rfl, hi1,
-              rfl, rfl, (fun hc => by cases hc), (fun h0 heq => by cases heq; exact ⟨hh0, hop, rfl⟩)⟩
+            exact ⟨{ dl with liveHandles := dl.liveHandles + 1 }, i1, Some h, rfl, hi1, rfl, rfl,
+              (fun hc => by cases hc), (fun h0 heq => by cases heq; exact ⟨hop, rfl⟩)⟩
       apply spec_bind hbody
       rintro _ ⟨dl1, i1, f1, rfl, hi1, _, hop1, hfn, hfs⟩
-      have hinv1 : ∀ h0, f1 = Some h0 → h0 ≠ 0#u64 ∧ dl1.opaqueOk h0 = true := by
-        intro h0 hf; have ⟨a, b, _⟩ := hfs h0 hf; exact ⟨a, by rw [hop1]; exact b⟩
+      have hinv1 : ∀ h0, f1 = Some h0 → dl1.opaqueOk h0 = true := by
+        intro h0 hf; have ⟨b, _⟩ := hfs h0 hf; rw [hop1]; exact b
       apply spec_mono (ih dl1 i1 f1 (by omega) (by omega) hinv1)
       intro res ⟨hn, hs⟩
       refine ⟨fun hres => ?_, fun h hres => ?_⟩
       · have ⟨hf1, hl⟩ := hn hres
         exact ⟨rfl, hl.trans (hfn hf1)⟩
-      · have ⟨h1, h2, h3, h4⟩ := hs h hres
+      · have ⟨h2, h3, h4⟩ := hs h hres
         rw [hop1] at h2
-        refine ⟨h1, h2, fun _ => ?_, fun _ hc => by cases hc⟩
+        refine ⟨h2, fun _ => ?_, fun _ hc => by cases hc⟩
         cases f1 with
         | none => exact (h3 rfl).trans (congrArg (· + 1) (hfn rfl))
-        | some h0 => exact (h4 h0 rfl).trans (hfs h0 rfl).2.2
+        | some h0 => exact (h4 h0 rfl).trans (hfs h0 rfl).2
 
 theorem probe_llvm_library_zero_leaks (dl : DlHandles) (candidate_count : Std.Usize) :
     pipeline.probe_llvm_library dlHandlesInst dl candidate_count ⦃ res =>
       (res.1 = None → res.2.liveHandles = dl.liveHandles) ∧
-      (∀ h, res.1 = Some h → res.2.liveHandles = dl.liveHandles + 1 ∧ h ≠ 0#u64 ∧ dl.opaqueOk h = true) ⦄ := by
+      (∀ h, res.1 = Some h → res.2.liveHandles = dl.liveHandles + 1 ∧ dl.opaqueOk h = true) ⦄ := by
   unfold pipeline.probe_llvm_library
   apply spec_mono (probe_llvm_library_loop_zero_leaks candidate_count candidate_count.val dl 0#usize None (by scalar_tac) (by scalar_tac) (fun _ hc => by cases hc))
   intro res ⟨hn, hs⟩
   exact ⟨fun h => (hn h).2, fun h hres =>
-    let ⟨h1, h2, h3, _⟩ := hs h hres
-    ⟨h3 rfl, h1, h2⟩⟩
+    let ⟨h2, h3, _⟩ := hs h hres
+    ⟨h3 rfl, h2⟩⟩
 
 theorem compile_plan_sound {H : Type} (inst : ir_emit.IrHost H) (host host' : H)
     (bytes entry : Slice Std.U8) (arch : Std.U16) (cfg : ir_emit.EmitConfig)
@@ -1320,7 +1289,7 @@ theorem emit_ir_with_rejects_invalid_entry {H : Type} (inst : ir_emit.IrHost H) 
       CoreModels.alloc.vec.Vec.as_slice, rust_primitives.sequence.seq_to_slice, heq]
   rw [hderef, bind_ok, hbad, bind_ok, ite_eq_right_of_eq_false _ _ (eq_false Bool.false_ne_true), spec_ok]
 
--- O(n log n) in-place heapsort + single-pass dedup theorems!
+-- Length <= 1 base cases (general arbitrary-length heapsort+dedup correctness for sort_dedup_usize is proved in SortDedupProofs.lean).
 theorem sort_dedup_usize_small (list : CoreModels.alloc.vec.Vec Std.Usize) (hle : list.val.length ≤ 1) :
     ir_emit.sort_dedup_usize list = ok list := by
   unfold ir_emit.sort_dedup_usize
@@ -1604,30 +1573,30 @@ theorem cli_emit_ir_verifies_before_stdout (s : CliLog)
     (args : Slice (Slice Std.U8)) (hostArch : Slice Std.U8)
     (hact : logic.parse_cli_args args = ok (Some logic.CliAction.EmitIr))
     (hfail : s.verifyOk = false)
-    (okFlag : Bool) (s' : CliLog)
-    (h : logic.execute_cli cliLogOs s args hostArch = ok (okFlag, s')) :
-    okFlag = false ∧ s'.stdoutWrites = s.stdoutWrites := by
+    (status : logic.CliStatus) (s' : CliLog)
+    (h : logic.execute_cli cliLogOs s args hostArch = ok (status, s')) :
+    status ≠ logic.CliStatus.Ok ∧ s'.stdoutWrites = s.stdoutWrites := by
   unfold logic.execute_cli at h
   rw [hact, bind_ok] at h
   obtain ⟨len, _, h⟩ := bind_ok_inv h
   by_cases hlt : len < 2#usize
-  · simp [hlt] at h; rcases h with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
+  · simp [hlt] at h; rcases h with ⟨rfl, rfl⟩; exact ⟨(fun hc => by cases hc), rfl⟩
   · simp only [hlt, ite_false] at h
     obtain ⟨_, _, h⟩ := bind_ok_inv h
     dsimp only [cliLogOs] at h
     cases hf : s.fileData with
-    | none => simp [hf] at h; rcases h with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
+    | none => simp [hf] at h; rcases h with ⟨rfl, rfl⟩; exact ⟨(fun hc => by cases hc), rfl⟩
     | some code =>
       simp only [hf, bind_ok] at h
       obtain ⟨_, _, h⟩ := bind_ok_inv h
       cases hir : s.irData with
-      | none => simp [hir] at h; rcases h with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
+      | none => simp [hir] at h; rcases h with ⟨rfl, rfl⟩; exact ⟨(fun hc => by cases hc), rfl⟩
       | some ir =>
         simp only [hir] at h
         obtain ⟨_, _, h⟩ := bind_ok_inv h
         simp [hfail] at h
         rcases h with ⟨rfl, rfl⟩
-        exact ⟨rfl, rfl⟩
+        exact ⟨(fun hc => by cases hc), rfl⟩
 
 theorem cli_parse_args_emit_ir (args : Slice (Slice Std.U8))
     (hlen : args.val.length = 2)
@@ -1653,13 +1622,13 @@ theorem cli_parse_args_emit_ir (args : Slice (Slice Std.U8))
 
 theorem cli_run_compile_aot_bad_arch {O : Type} (inst : logic.CliOs O) (os : O)
     (inp out arch : Slice Std.U8) (hbad : logic.parse_arch_bytes arch = ok None) :
-    logic.run_compile_aot inst os inp out arch = ok (false, os) := by
+    logic.run_compile_aot inst os inp out arch = ok (logic.CliStatus.Usage, os) := by
   unfold logic.run_compile_aot
   simp [hbad]
 
 theorem cli_run_execute_bad_hex {O : Type} (inst : logic.CliOs O) (os : O)
     (inp hex : Slice Std.U8) (hbad : logic.decode_hex_pairs hex = ok None) :
-    logic.run_execute_image inst os inp hex = ok (false, os) := by
+    logic.run_execute_image inst os inp hex = ok (logic.CliStatus.InvalidHex, os) := by
   unfold logic.run_execute_image
   simp [hbad]
 
@@ -1780,9 +1749,26 @@ theorem plugin_decode_ws_hex_whitespace_only (input : Slice Std.U8)
   rw [hloop, bind_ok]
   simp
 
+theorem plugin_parse_hex_u8_empty (input : Slice Std.U8) (start end_ : Std.Usize)
+    (hge : start.val ≥ end_.val) :
+    logic.parse_hex_u8 input start end_ = ok None := by
+  unfold logic.parse_hex_u8
+  have h1 : ¬ (start < end_) := by scalar_tac
+  simp [h1]
+  intro hlt
+  omega
+
+theorem plugin_execute_bad_hex_returns_invalid_hex {O : Type} (inst : logic.PluginOs O) (os : O)
+    (hasQemu : Bool) (stdinBytes argBytes : Slice Std.U8)
+    (hbad : logic.decode_ws_hex stdinBytes = ok None) :
+    logic.execute_plugin inst os false hasQemu stdinBytes argBytes =
+      ok (logic.PluginResult.InvalidHex, os) := by
+  unfold logic.execute_plugin
+  simp [hbad]
+
 theorem plugin_execute_x86_qemu_arch {O : Type} (inst : logic.PluginOs O) (os os' : O)
     (stdinBytes argBytes : Slice Std.U8) (rc : Std.I32)
-    (h : logic.execute_plugin inst os false true stdinBytes argBytes = ok (Some rc, os')) :
+    (h : logic.execute_plugin inst os false true stdinBytes argBytes = ok (logic.PluginResult.Exit rc, os')) :
     ∃ code s img s1 os1,
       logic.decode_ws_hex stdinBytes = ok (Some code) ∧
       code.as_slice = ok s ∧
@@ -1792,32 +1778,21 @@ theorem plugin_execute_x86_qemu_arch {O : Type} (inst : logic.PluginOs O) (os os
   unfold logic.execute_plugin at h
   simp only [Bool.false_eq_true, ite_false] at h
   obtain ⟨o, hdec, h⟩ := bind_ok_inv h
-  obtain ⟨cf, hbr, h⟩ := bind_ok_inv h
   cases o with
   | none =>
-    have hcf : cf = CoreModels.core.ops.control_flow.ControlFlow.Break None := ok_injective hbr.symm
-    subst hcf
-    simp [CoreModels.core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual] at h
+    cases ok_injective h
   | some code =>
-    have hcf : cf = CoreModels.core.ops.control_flow.ControlFlow.Continue code := ok_injective hbr.symm
-    subst hcf
     simp only [ite_true, bind_ok] at h
     obtain ⟨s, hs, h⟩ := bind_ok_inv h
     obtain ⟨⟨o1, os1⟩, hcomp, h⟩ := bind_ok_inv h
-    obtain ⟨cf1, hbr1, h⟩ := bind_ok_inv h
     cases o1 with
     | none =>
-      have hcf1 : cf1 = CoreModels.core.ops.control_flow.ControlFlow.Break None := ok_injective hbr1.symm
-      subst hcf1
-      simp [CoreModels.core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionInfallible.from_residual] at h
+      cases ok_injective h
     | some img =>
-      have hcf1 : cf1 = CoreModels.core.ops.control_flow.ControlFlow.Continue img := ok_injective hbr1.symm
-      subst hcf1
       obtain ⟨s1, hs1, h⟩ := bind_ok_inv h
       obtain ⟨⟨rc', os2⟩, hq, h⟩ := bind_ok_inv h
-      simp at h
-      rcases h with ⟨rfl, rfl⟩
-      simp [CoreModels.alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref] at hs hs1
+      cases ok_injective h
+      unfold CoreModels.alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref at hs hs1
       exact ⟨code, s, img, s1, os1, hdec, hs, hcomp, hs1, hq⟩
 
 end PluginVerification

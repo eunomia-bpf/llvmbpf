@@ -90,22 +90,23 @@ pub fn can_exec(p: &Phase) -> bool {
     matches!(p, Phase::Executable)
 }
 
-pub struct LoadedImage {
-    pub base: usize,
+pub struct LoadedImage<M> {
+    pub mapping: Option<M>,
     pub mapped: usize,
     pub entry: usize,
     pub phase: Phase,
 }
 
 pub trait RuntimeOs {
+    type Mapping;
+    type ExecArgs;
     fn page_size(&self) -> usize;
-    fn mmap_rw(&mut self, len: usize) -> usize;
-    fn copy_code(&mut self, base: usize, bytes: &[u8], offset: usize, size: usize);
-    fn mprotect_rx(&mut self, base: usize, len: usize) -> i32;
-    fn sync_icache(&mut self, base: usize, size: usize);
-    fn munmap(&mut self, base: usize, len: usize) -> i32;
-    fn exec_entry(&mut self, base: usize, entry: usize, data: usize, len: usize, env: usize)
-        -> u64;
+    fn mmap_rw(&mut self, len: usize) -> Option<Self::Mapping>;
+    fn copy_code(&mut self, mapping: &mut Self::Mapping, bytes: &[u8], offset: usize, size: usize);
+    fn mprotect_rx(&mut self, mapping: &mut Self::Mapping, len: usize) -> i32;
+    fn sync_icache(&mut self, mapping: &Self::Mapping, size: usize);
+    fn munmap(&mut self, mapping: Self::Mapping, len: usize) -> i32;
+    fn exec_entry(&mut self, mapping: &Self::Mapping, entry: usize, args: Self::ExecArgs) -> u64;
 }
 
 pub fn valid_c_load_args(input_non_null: bool, len: usize, out_non_null: bool) -> bool {
@@ -117,25 +118,22 @@ pub fn load_image<O: RuntimeOs>(
     bytes: &[u8],
     arch: u32,
     max: usize,
-) -> Option<LoadedImage> {
+) -> Option<LoadedImage<O::Mapping>> {
     let page = os.page_size();
     let layout = parse(bytes, arch, max, page)?;
-    let base = os.mmap_rw(layout.mapped);
-    if base == usize::MAX || base == 0 {
-        return None;
-    }
+    let mut mapping = os.mmap_rw(layout.mapped)?;
     let phase = transition(Phase::Unmapped, Event::Map)?;
-    os.copy_code(base, bytes, 32, layout.size);
-    if os.mprotect_rx(base, layout.mapped) != 0 {
-        let _ = os.munmap(base, layout.mapped);
+    os.copy_code(&mut mapping, bytes, 32, layout.size);
+    if os.mprotect_rx(&mut mapping, layout.mapped) != 0 {
+        let _ = os.munmap(mapping, layout.mapped);
         let _ = transition(phase, Event::Unmap);
         return None;
     }
     let phase = transition(phase, Event::Protect)?;
-    os.sync_icache(base, layout.size);
+    os.sync_icache(&mapping, layout.size);
     let phase = transition(phase, Event::Sync)?;
     Some(LoadedImage {
-        base,
+        mapping: Some(mapping),
         mapped: layout.mapped,
         entry: layout.entry,
         phase,
@@ -144,29 +142,34 @@ pub fn load_image<O: RuntimeOs>(
 
 pub fn exec_image<O: RuntimeOs>(
     os: &mut O,
-    image: &LoadedImage,
-    data: usize,
-    len: usize,
-    env: usize,
+    image: &LoadedImage<O::Mapping>,
+    args: O::ExecArgs,
 ) -> u64 {
     if !can_exec(&image.phase) {
         return 0;
     }
-    os.exec_entry(image.base, image.entry, data, len, env)
+    match &image.mapping {
+        Some(mapping) => os.exec_entry(mapping, image.entry, args),
+        None => 0,
+    }
 }
 
-pub fn unload_image<O: RuntimeOs>(os: &mut O, image: LoadedImage) -> LoadedImage {
-    let phase = if image.base != 0 && image.mapped != 0 {
-        let _ = os.munmap(image.base, image.mapped);
-        match transition(image.phase, Event::Unmap) {
-            Some(p) => p,
-            None => Phase::Unmapped,
+pub fn unload_image<O: RuntimeOs>(
+    os: &mut O,
+    image: LoadedImage<O::Mapping>,
+) -> LoadedImage<O::Mapping> {
+    let phase = match image.mapping {
+        Some(mapping) if image.mapped != 0 => {
+            let _ = os.munmap(mapping, image.mapped);
+            match transition(image.phase, Event::Unmap) {
+                Some(p) => p,
+                None => Phase::Unmapped,
+            }
         }
-    } else {
-        Phase::Unmapped
+        _ => Phase::Unmapped,
     };
     LoadedImage {
-        base: 0,
+        mapping: None,
         mapped: 0,
         entry: 0,
         phase,

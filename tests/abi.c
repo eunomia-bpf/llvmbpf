@@ -8,6 +8,15 @@
 
 static volatile sig_atomic_t child_exited;
 
+static uint16_t host_arch(void)
+{
+#if defined(__aarch64__)
+    return 2;
+#else
+    return 1;
+#endif
+}
+
 static void on_child_exit(int signo)
 {
     child_exited = signo;
@@ -69,11 +78,12 @@ int main(void)
     llvmbpf_options opts = {0};
     void (*previous)(int) = signal(SIGCHLD, on_child_exit);
     assert(previous != SIG_ERR);
-    assert(!llvmbpf_emit_with_options(program, sizeof(program), 1, &opts, &b));
+    const uint16_t arch = host_arch();
+    assert(!llvmbpf_emit_with_options(program, sizeof(program), arch, &opts, &b));
     llvmbpf_compiler_free(b);
     assert(!child_exited);
     assert(signal(SIGCHLD, previous) != SIG_ERR);
-    assert(!llvmbpf_compile_aot(program, sizeof(program), 1, &b));
+    assert(!llvmbpf_compile_aot(program, sizeof(program), arch, &b));
     assert(b.data[16] == 2 && b.data[20] == 1);
     assert(llvmbpf_rt_load(b.data, b.len - 1, b.len, &image) != 0);
     assert(!llvmbpf_rt_load(b.data, b.len, b.len, &image));

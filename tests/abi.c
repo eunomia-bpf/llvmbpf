@@ -67,13 +67,20 @@ int main(void)
     assert(b.len > 0);
     llvmbpf_compiler_free(b);
     llvmbpf_options opts = {0};
+#if defined(__aarch64__)
+    const uint16_t host_arch = 2;
+#elif defined(__x86_64__)
+    const uint16_t host_arch = 1;
+#else
+#error "unsupported host architecture"
+#endif
     void (*previous)(int) = signal(SIGCHLD, on_child_exit);
     assert(previous != SIG_ERR);
-    assert(!llvmbpf_emit_with_options(program, sizeof(program), 1, &opts, &b));
+    assert(!llvmbpf_emit_with_options(program, sizeof(program), host_arch, &opts, &b));
     llvmbpf_compiler_free(b);
     assert(!child_exited);
     assert(signal(SIGCHLD, previous) != SIG_ERR);
-    assert(!llvmbpf_compile_aot(program, sizeof(program), 1, &b));
+    assert(!llvmbpf_compile_aot(program, sizeof(program), host_arch, &b));
     assert(b.data[16] == 2 && b.data[20] == 1);
     assert(llvmbpf_rt_load(b.data, b.len - 1, b.len, &image) != 0);
     assert(!llvmbpf_rt_load(b.data, b.len, b.len, &image));
